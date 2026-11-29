@@ -1,0 +1,108 @@
+import type { QuestionBranching, QuestionType, SurveyDefinition } from "./branching";
+import type { SurveySettings } from "./settings";
+
+export type SurveyStatus = "draft" | "open" | "closed";
+export type PresentationMode = "all" | "single";
+export type { SurveySettings };
+
+type QuestionBase = {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  description?: string;
+  required: boolean;
+  sectionId?: string;
+};
+
+export type SingleChoiceQuestion = QuestionBase & {
+  type: "single_choice";
+  options: string[];
+  allowOther?: boolean;
+};
+
+export type MultipleChoiceQuestion = QuestionBase & {
+  type: "multiple_choice";
+  options: string[];
+  minSelections?: number;
+  maxSelections?: number;
+  allowOther?: boolean;
+};
+
+export type SurveySection = {
+  id: string;
+  title: string;
+};
+
+export type SurveyLayoutItem =
+  | { type: "section"; id: string }
+  | { type: "question"; id: string };
+
+export type NumericQuestion = QuestionBase & {
+  type: "numeric";
+  min?: number;
+  max?: number;
+};
+
+export type TextQuestion = QuestionBase & {
+  type: "short_text" | "long_text";
+  minLength?: number;
+  maxLength?: number;
+};
+
+export type LikertQuestion = QuestionBase & {
+  type: "likert";
+  scaleMin: number;
+  scaleMax: number;
+  minLabel?: string;
+  maxLabel?: string;
+};
+
+export type RankingQuestion = QuestionBase & {
+  type: "ranking";
+  options: string[];
+};
+
+export type MatrixQuestion = QuestionBase & {
+  type: "matrix";
+  rows: string[];
+  columns: string[];
+  selectionMode?: "single" | "multiple";
+};
+
+export type SurveyQuestion =
+  | SingleChoiceQuestion
+  | MultipleChoiceQuestion
+  | NumericQuestion
+  | TextQuestion
+  | LikertQuestion
+  | RankingQuestion
+  | MatrixQuestion;
+
+export type SurveyRecord = {
+  id: string;
+  title: string;
+  description: string;
+  status: SurveyStatus;
+  supportedModes: PresentationMode[];
+  questions: SurveyQuestion[];
+  branching: QuestionBranching[];
+  sections?: SurveySection[];
+  layout?: SurveyLayoutItem[];
+  settings?: SurveySettings;
+};
+
+export function toBranchingSurveyDefinition(survey: SurveyRecord): SurveyDefinition {
+  return {
+    questions: survey.questions.map((q) => ({
+      id: q.id,
+      type: q.type,
+      required: q.required,
+      sectionId: q.sectionId,
+    })),
+    branching: survey.branching,
+    sections: (survey.sections ?? []).map((section) => ({
+      id: section.id,
+      title: section.title,
+    })),
+  };
+}

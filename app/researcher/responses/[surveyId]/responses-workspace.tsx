@@ -1,0 +1,281 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { statusLabel, statusTone } from "@/components/trellis/brand";
+import type { SurveyRecord } from "@/lib/survey/catalog";
+import type { SurveyResponseRecord } from "@/lib/survey/responses";
+import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
+import { ExportDialog } from "./export-dialog";
+
+type ResponsesWorkspaceProps = {
+  survey: SurveyRecord;
+  responses: SurveyResponseRecord[];
+  initialSelectedId?: string | null;
+};
+
+function formatAnswer(value: unknown): string | null {
+  if (value == null || value === "") {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    return value.map(String).join("\n");
+  }
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}: ${String(item)}`)
+      .join("\n");
+  }
+  return String(value);
+}
+
+export function ResponsesWorkspace({
+  survey,
+  responses,
+  initialSelectedId = null,
+}: ResponsesWorkspaceProps) {
+  const router = useRouter();
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const selected = useMemo(
+    () => responses.find((response) => response.id === selectedId) ?? null,
+    [responses, selectedId],
+  );
+  const included = responses.filter((response) => !response.excluded).length;
+  const tone = statusTone(survey.status);
+  const visible = selected
+    ? new Set(computeVisibleQuestionIds(survey, selected.answers))
+    : new Set<string>();
+
+  const toggleExcluded = async () => {
+    if (!selected) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `/api/surveys/${survey.id}/responses/${selected.id}`,
+        {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ excluded: !selected.excluded }),
+        },
+      );
+      const payload = (await response.json()) as { ok?: boolean; message?: string };
+      if (!response.ok || !payload.ok) {
+        setMessage(payload.message ?? "Update failed.");
+        return;
+      }
+      router.refresh();
+    } catch {
+      setMessage("Update failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!selected) {
+      return;
+    }
+    if (!window.confirm("Delete this response permanently?")) {
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(
+        `/api/surveys/${survey.id}/responses/${selected.id}`,
+        { method: "DELETE" },
+      );
+      const payload = (await response.json()) as { ok?: boolean; message?: string };
+      if (!response.ok || !payload.ok) {
+        setMessage(payload.message ?? "Delete failed.");
+        return;
+      }
+      setSelectedId(null);
+      router.refresh();
+    } catch {
+      setMessage("Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-trellis-canvas">
+      <header className="flex h-[58px] items-center gap-4 border-b border-trellis-line bg-white px-5">
+        <Link
+          href="/researcher/dashboard"
+          className="rounded-lg px-2.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          ← Surveys
+        </Link>
+        <div className="max-w-[320px] truncate text-[15px] font-semibold">{survey.title}</div>
+        <span className={`rounded-full px-2.5 py-0.5 text-[12.5px] font-medium ${tone.bg} ${tone.fg}`}>
+          {statusLabel(survey.status)}
+        </span>
+        <div className="flex-1" />
+        <Link
+          href={`/researcher/surveys/${survey.id}`}
+          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          Edit
+        </Link>
+        <ExportDialog survey={survey} responses={responses} />
+      </header>
+
+      <main className="mx-auto w-full max-w-[1040px] px-8 py-14">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Responses</h1>
+            <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+              {statusLabel(survey.status)}
+              {survey.settings?.openDate ? ` · opened ${survey.settings.openDate}` : ""}
+            </p>
+          </div>
+          <div className="flex gap-9">
+            <div>
+              <div className="text-[30px] font-semibold tracking-[-0.02em]">
+                {responses.length}
+              </div>
+              <div className="text-[13px] text-trellis-muted">Submitted</div>
+            </div>
+            <div>
+              <div className="text-[30px] font-semibold tracking-[-0.02em]">{included}</div>
+              <div className="text-[13px] text-trellis-muted">Included in export</div>
+            </div>
+          </div>
+        </div>
+
+        <section className="overflow-hidden rounded-[14px] border border-trellis-line bg-white">
+          <div className="grid grid-cols-[100px_1fr_140px_120px] gap-3 border-b border-trellis-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-trellis-muted">
+            <span>ID</span>
+            <span>Submitted</span>
+            <span>Questions answered</span>
+            <span>Status</span>
+          </div>
+          {responses.length === 0 ? (
+            <div className="px-6 py-10 text-sm text-trellis-muted">No responses yet.</div>
+          ) : (
+            responses.map((response) => {
+              const answered = computeVisibleQuestionIds(survey, response.answers).filter(
+                (id) => response.answers[id] != null && response.answers[id] !== "",
+              ).length;
+              const active = response.id === selectedId;
+              return (
+                <button
+                  key={response.id}
+                  type="button"
+                  onClick={() => setSelectedId(response.id)}
+                  className={`grid w-full grid-cols-[100px_1fr_140px_120px] gap-3 border-t border-trellis-line-soft px-6 py-4 text-left text-sm text-trellis-ink hover:bg-[#f4f7fc] ${
+                    active ? "bg-[#eef3ff]" : "bg-white"
+                  }`}
+                >
+                  <span className="font-mono text-xs text-trellis-blue">
+                    {response.id.slice(0, 8)}
+                  </span>
+                  <span>{new Date(response.submittedAt).toLocaleString()}</span>
+                  <span>
+                    {answered}/{survey.questions.length}
+                  </span>
+                  <span className={response.excluded ? "text-trellis-warn" : "text-trellis-ok"}>
+                    {response.excluded ? "Excluded" : "Included"}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </section>
+      </main>
+
+      {selected ? (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <button
+            type="button"
+            aria-label="Close response detail"
+            className="absolute inset-0 bg-[rgba(11,18,32,0.35)]"
+            onClick={() => setSelectedId(null)}
+          />
+          <aside className="relative flex h-full w-full max-w-[520px] flex-col bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.15)]">
+            <div className="flex items-start justify-between gap-3 border-b border-[#eef1f6] px-7 py-6">
+              <div>
+                <div className="font-mono text-sm text-trellis-blue">{selected.id}</div>
+                <div className="mt-1 text-[13.5px] text-trellis-muted">
+                  Submitted {new Date(selected.submittedAt).toLocaleString()}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setSelectedId(null)}
+                className="flex h-[34px] w-[34px] items-center justify-center rounded-lg text-lg hover:bg-[#eef2f7]"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto px-7 py-2">
+              {survey.questions.map((question) => {
+                const shown = visible.has(question.id);
+                const answer = formatAnswer(selected.answers[question.id]);
+                const other = formatAnswer(selected.answers[`${question.id}__other`]);
+                let display = answer;
+                let muted = false;
+                if (!shown) {
+                  display = "Not shown";
+                  muted = true;
+                } else if (answer == null) {
+                  display = "No answer";
+                  muted = true;
+                } else if (other) {
+                  display = `${answer}\n(${other})`;
+                }
+                return (
+                  <div
+                    key={question.id}
+                    className="flex flex-col gap-1.5 border-b border-[#eef1f6] py-4"
+                  >
+                    <div className="text-[13.5px] text-trellis-muted">
+                      <span className="font-mono text-trellis-blue">{question.id}</span>{" "}
+                      {question.prompt}
+                    </div>
+                    <div
+                      className={`whitespace-pre-line text-[15px] leading-6 ${
+                        muted ? "text-[#94a3b8]" : "text-trellis-ink"
+                      }`}
+                    >
+                      {display}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 border-t border-[#eef1f6] px-7 py-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void toggleExcluded()}
+                className="h-10 rounded-[10px] border border-[#dbe1ea] bg-white px-4 text-sm hover:bg-[#f1f5f9] disabled:opacity-60"
+              >
+                {selected.excluded ? "Include in export" : "Exclude from export"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void remove()}
+                className="h-10 rounded-[10px] border border-[#f0c6c2] bg-white px-4 text-sm text-trellis-danger hover:bg-trellis-danger-soft disabled:opacity-60"
+              >
+                Delete response
+              </button>
+              {message ? <span className="text-sm text-trellis-danger">{message}</span> : null}
+            </div>
+          </aside>
+        </div>
+      ) : null}
+    </div>
+  );
+}

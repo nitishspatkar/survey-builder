@@ -1,0 +1,676 @@
+"use client";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import type { QuestionType } from "@/lib/survey/branching";
+import type {
+  SurveyLayoutItem,
+  SurveyQuestion,
+  SurveySection,
+} from "@/lib/survey/catalog";
+import {
+  allocateSectionId,
+  applyLayoutToQuestions,
+  moveLayoutItem,
+} from "@/lib/survey/layout";
+import { createEmptyQuestion } from "@/lib/survey/survey-draft";
+
+type EditCanvasProps = {
+  title: string;
+  description: string;
+  onTitleChange: (value: string) => void;
+  onDescriptionChange: (value: string) => void;
+  questions: SurveyQuestion[];
+  sections: SurveySection[];
+  layout: SurveyLayoutItem[];
+  issueQuestionIds: Set<string>;
+  openQuestionId: string | null;
+  onOpenQuestionIdChange: (id: string | null) => void;
+  onQuestionsChange: (questions: SurveyQuestion[]) => void;
+  onSectionsChange: (sections: SurveySection[]) => void;
+  onLayoutChange: (layout: SurveyLayoutItem[]) => void;
+  onOpenLogic: (questionId: string) => void;
+  onReviewLogic: () => void;
+  branchingIssueCount: number;
+  renderQuestionCard: (args: {
+    question: SurveyQuestion;
+    index: number;
+    needsAttention: boolean;
+  }) => ReactNode;
+};
+
+const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
+  { value: "single_choice", label: "Single choice" },
+  { value: "multiple_choice", label: "Multiple choice" },
+  { value: "likert", label: "Likert" },
+  { value: "numeric", label: "Numeric" },
+  { value: "short_text", label: "Short text" },
+  { value: "long_text", label: "Long text" },
+  { value: "ranking", label: "Ranking" },
+  { value: "matrix", label: "Matrix" },
+];
+
+const DRAG_MIME = "application/x-trellis-layout";
+
+type DragPayload = {
+  kind: "section" | "question";
+  id: string;
+  fromIndex: number;
+};
+
+function DropLine({
+  active,
+  dragging,
+  onDragOver,
+  onDrop,
+}: {
+  active: boolean;
+  dragging: boolean;
+  onDragOver: () => void;
+  onDrop: () => void;
+}) {
+  return (
+    <div
+      onDragOver={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "move";
+        onDragOver();
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDrop();
+      }}
+      className={`relative transition-[height,background-color] ${
+        dragging ? "h-8" : "h-3"
+      } ${active ? "bg-trellis-blue/15" : ""}`}
+    >
+      {active ? (
+        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-trellis-blue" />
+      ) : null}
+    </div>
+  );
+}
+
+function parseDragPayload(event: DragEvent): DragPayload | null {
+  const raw =
+    event.dataTransfer.getData(DRAG_MIME) ||
+    event.dataTransfer.getData("text/plain");
+  if (!raw) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw) as DragPayload;
+    if (
+      (parsed.kind === "section" || parsed.kind === "question") &&
+      typeof parsed.id === "string" &&
+      typeof parsed.fromIndex === "number"
+    ) {
+      return parsed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function EditCanvas({
+  title,
+  description,
+  onTitleChange,
+  onDescriptionChange,
+  questions,
+  sections,
+  layout,
+  issueQuestionIds,
+  openQuestionId,
+  onOpenQuestionIdChange,
+  onQuestionsChange,
+  onSectionsChange,
+  onLayoutChange,
+  onReviewLogic,
+  branchingIssueCount,
+  renderQuestionCard,
+}: EditCanvasProps) {
+  const [addOpen, setAddOpen] = useState(false);
+  const [addTargetSectionId, setAddTargetSectionId] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<DragPayload | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const dragRef = useRef<DragPayload | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const questionsRef = useRef(questions);
+  questionsRef.current = questions;
+
+  const questionIndex = useMemo(() => {
+    const map = new Map<string, number>();
+    questions.forEach((question, index) => map.set(question.id, index));
+    return map;
+  }, [questions]);
+
+  const sectionById = useMemo(
+    () => new Map(sections.map((section) => [section.id, section])),
+    [sections],
+  );
+
+  const nextQuestionId = useMemo(() => {
+    let index = questions.length + 1;
+    while (questions.some((question) => question.id === `q${index}`)) {
+      index += 1;
+    }
+    return `q${index}`;
+  }, [questions]);
+
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2200);
+  };
+
+  const closeAddPicker = () => {
+    setAddOpen(false);
+    setAddTargetSectionId(null);
+  };
+
+  useEffect(() => {
+    if (!addOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeAddPicker();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [addOpen]);
+
+  const commitLayout = (nextLayout: SurveyLayoutItem[]) => {
+    onLayoutChange(nextLayout);
+    onQuestionsChange(
+      applyLayoutToQuestions(questionsRef.current, nextLayout),
+    );
+  };
+
+  const insertAt = (index: number, item: SurveyLayoutItem) => {
+    const next = [...layoutRef.current];
+    next.splice(index, 0, item);
+    commitLayout(next);
+  };
+
+  const addQuestion = (type: QuestionType, sectionId?: string) => {
+    const created = createEmptyQuestion(type, nextQuestionId);
+    const withSection = sectionId ? { ...created, sectionId } : created;
+    const item: SurveyLayoutItem = { type: "question", id: created.id };
+    const nextQuestions = [...questions, withSection];
+    const nextLayout = [...layout];
+
+    if (sectionId) {
+      let insert = nextLayout.findIndex(
+        (entry) => entry.type === "section" && entry.id === sectionId,
+      );
+      if (insert < 0) {
+        nextLayout.push({ type: "section", id: sectionId }, item);
+      } else {
+        insert += 1;
+        while (insert < nextLayout.length && nextLayout[insert].type === "question") {
+          insert += 1;
+        }
+        nextLayout.splice(insert, 0, item);
+      }
+    } else {
+      nextLayout.push(item);
+    }
+
+    onLayoutChange(nextLayout);
+    onQuestionsChange(applyLayoutToQuestions(nextQuestions, nextLayout));
+    onOpenQuestionIdChange(created.id);
+    closeAddPicker();
+    showToast("Question added — edit it, then click Done.");
+  };
+
+  const addSection = () => {
+    const id = allocateSectionId(sections);
+    const section: SurveySection = { id, title: "New section" };
+    onSectionsChange([...sections, section]);
+    // Always append at the bottom — the add control lives there.
+    insertAt(layoutRef.current.length, { type: "section", id });
+    showToast("Section added at the bottom. Drag questions under it, or use + Add question.");
+  };
+
+  const removeSection = (sectionId: string) => {
+    onSectionsChange(sections.filter((section) => section.id !== sectionId));
+    const nextLayout = layout.filter(
+      (item) => !(item.type === "section" && item.id === sectionId),
+    );
+    commitLayout(nextLayout);
+  };
+
+  const onDragStart = (
+    event: DragEvent<HTMLElement>,
+    payload: DragPayload,
+  ) => {
+    dragRef.current = payload;
+    setDragging(payload);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(DRAG_MIME, JSON.stringify(payload));
+    event.dataTransfer.setData("text/plain", JSON.stringify(payload));
+  };
+
+  const clearDrag = () => {
+    dragRef.current = null;
+    setDragging(null);
+    setDropIndex(null);
+  };
+
+  const resolvePayload = (event?: DragEvent): DragPayload | null => {
+    if (dragRef.current) {
+      return dragRef.current;
+    }
+    if (event) {
+      return parseDragPayload(event);
+    }
+    return null;
+  };
+
+  const handleDropAt = (toIndex: number, event?: DragEvent) => {
+    const payload = resolvePayload(event);
+    if (!payload) {
+      clearDrag();
+      return;
+    }
+    const currentLayout = layoutRef.current;
+    const fromIndex = currentLayout.findIndex(
+      (item) => item.type === payload.kind && item.id === payload.id,
+    );
+    if (fromIndex < 0) {
+      clearDrag();
+      return;
+    }
+    const nextLayout = moveLayoutItem(currentLayout, fromIndex, toIndex);
+    if (nextLayout !== currentLayout) {
+      commitLayout(nextLayout);
+      showToast(
+        payload.kind === "section" ? "Section moved." : "Question moved.",
+      );
+    }
+    clearDrag();
+  };
+
+  const dropOnItem = (
+    event: DragEvent<HTMLElement>,
+    index: number,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const before = event.clientY < rect.top + rect.height / 2;
+    handleDropAt(before ? index : index + 1, event);
+  };
+
+  const dragOverItem = (
+    event: DragEvent<HTMLElement>,
+    index: number,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "move";
+    const rect = event.currentTarget.getBoundingClientRect();
+    const before = event.clientY < rect.top + rect.height / 2;
+    setDropIndex(before ? index : index + 1);
+  };
+
+  const questionsInSection = (sectionId: string): string[] => {
+    const ids: string[] = [];
+    let active = false;
+    for (const item of layout) {
+      if (item.type === "section") {
+        active = item.id === sectionId;
+        continue;
+      }
+      if (active) {
+        ids.push(item.id);
+      }
+    }
+    return ids;
+  };
+
+  const isDragging = dragging != null;
+
+  return (
+    <div className="flex min-h-0 flex-1">
+      <aside className="flex w-[268px] shrink-0 flex-col gap-0.5 overflow-auto border-r border-trellis-line bg-white px-3 py-5">
+        <div className="px-2.5 pb-2.5 text-xs font-medium uppercase tracking-[0.04em] text-trellis-muted">
+          Outline
+        </div>
+        {layout.length === 0 ? (
+          <p className="px-2.5 text-[13px] leading-5 text-trellis-muted">
+            Add a section or question to start building.
+          </p>
+        ) : null}
+        {layout.map((item) =>
+          item.type === "section" ? (
+            <div
+              key={`outline-${item.id}`}
+              className="px-2.5 py-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-trellis-muted-2"
+            >
+              {sectionById.get(item.id)?.title || "Untitled section"}
+            </div>
+          ) : (
+            <button
+              key={`outline-q-${item.id}`}
+              type="button"
+              onClick={() => onOpenQuestionIdChange(item.id)}
+              className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-trellis-ink-soft hover:bg-[#f1f5f9] ${
+                openQuestionId === item.id ? "bg-[#f1f5f9]" : "bg-transparent"
+              }`}
+            >
+              <span className="min-w-7 font-mono text-xs text-trellis-blue">{item.id}</span>
+              <span className="flex-1 truncate">
+                {questions.find((question) => question.id === item.id)?.prompt ??
+                  "Question"}
+              </span>
+              {issueQuestionIds.has(item.id) ? (
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full bg-[#c0352b]"
+                  title="Needs attention"
+                />
+              ) : null}
+            </button>
+          ),
+        )}
+      </aside>
+
+      <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-10 pb-40">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-2">
+          <div className="mb-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-trellis-blue-hover">
+            Tip: create a section, then drag questions under its header — or use{" "}
+            <b>Add question here</b> on the section.
+          </div>
+
+          <div className="mb-2 flex flex-col gap-3 rounded-[14px] border border-trellis-line bg-white p-8">
+            <input
+              value={title}
+              onChange={(event) => onTitleChange(event.target.value)}
+              aria-label="Survey title"
+              className="w-full border-0 p-1 text-[28px] font-semibold tracking-[-0.02em] text-trellis-ink outline-none"
+            />
+            <textarea
+              value={description}
+              onChange={(event) => onDescriptionChange(event.target.value)}
+              rows={3}
+              aria-label="Introduction"
+              placeholder="Introduction shown to participants"
+              className="w-full resize-y border-0 text-[15px] leading-6 text-trellis-muted-2 outline-none"
+            />
+          </div>
+
+          {branchingIssueCount > 0 ? (
+            <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-[#f3dca8] bg-[#fff7e6] px-4 py-3 text-sm text-[#7a4a00]">
+              <span>
+                {branchingIssueCount} logic issue
+                {branchingIssueCount === 1 ? "" : "s"} need attention.
+              </span>
+              <button
+                type="button"
+                onClick={onReviewLogic}
+                className="font-semibold underline"
+              >
+                Review in logic map
+              </button>
+            </div>
+          ) : null}
+
+          <DropLine
+            active={dropIndex === 0}
+            dragging={isDragging}
+            onDragOver={() => setDropIndex(0)}
+            onDrop={() => handleDropAt(0)}
+          />
+
+          {layout.map((item, index) => {
+            if (item.type === "section") {
+              const section = sectionById.get(item.id);
+              const childIds = questionsInSection(item.id);
+              return (
+                <div key={`section-${item.id}`} className="flex flex-col gap-2">
+                  <div
+                    onDragOver={(event) => dragOverItem(event, index)}
+                    onDrop={(event) => dropOnItem(event, index)}
+                    className={`rounded-[12px] border border-dashed border-[#c5d0e0] bg-white/80 px-4 py-3 ${
+                      dragging?.id === item.id ? "opacity-50" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        draggable
+                        onDragStart={(event) =>
+                          onDragStart(event, {
+                            kind: "section",
+                            id: item.id,
+                            fromIndex: index,
+                          })
+                        }
+                        onDragEnd={clearDrag}
+                        aria-hidden
+                        className="cursor-grab select-none px-1 text-trellis-muted active:cursor-grabbing"
+                        title="Drag section"
+                      >
+                        ⋮⋮
+                      </span>
+                      <input
+                        value={section?.title ?? ""}
+                        onChange={(event) =>
+                          onSectionsChange(
+                            sections.map((entry) =>
+                              entry.id === item.id
+                                ? { ...entry, title: event.target.value }
+                                : entry,
+                            ),
+                          )
+                        }
+                        aria-label="Section title"
+                        placeholder="Section title"
+                        className="flex-1 border-0 bg-transparent py-1 text-[13px] font-semibold uppercase tracking-[0.04em] text-trellis-ink-soft outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddTargetSectionId(item.id);
+                          setAddOpen(true);
+                        }}
+                        className="h-8 rounded-lg px-2.5 text-[13px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
+                      >
+                        + Add question
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeSection(item.id)}
+                        className="h-8 rounded-lg px-2.5 text-[13px] text-trellis-muted hover:bg-[#e8edf4]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    {childIds.length === 0 ? (
+                      <div
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          event.dataTransfer.dropEffect = "move";
+                          setDropIndex(index + 1);
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          handleDropAt(index + 1, event);
+                        }}
+                        className="mt-3 rounded-[10px] border border-dashed border-[#9fb4e8] bg-trellis-blue-soft/40 px-4 py-5 text-center text-[13.5px] text-trellis-blue-hover"
+                      >
+                        Drop questions here to put them in this section
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[12.5px] text-trellis-muted">
+                        {childIds.length} question{childIds.length === 1 ? "" : "s"} in
+                        this section · drag questions to reorder
+                      </p>
+                    )}
+                  </div>
+                  <DropLine
+                    active={dropIndex === index + 1}
+                    dragging={isDragging}
+                    onDragOver={() => setDropIndex(index + 1)}
+                    onDrop={() => handleDropAt(index + 1)}
+                  />
+                </div>
+              );
+            }
+
+            const qIndex = questionIndex.get(item.id) ?? -1;
+            const question = questions[qIndex];
+            if (!question || qIndex < 0) {
+              return null;
+            }
+
+            return (
+              <div key={`question-${item.id}`} className="flex flex-col gap-2">
+                <div
+                  onDragOver={(event) => dragOverItem(event, index)}
+                  onDrop={(event) => dropOnItem(event, index)}
+                  className={`relative ${dragging?.id === item.id ? "opacity-50" : ""}`}
+                >
+                  <div
+                    draggable
+                    onDragStart={(event) =>
+                      onDragStart(event, {
+                        kind: "question",
+                        id: item.id,
+                        fromIndex: index,
+                      })
+                    }
+                    onDragEnd={clearDrag}
+                    className="absolute left-[-28px] top-5 hidden cursor-grab text-trellis-muted active:cursor-grabbing sm:block"
+                    title="Drag question"
+                    aria-hidden
+                  >
+                    ⋮⋮
+                  </div>
+                  {renderQuestionCard({
+                    question,
+                    index: qIndex,
+                    needsAttention: issueQuestionIds.has(question.id),
+                  })}
+                </div>
+                <DropLine
+                  active={dropIndex === index + 1}
+                  dragging={isDragging}
+                  onDragOver={() => setDropIndex(index + 1)}
+                  onDrop={() => handleDropAt(index + 1)}
+                />
+              </div>
+            );
+          })}
+
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setAddTargetSectionId(null);
+                setAddOpen(true);
+              }}
+              className="h-11 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-5 text-[15px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
+            >
+              + Add question
+            </button>
+            <button
+              type="button"
+              onClick={() => addSection()}
+              className="h-11 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-5 text-[15px] text-trellis-muted-2 hover:bg-[#f1f5f9]"
+            >
+              + Add section
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {addOpen ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
+          <button
+            type="button"
+            aria-label="Dismiss add question"
+            className="absolute inset-0 bg-[rgba(11,18,32,0.35)]"
+            onClick={closeAddPicker}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-question-title"
+            className="relative z-[1] w-full max-w-[420px] rounded-[16px] border border-[#e2e8f0] bg-white p-5 shadow-[0_16px_48px_rgba(15,23,42,0.18)]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="add-question-title"
+                  className="m-0 text-[17px] font-semibold tracking-[-0.01em] text-trellis-ink"
+                >
+                  Add question
+                </h2>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-trellis-muted">
+                  {addTargetSectionId
+                    ? `Choose a type to add into “${
+                        sectionById.get(addTargetSectionId)?.title || "section"
+                      }”.`
+                    : "Choose a question type to add to the survey."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAddPicker}
+                className="h-8 w-8 shrink-0 rounded-lg text-trellis-muted hover:bg-[#eef2f7]"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-1.5">
+              {QUESTION_TYPES.map((type) => (
+                <button
+                  key={type.value}
+                  type="button"
+                  onClick={() =>
+                    addQuestion(type.value, addTargetSectionId ?? undefined)
+                  }
+                  className="rounded-[10px] border border-[#e8edf4] px-3 py-3 text-left text-sm font-medium text-trellis-ink-soft hover:border-[#cddcff] hover:bg-trellis-blue-soft"
+                >
+                  {type.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={closeAddPicker}
+              className="mt-4 h-10 w-full rounded-[10px] border border-[#dbe1ea] bg-white text-sm text-trellis-muted-2 hover:bg-[#f8fafc]"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? (
+        <div
+          role="status"
+          className="fixed bottom-7 left-1/2 z-[100] max-w-[90vw] -translate-x-1/2 rounded-xl bg-trellis-ink px-5 py-3 text-sm text-white shadow-[0_8px_24px_rgba(15,23,42,0.25)]"
+        >
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  );
+}

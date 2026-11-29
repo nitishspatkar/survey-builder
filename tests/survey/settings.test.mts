@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  evaluateSurveyAccess,
+  normalizeSurveySettings,
+  withSurveySettings,
+} from "../../lib/survey/settings";
+import { duplicateSurveyRecord, createSurveyRecord } from "../../lib/survey/create-survey";
+import { resetSurveyCatalogStoreForTests } from "../../lib/survey/catalog-store";
+import { validateSurveyDraft } from "../../lib/survey/survey-draft";
+
+test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
+  const settings = normalizeSurveySettings(
+    { consent: "Custom consent", defaultMode: "single" },
+    ["all"],
+  );
+  assert.equal(settings.consent, "Custom consent");
+  assert.equal(settings.defaultMode, "all");
+  assert.equal(settings.showProgress, true);
+});
+
+test("evaluateSurveyAccess blocks draft, closed, dates, and limits", () => {
+  const settings = normalizeSurveySettings({
+    openDate: "2026-12-01",
+    closeDate: "2026-12-20",
+    responseLimit: "2",
+  });
+
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "draft",
+      settings,
+      responseCount: 0,
+      today: "2026-12-05",
+    }).reason,
+    "draft",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "closed",
+      settings,
+      responseCount: 0,
+      today: "2026-12-05",
+    }).reason,
+    "closed",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 0,
+      today: "2026-11-20",
+    }).reason,
+    "before_open",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 0,
+      today: "2026-12-25",
+    }).reason,
+    "after_close",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 2,
+      today: "2026-12-05",
+    }).reason,
+    "limit_reached",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 1,
+      today: "2026-12-05",
+    }).accepting,
+    true,
+  );
+});
+
+test("validateSurveyDraft persists settings on save payload", () => {
+  resetSurveyCatalogStoreForTests();
+  const survey = createSurveyRecord({ title: "Settings Survey" });
+  const result = validateSurveyDraft({
+    ...survey,
+    settings: {
+      consent: "Updated consent",
+      accessPassword: "secret",
+      openDate: "2026-11-01",
+      defaultMode: "single",
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.survey?.settings?.consent, "Updated consent");
+  assert.equal(result.survey?.settings?.accessPassword, "secret");
+  assert.equal(result.survey?.settings?.defaultMode, "single");
+});
+
+test("duplicateSurveyRecord creates draft copy with new id", () => {
+  resetSurveyCatalogStoreForTests();
+  const source = createSurveyRecord({ title: "Original", template: "pilot" });
+  const copy = duplicateSurveyRecord(withSurveySettings(source));
+  assert.notEqual(copy.id, source.id);
+  assert.equal(copy.status, "draft");
+  assert.match(copy.title, /\(copy\)$/);
+  assert.equal(copy.questions.length, source.questions.length);
+});

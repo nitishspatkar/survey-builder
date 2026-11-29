@@ -1,0 +1,223 @@
+import {
+  resolveNextQuestion,
+  type AnswerValue,
+  type SurveyDefinition,
+} from "./branching";
+import {
+  type PresentationMode,
+  type SurveyQuestion,
+  type SurveyRecord,
+  toBranchingSurveyDefinition,
+} from "./catalog";
+
+export type SurveyAnswers = Record<string, AnswerValue>;
+
+function isAnswered(value: AnswerValue): boolean {
+  if (value == null) {
+    return false;
+  }
+  if (typeof value === "string") {
+    return value.trim().length > 0;
+  }
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (typeof value === "object") {
+    return Object.keys(value).length > 0;
+  }
+  return true;
+}
+
+function isValidQuestionAnswer(
+  question: SurveyQuestion,
+  value: AnswerValue,
+): { ok: boolean; message?: string } {
+  if (!isAnswered(value)) {
+    return { ok: !question.required, message: "Required question is unanswered." };
+  }
+
+  switch (question.type) {
+    case "single_choice": {
+      const allowed = question.allowOther
+        ? [...question.options, "Other"]
+        : question.options;
+      if (typeof value !== "string" || !allowed.includes(value)) {
+        return { ok: false, message: "Invalid single choice answer." };
+      }
+      return { ok: true };
+    }
+    case "multiple_choice": {
+      const allowed = question.allowOther
+        ? [...question.options, "Other"]
+        : question.options;
+      if (
+        !Array.isArray(value) ||
+        !value.every((v) => typeof v === "string" && allowed.includes(v))
+      ) {
+        return { ok: false, message: "Invalid multiple choice answer." };
+      }
+      if (question.minSelections && value.length < question.minSelections) {
+        return { ok: false, message: "Too few selected options." };
+      }
+      if (question.maxSelections && value.length > question.maxSelections) {
+        return { ok: false, message: "Too many selected options." };
+      }
+      return { ok: true };
+    }
+    case "numeric": {
+      const numeric =
+        typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+      if (!Number.isFinite(numeric)) {
+        return { ok: false, message: "Numeric answer is invalid." };
+      }
+      if (question.min !== undefined && numeric < question.min) {
+        return { ok: false, message: `Value must be at least ${question.min}.` };
+      }
+      if (question.max !== undefined && numeric > question.max) {
+        return { ok: false, message: `Value must be at most ${question.max}.` };
+      }
+      return { ok: true };
+    }
+    case "short_text":
+    case "long_text":
+      if (typeof value !== "string") {
+        return { ok: false, message: "Text answer is invalid." };
+      }
+      if (question.minLength && value.length < question.minLength) {
+        return { ok: false, message: `Answer must be at least ${question.minLength} characters.` };
+      }
+      if (question.maxLength && value.length > question.maxLength) {
+        return { ok: false, message: `Answer must be at most ${question.maxLength} characters.` };
+      }
+      return { ok: true };
+    case "likert": {
+      const numeric =
+        typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+      if (!Number.isFinite(numeric) || !Number.isInteger(numeric)) {
+        return { ok: false, message: "Likert answer must be an integer." };
+      }
+      if (numeric < question.scaleMin || numeric > question.scaleMax) {
+        return {
+          ok: false,
+          message: `Likert value must be between ${question.scaleMin} and ${question.scaleMax}.`,
+        };
+      }
+      return { ok: true };
+    }
+    case "ranking": {
+      if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
+        return { ok: false, message: "Ranking answer must be an ordered list." };
+      }
+      if (value.length !== question.options.length) {
+        return { ok: false, message: "Ranking must include every option exactly once." };
+      }
+      const unique = new Set(value);
+      if (unique.size !== value.length) {
+        return { ok: false, message: "Ranking options must be unique." };
+      }
+      if (!question.options.every((option) => unique.has(option))) {
+        return { ok: false, message: "Ranking contains unknown options." };
+      }
+      return { ok: true };
+    }
+    case "matrix": {
+      if (typeof value !== "object" || value == null || Array.isArray(value)) {
+        return { ok: false, message: "Matrix answer must be an object." };
+      }
+      const matrix = value as Record<string, string | number | string[]>;
+      const selectionMode = question.selectionMode ?? "single";
+      for (const row of question.rows) {
+        const cell = matrix[row];
+        if (cell == null || (typeof cell === "string" && cell.trim() === "")) {
+          if (question.required) {
+            return { ok: false, message: `Missing matrix answer for row "${row}".` };
+          }
+          continue;
+        }
+        if (selectionMode === "multiple") {
+          if (
+            !Array.isArray(cell) ||
+            !cell.every((item) => typeof item === "string" && question.columns.includes(item))
+          ) {
+            return { ok: false, message: `Invalid matrix selections for row "${row}".` };
+          }
+        } else if (typeof cell !== "string" || !question.columns.includes(cell)) {
+          return { ok: false, message: `Invalid matrix selection for row "${row}".` };
+        }
+      }
+      return { ok: true };
+    }
+    default:
+      return { ok: false, message: "Unsupported question type." };
+  }
+}
+
+export function computeVisibleQuestionIds(
+  survey: SurveyRecord,
+  answers: SurveyAnswers,
+): string[] {
+  const definition: SurveyDefinition = toBranchingSurveyDefinition(survey);
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  let currentId: string | null = survey.questions[0]?.id ?? null;
+  let steps = 0;
+  const maxSteps = survey.questions.length + survey.branching.length + 5;
+
+  while (currentId && !seen.has(currentId) && steps < maxSteps) {
+    ids.push(currentId);
+    seen.add(currentId);
+    steps += 1;
+
+    const next = resolveNextQuestion(definition, currentId, answers);
+    currentId = next.nextQuestionId;
+  }
+
+  return ids;
+}
+
+function otherTextKey(questionId: string): string {
+  return `${questionId}__other`;
+}
+
+export function validateSurveyAnswers(
+  survey: SurveyRecord,
+  answers: SurveyAnswers,
+  mode: PresentationMode,
+): { ok: boolean; errors: Record<string, string> } {
+  const errors: Record<string, string> = {};
+  const visibleIds = new Set(
+    mode === "all" ? computeVisibleQuestionIds(survey, answers) : survey.questions.map((q) => q.id),
+  );
+
+  for (const question of survey.questions) {
+    if (!visibleIds.has(question.id)) {
+      continue;
+    }
+    const verdict = isValidQuestionAnswer(question, answers[question.id]);
+    if (!verdict.ok) {
+      errors[question.id] = verdict.message ?? "Invalid answer.";
+      continue;
+    }
+
+    if (question.type === "single_choice" || question.type === "multiple_choice") {
+      const offersOther =
+        Boolean(question.allowOther) || question.options.includes("Other");
+      if (offersOther) {
+        const value = answers[question.id];
+        const selectedOther =
+          question.type === "single_choice"
+            ? value === "Other"
+            : Array.isArray(value) && value.includes("Other");
+        if (selectedOther) {
+          const other = answers[otherTextKey(question.id)];
+          if (typeof other !== "string" || other.trim().length === 0) {
+            errors[question.id] = 'Please specify your answer for “Other”.';
+          }
+        }
+      }
+    }
+  }
+
+  return { ok: Object.keys(errors).length === 0, errors };
+}
+

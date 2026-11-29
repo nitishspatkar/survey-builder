@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as XLSX from "xlsx";
+import {
+  getSurveyRecordById,
+  resetSurveyCatalogStoreForTests,
+} from "../../lib/survey/catalog-store";
+import {
+  createSurveyResponse,
+  getSurveyResponseById,
+  getSurveyResponseCount,
+  listSurveyResponses,
+} from "../../lib/survey/responses";
+import { buildCsvExport, buildXlsxExportBuffer } from "../../lib/survey/export";
+import { resetResponseStorageProviderCache } from "../../lib/survey/storage";
+
+test("response store creates and lists responses", async () => {
+  process.env.RESPONSE_STORAGE_PROVIDER = "memory";
+  resetResponseStorageProviderCache();
+  resetSurveyCatalogStoreForTests();
+
+  const surveyId = "demo-survey";
+  const created = await createSurveyResponse({
+    surveyId,
+    mode: "all",
+    answers: {
+      q1_role: "Researcher",
+      q2_experience_years: 5,
+      q4_confidence: 4,
+    },
+  });
+
+  assert.ok(created.id);
+  assert.equal(created.surveyId, surveyId);
+  assert.equal((await getSurveyResponseCount(surveyId)) >= 1, true);
+
+  const listed = await listSurveyResponses(surveyId);
+  assert.ok(listed.some((item) => item.id === created.id));
+  assert.ok(await getSurveyResponseById(surveyId, created.id));
+});
+
+test("CSV export includes stable metadata and question columns", async () => {
+  process.env.RESPONSE_STORAGE_PROVIDER = "memory";
+  resetResponseStorageProviderCache();
+
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+  const responses = await listSurveyResponses("demo-survey");
+  const csv = buildCsvExport(survey, responses);
+  assert.ok(csv.includes("response_id"));
+  assert.ok(csv.includes("survey_id"));
+  assert.ok(csv.includes("q1_role"));
+  assert.ok(csv.includes("What best describes your role?"));
+});
+
+test("XLSX export buffer produces readable workbook", async () => {
+  process.env.RESPONSE_STORAGE_PROVIDER = "memory";
+  resetResponseStorageProviderCache();
+
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+  const responses = await listSurveyResponses("demo-survey");
+  const buffer = buildXlsxExportBuffer(survey, responses);
+  assert.ok(buffer.byteLength > 0);
+
+  const workbook = XLSX.read(buffer, { type: "buffer" });
+  assert.ok(workbook.SheetNames.includes("responses"));
+});

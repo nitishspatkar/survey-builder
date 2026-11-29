@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+:root {
+  --trellis-ink: #0b1220;
+  --trellis-ink-soft: #334155;
+  --trellis-muted: #64748b;
+  --trellis-muted-2: #475569;
+  --trellis-line: #e6ebf2;
+  --trellis-line-strong: #d5dce6;
+  --trellis-line-soft: #eef1f6;
+  --trellis-surface: #ffffff;
+  --trellis-canvas: #f6f8fb;
+  --trellis-blue: #2f5fe3;
+  --trellis-blue-hover: #2450c7;
+  --trellis-blue-deep: #234bc2;
+  --trellis-blue-soft: #eaf0ff;
+  --trellis-blue-ring: #cddcff;
+  --trellis-danger: #b4281f;
+  --trellis-danger-soft: #fdecea;
+  --trellis-ok: #0f6b4a;
+  --trellis-ok-soft: #e6f6ef;
+  --trellis-warn: #8a5300;
+  --trellis-warn-soft: #fff3dc;
+  --background: var(--trellis-canvas);
+  --foreground: var(--trellis-ink);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-trellis-ink: var(--trellis-ink);
+  --color-trellis-ink-soft: var(--trellis-ink-soft);
+  --color-trellis-muted: var(--trellis-muted);
+  --color-trellis-muted-2: var(--trellis-muted-2);
+  --color-trellis-line: var(--trellis-line);
+  --color-trellis-line-strong: var(--trellis-line-strong);
+  --color-trellis-line-soft: var(--trellis-line-soft);
+  --color-trellis-surface: var(--trellis-surface);
+  --color-trellis-canvas: var(--trellis-canvas);
+  --color-trellis-blue: var(--trellis-blue);
+  --color-trellis-blue-hover: var(--trellis-blue-hover);
+  --color-trellis-blue-deep: var(--trellis-blue-deep);
+  --color-trellis-blue-soft: var(--trellis-blue-soft);
+  --color-trellis-blue-ring: var(--trellis-blue-ring);
+  --color-trellis-danger: var(--trellis-danger);
+  --color-trellis-danger-soft: var(--trellis-danger-soft);
+  --color-trellis-ok: var(--trellis-ok);
+  --color-trellis-ok-soft: var(--trellis-ok-soft);
+  --color-trellis-warn: var(--trellis-warn);
+  --color-trellis-warn-soft: var(--trellis-warn-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: var(--trellis-blue);
+}
+
+a:hover {
+  color: var(--trellis-blue-deep);
+}
+
+::selection {
+  background: var(--trellis-blue-ring);
+}

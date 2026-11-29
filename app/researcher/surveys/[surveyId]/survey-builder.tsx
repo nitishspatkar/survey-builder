@@ -1,0 +1,2345 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  validateBranching,
+  type AnswerValue,
+  type BranchCondition,
+  type BranchDestination,
+  type BranchOperator,
+  type BranchRule,
+  type QuestionBranching,
+  type QuestionType,
+} from "@/lib/survey/branching";
+import type {
+  PresentationMode,
+  SurveyLayoutItem,
+  SurveyQuestion,
+  SurveyRecord,
+  SurveySection,
+  SurveyStatus,
+} from "@/lib/survey/catalog";
+import { toBranchingSurveyDefinition } from "@/lib/survey/catalog";
+import {
+  applyLayoutToQuestions,
+  normalizeSurveyLayout,
+} from "@/lib/survey/layout";
+import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
+import {
+  evaluateSurveyAccess,
+  normalizeSurveySettings,
+  type SurveySettings,
+} from "@/lib/survey/settings";
+import { createEmptyQuestion } from "@/lib/survey/survey-draft";
+import { statusLabel, statusTone } from "@/components/trellis/brand";
+import { EditCanvas } from "./edit-canvas";
+
+type SurveyBuilderProps = {
+  initialSurvey: SurveyRecord;
+  responseCount?: number;
+};
+
+type SaveIssue = { severity: "error" | "warning"; message: string };
+type EditorTab = "edit" | "map" | "set" | "pub";
+type TraceAnswers = Record<string, string>;
+
+const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
+  { value: "single_choice", label: "Single choice" },
+  { value: "multiple_choice", label: "Multiple choice" },
+  { value: "likert", label: "Likert" },
+  { value: "numeric", label: "Numeric" },
+  { value: "short_text", label: "Short text" },
+  { value: "long_text", label: "Long text" },
+  { value: "ranking", label: "Ranking" },
+  { value: "matrix", label: "Matrix" },
+];
+
+const OPERATOR_LABELS: Record<BranchOperator, string> = {
+  equals: "equals",
+  not_equals: "does not equal",
+  contains_option: "includes",
+  not_contains_option: "does not include",
+  greater_than: "is greater than",
+  greater_or_equal: "is at least",
+  less_than: "is less than",
+  less_or_equal: "is at most",
+  is_answered: "is answered",
+  is_not_answered: "is not answered",
+};
+
+const EDGE_HUES = [250, 30, 150, 310, 80, 200, 0, 180];
+
+function typeLabel(type: QuestionType): string {
+  return QUESTION_TYPES.find((item) => item.value === type)?.label ?? type;
+}
+
+/** Keep raw lines while typing so Enter / spaces work in option editors. */
+function linesToList(value: string): string[] {
+  return value.split("\n");
+}
+
+function listToLines(values: string[] | undefined): string {
+  return (values ?? []).join("\n");
+}
+
+/** Drop blank / whitespace-only lines once the field blurs. */
+function normalizeLines(values: string[] | undefined): string[] {
+  return (values ?? []).map((line) => line.trim()).filter(Boolean);
+}
+
+function shortText(value: string, max = 52): string {
+  const trimmed = value.trim();
+  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
+}
+
+function operatorsFor(question: SurveyQuestion | undefined): BranchOperator[] {
+  if (!question) {
+    return ["equals", "not_equals", "is_answered", "is_not_answered"];
+  }
+  switch (question.type) {
+    case "single_choice":
+    case "ranking":
+      return ["equals", "not_equals", "is_answered", "is_not_answered"];
+    case "multiple_choice":
+      return [
+        "contains_option",
+        "not_contains_option",
+        "is_answered",
+        "is_not_answered",
+      ];
+    case "likert":
+    case "numeric":
+      return [
+        "equals",
+        "not_equals",
+        "greater_than",
+        "greater_or_equal",
+        "less_than",
+        "less_or_equal",
+        "is_answered",
+        "is_not_answered",
+      ];
+    default:
+      return ["equals", "not_equals", "is_answered", "is_not_answered"];
+  }
+}
+
+function valueOptionsFor(question: SurveyQuestion | undefined): string[] {
+  if (!question) {
+    return [];
+  }
+  if (
+    question.type === "single_choice" ||
+    question.type === "multiple_choice" ||
+    question.type === "ranking"
+  ) {
+    return question.options;
+  }
+  if (question.type === "likert") {
+    const values: string[] = [];
+    for (let value = question.scaleMin; value <= question.scaleMax; value += 1) {
+      values.push(String(value));
+    }
+    return values;
+  }
+  return [];
+}
+
+function needsValue(operator: BranchOperator): boolean {
+  return operator !== "is_answered" && operator !== "is_not_answered";
+}
+
+function usedEqualsValues(rules: BranchRule[], questionId: string): Set<string> {
+  const used = new Set<string>();
+  for (const rule of rules) {
+    for (const condition of rule.when.conditions) {
+      if (
+        condition.questionId === questionId &&
+        condition.operator === "equals" &&
+        condition.value != null &&
+        String(condition.value).trim() !== ""
+      ) {
+        used.add(String(condition.value).trim());
+      }
+    }
+  }
+  return used;
+}
+
+function defaultCondition(
+  questions: SurveyQuestion[],
+  sourceQuestionId: string,
+  existingRules: BranchRule[] = [],
+): BranchCondition {
+  const sourceIndex = questions.findIndex((question) => question.id === sourceQuestionId);
+  const prior = questions.slice(0, Math.max(0, sourceIndex + 1));
+  const target = prior[prior.length - 1] ?? questions[0];
+  const operator = operatorsFor(target)[0] ?? "equals";
+  const options = valueOptionsFor(target);
+  const used = usedEqualsValues(existingRules, target?.id ?? sourceQuestionId);
+  const nextOption =
+    options.find((option) => !used.has(option.trim())) ?? options[0] ?? "";
+  return {
+    questionId: target?.id ?? sourceQuestionId,
+    operator,
+    value: needsValue(operator) ? nextOption : undefined,
+  };
+}
+
+function emptyRule(
+  questions: SurveyQuestion[],
+  sourceQuestionId: string,
+  existingRules: BranchRule[] = [],
+  unconditional = false,
+): BranchRule {
+  return {
+    id: `rule-${sourceQuestionId}-${Date.now()}`,
+    when: {
+      combinator: "all",
+      conditions: unconditional
+        ? []
+        : [defaultCondition(questions, sourceQuestionId, existingRules)],
+    },
+    destination: { kind: "next" },
+  };
+}
+
+function destinationSelectValue(destination: BranchDestination | undefined): string {
+  if (!destination) {
+    return "linear";
+  }
+  if (destination.kind === "end") {
+    return "end";
+  }
+  if (destination.kind === "next") {
+    return "next";
+  }
+  if (destination.kind === "section") {
+    return `section:${destination.sectionId}`;
+  }
+  return destination.questionId;
+}
+
+function parseOptionalDestination(value: string): BranchDestination | undefined {
+  if (value === "linear") {
+    return undefined;
+  }
+  return parseDestination(value);
+}
+
+function destinationPhrase(
+  rule: BranchRule,
+  sections: SurveySection[] = [],
+): string {
+  const destination = rule.destination;
+  if (destination.kind === "end") {
+    return "end the survey";
+  }
+  if (destination.kind === "next") {
+    return "go to the next question";
+  }
+  if (destination.kind === "section") {
+    const title =
+      sections.find((section) => section.id === destination.sectionId)?.title ||
+      destination.sectionId;
+    return `go to section “${title}”`;
+  }
+  return `go to ${destination.questionId}`;
+}
+
+function ruleSentence(rule: BranchRule, sections: SurveySection[] = []): string {
+  const dest = destinationPhrase(rule, sections);
+  if (rule.when.conditions.length === 0) {
+    return `Always ${dest}.`;
+  }
+  const join = rule.when.combinator === "any" ? " or " : " and ";
+  const parts = rule.when.conditions.map((condition) => {
+    const label = OPERATOR_LABELS[condition.operator] ?? condition.operator;
+    if (!needsValue(condition.operator)) {
+      return `${condition.questionId} ${label}`;
+    }
+    return `${condition.questionId} ${label} “${condition.value ?? ""}”`;
+  });
+  return `If ${parts.join(join)}, ${dest}.`;
+}
+
+function destinationKey(rule: BranchRule): string {
+  if (rule.destination.kind === "end") {
+    return "end";
+  }
+  if (rule.destination.kind === "next") {
+    return "next";
+  }
+  if (rule.destination.kind === "section") {
+    return `section:${rule.destination.sectionId}`;
+  }
+  return rule.destination.questionId;
+}
+
+function parseDestination(value: string): BranchRule["destination"] {
+  if (value === "end") {
+    return { kind: "end" };
+  }
+  if (value === "next") {
+    return { kind: "next" };
+  }
+  if (value.startsWith("section:")) {
+    return { kind: "section", sectionId: value.slice("section:".length) };
+  }
+  return { kind: "question", questionId: value };
+}
+
+function cloneQuestion(question: SurveyQuestion, id: string): SurveyQuestion {
+  return { ...structuredClone(question), id };
+}
+
+function ruleChipLabel(rule: BranchRule, sections: SurveySection[] = []): string {
+  const destination = rule.destination;
+  const dest =
+    destination.kind === "end"
+      ? "End"
+      : destination.kind === "next"
+        ? "next"
+        : destination.kind === "section"
+          ? `§ ${
+              sections.find((section) => section.id === destination.sectionId)
+                ?.title || destination.sectionId
+            }`
+          : destination.questionId;
+  if (rule.when.conditions.length === 0) {
+    return `always → ${dest}`;
+  }
+  const join = rule.when.combinator === "any" ? " or " : " and ";
+  const parts = rule.when.conditions.map((condition) => {
+    const label = OPERATOR_LABELS[condition.operator] ?? condition.operator;
+    if (!needsValue(condition.operator)) {
+      return `${condition.questionId} ${label}`;
+    }
+    return `${condition.questionId} ${label} “${condition.value ?? ""}”`;
+  });
+  return `${parts.join(join)} → ${dest}`;
+}
+
+function QuestionCard({
+  question,
+  open,
+  onToggle,
+  onDone,
+  onChange,
+  onRemove,
+  onMove,
+  onDuplicate,
+  onOpenLogic,
+  canMoveUp,
+  canMoveDown,
+  ruleCount,
+  needsAttention,
+  sections,
+}: {
+  question: SurveyQuestion;
+  open: boolean;
+  onToggle: () => void;
+  onDone: () => void;
+  onChange: (next: SurveyQuestion) => void;
+  onRemove: () => void;
+  onMove: (direction: -1 | 1) => void;
+  onDuplicate: () => void;
+  onOpenLogic: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  ruleCount: number;
+  needsAttention?: boolean;
+  sections: SurveySection[];
+}) {
+  return (
+    <div
+      className={`rounded-[14px] border bg-white ${
+        needsAttention ? "border-[#f0b4ae]" : "border-trellis-line"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full gap-3.5 px-6 py-5 text-left"
+      >
+        <span className="mt-0.5 rounded-md bg-trellis-blue-soft px-2 py-0.5 font-mono text-[12.5px] text-trellis-blue">
+          {question.id}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-base font-medium leading-snug">{question.prompt}</div>
+          <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-trellis-muted">
+            <span>{typeLabel(question.type)}</span>
+            {question.required ? <span>· Required</span> : null}
+            {ruleCount > 0 ? (
+              <span className="text-trellis-blue-hover">
+                · {ruleCount} logic rule{ruleCount === 1 ? "" : "s"}
+              </span>
+            ) : null}
+            {needsAttention ? (
+              <span className="text-trellis-warn">· Needs attention</span>
+            ) : null}
+          </div>
+        </div>
+      </button>
+
+      {open ? (
+        <div className="flex flex-col gap-[18px] border-t border-trellis-line-soft px-6 pb-[22px] pt-5">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+            Question
+            <textarea
+              value={question.prompt}
+              onChange={(event) => onChange({ ...question, prompt: event.target.value })}
+              rows={2}
+              className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-[15px] leading-6 text-trellis-ink outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+            />
+          </label>
+
+          <label className="flex max-w-[320px] flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+            Section
+            <select
+              value={question.sectionId ?? ""}
+              onChange={(event) =>
+                onChange({
+                  ...question,
+                  sectionId: event.target.value || undefined,
+                })
+              }
+              className="h-10 rounded-[10px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+            >
+              <option value="">No section</option>
+              {sections.map((section) => (
+                <option key={section.id} value={section.id}>
+                  {section.title || "Untitled section"}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+            Explanatory text <span className="font-normal text-[#94a3b8]">(optional)</span>
+            <input
+              value={question.description ?? ""}
+              onChange={(event) =>
+                onChange({ ...question, description: event.target.value || undefined })
+              }
+              className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+            />
+          </label>
+
+          <label className="flex max-w-[260px] flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+            Type
+            <select
+              value={question.type}
+              onChange={(event) => {
+                const empty = createEmptyQuestion(
+                  event.target.value as QuestionType,
+                  question.id,
+                );
+                onChange({ ...empty, sectionId: question.sectionId });
+              }}
+              className="h-10 rounded-[10px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+            >
+              {QUESTION_TYPES.map((type) => (
+                <option key={type.value} value={type.value}>
+                  {type.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {question.type === "single_choice" ||
+          question.type === "multiple_choice" ||
+          question.type === "ranking" ? (
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              Options (one per line)
+              <textarea
+                value={listToLines(question.options)}
+                onChange={(event) =>
+                  onChange({ ...question, options: linesToList(event.target.value) })
+                }
+                onBlur={() =>
+                  onChange({ ...question, options: normalizeLines(question.options) })
+                }
+                rows={4}
+                className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+              />
+            </label>
+          ) : null}
+
+          {question.type === "single_choice" || question.type === "multiple_choice" ? (
+            <label className="inline-flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={Boolean(question.allowOther)}
+                onChange={(event) =>
+                  onChange({ ...question, allowOther: event.target.checked })
+                }
+                className="h-4 w-4 accent-trellis-blue"
+              />
+              Include an “Other” option with a text field
+            </label>
+          ) : null}
+
+          {question.type === "multiple_choice" ? (
+            <div className="flex gap-3">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Select at least
+                <input
+                  type="number"
+                  min={0}
+                  value={question.minSelections ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...question,
+                      minSelections:
+                        event.target.value === "" ? undefined : Number(event.target.value),
+                    })
+                  }
+                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Select at most
+                <input
+                  type="number"
+                  min={0}
+                  value={question.maxSelections ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...question,
+                      maxSelections:
+                        event.target.value === "" ? undefined : Number(event.target.value),
+                    })
+                  }
+                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {question.type === "likert" ? (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Scale min
+                <input
+                  type="number"
+                  value={question.scaleMin}
+                  onChange={(event) =>
+                    onChange({ ...question, scaleMin: Number(event.target.value) })
+                  }
+                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Scale max
+                <input
+                  type="number"
+                  value={question.scaleMax}
+                  onChange={(event) =>
+                    onChange({ ...question, scaleMax: Number(event.target.value) })
+                  }
+                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Low label
+                <input
+                  value={question.minLabel ?? ""}
+                  onChange={(event) =>
+                    onChange({ ...question, minLabel: event.target.value || undefined })
+                  }
+                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                High label
+                <input
+                  value={question.maxLabel ?? ""}
+                  onChange={(event) =>
+                    onChange({ ...question, maxLabel: event.target.value || undefined })
+                  }
+                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {question.type === "numeric" ? (
+            <div className="flex gap-3">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Minimum
+                <input
+                  type="number"
+                  value={question.min ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...question,
+                      min: event.target.value === "" ? undefined : Number(event.target.value),
+                    })
+                  }
+                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Maximum
+                <input
+                  type="number"
+                  value={question.max ?? ""}
+                  onChange={(event) =>
+                    onChange({
+                      ...question,
+                      max: event.target.value === "" ? undefined : Number(event.target.value),
+                    })
+                  }
+                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {question.type === "matrix" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Rows (one per line)
+                <textarea
+                  value={listToLines(question.rows)}
+                  onChange={(event) =>
+                    onChange({ ...question, rows: linesToList(event.target.value) })
+                  }
+                  onBlur={() =>
+                    onChange({ ...question, rows: normalizeLines(question.rows) })
+                  }
+                  rows={4}
+                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+                Columns (one per line)
+                <textarea
+                  value={listToLines(question.columns)}
+                  onChange={(event) =>
+                    onChange({ ...question, columns: linesToList(event.target.value) })
+                  }
+                  onBlur={() =>
+                    onChange({
+                      ...question,
+                      columns: normalizeLines(question.columns),
+                    })
+                  }
+                  rows={4}
+                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-3 border-t border-trellis-line-soft pt-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={question.required}
+                  onChange={(event) =>
+                    onChange({ ...question, required: event.target.checked })
+                  }
+                  className="h-4 w-4 accent-trellis-blue"
+                />
+                Required
+              </label>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={onOpenLogic}
+                  className="mr-2 h-[34px] rounded-[9px] border border-[#cddcff] bg-trellis-blue-soft px-3.5 text-sm font-medium text-trellis-blue-hover hover:bg-[#dbe6ff]"
+                >
+                  Logic{ruleCount > 0 ? ` · ${ruleCount}` : ""}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMove(-1)}
+                  disabled={!canMoveUp}
+                  className="h-[34px] w-[34px] rounded-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMove(1)}
+                  disabled={!canMoveDown}
+                  className="h-[34px] w-[34px] rounded-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={onDuplicate}
+                  className="h-[34px] rounded-lg px-2.5 text-sm text-trellis-muted-2 hover:bg-[#eef2f7]"
+                >
+                  Duplicate
+                </button>
+                <button
+                  type="button"
+                  onClick={onRemove}
+                  className="h-[34px] rounded-lg px-2.5 text-sm text-trellis-danger hover:bg-trellis-danger-soft"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={onDone}
+                className="h-11 min-w-[140px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white hover:bg-trellis-blue-hover"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DestinationSelect({
+  value,
+  onChange,
+  questions,
+  sections,
+  sectionStartById,
+  includeLinear = false,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  questions: SurveyQuestion[];
+  sections: SurveySection[];
+  sectionStartById: Map<string, string>;
+  includeLinear?: boolean;
+  ariaLabel: string;
+}) {
+  return (
+    <select
+      value={value}
+      aria-label={ariaLabel}
+      onChange={(event) => onChange(event.target.value)}
+      className="h-10 min-w-[200px] flex-1 rounded-[9px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+    >
+      {includeLinear ? (
+        <option value="linear">Next question in order</option>
+      ) : (
+        <option value="next">Next question</option>
+      )}
+      <option value="end">End of survey</option>
+      {sections.length > 0 ? (
+        <optgroup label="Sections">
+          {sections.map((section) => {
+            const startId = sectionStartById.get(section.id);
+            return (
+              <option
+                key={section.id}
+                value={`section:${section.id}`}
+                disabled={!startId}
+              >
+                {section.title || "Untitled section"}
+                {startId ? ` · starts at ${startId}` : " · empty"}
+              </option>
+            );
+          })}
+        </optgroup>
+      ) : null}
+      <optgroup label="Questions">
+        {questions.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.id} · {shortText(item.prompt, 52)}
+          </option>
+        ))}
+      </optgroup>
+    </select>
+  );
+}
+
+function LogicDrawer({
+  questionId,
+  questions,
+  sections,
+  rules,
+  defaultDestination,
+  onChange,
+  onDefaultDestinationChange,
+  onClose,
+  onSave,
+}: {
+  questionId: string;
+  questions: SurveyQuestion[];
+  sections: SurveySection[];
+  rules: BranchRule[];
+  defaultDestination?: BranchDestination;
+  onChange: (rules: BranchRule[]) => void;
+  onDefaultDestinationChange: (destination: BranchDestination | undefined) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const question = questions.find((item) => item.id === questionId);
+  const sourceIndex = questions.findIndex((item) => item.id === questionId);
+  const conditionSources = questions.slice(0, Math.max(0, sourceIndex + 1));
+  const sectionStartById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of questions) {
+      if (item.sectionId && !map.has(item.sectionId)) {
+        map.set(item.sectionId, item.id);
+      }
+    }
+    return map;
+  }, [questions]);
+
+  const updateRule = (index: number, next: BranchRule) => {
+    onChange(rules.map((rule, ruleIndex) => (ruleIndex === index ? next : rule)));
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close logic drawer"
+        className="absolute inset-0 bg-[rgba(11,18,32,0.35)]"
+        onClick={onClose}
+      />
+      <div className="relative flex h-full w-full max-w-[600px] flex-col bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.15)]">
+        <div className="border-b border-[#eef1f6] px-7 pb-[18px] pt-6">
+          <div className="text-xs font-medium uppercase tracking-[0.04em] text-trellis-muted">
+            Logic
+          </div>
+          <div className="mt-1.5 flex items-baseline gap-2.5">
+            <span className="font-mono text-sm text-trellis-blue">{questionId}</span>
+            <span className="text-[17px] font-semibold leading-snug">
+              {question?.prompt ?? "Question"}
+            </span>
+          </div>
+          <p className="mt-2.5 mb-0 text-[13.5px] leading-6 text-trellis-muted">
+            Conditional rules run top to bottom. Use an unconditional rule (or “Otherwise”) to jump
+            after this question without checking an answer — e.g. skip the other branch and continue
+            to a shared question or the next section.
+          </p>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-4 overflow-auto px-7 py-6">
+          {rules.map((rule, ruleIndex) => (
+            <div
+              key={rule.id}
+              className="flex flex-col gap-3.5 rounded-[14px] border border-[#e2e8f0] bg-[#fbfcfe] p-[18px]"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-semibold text-trellis-ink-soft">
+                  Rule {ruleIndex + 1}
+                  {rule.when.conditions.length === 0 ? " · always" : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChange(rules.filter((_, index) => index !== ruleIndex))}
+                  className="text-[13px] text-trellis-danger"
+                >
+                  Delete rule
+                </button>
+              </div>
+
+              {rule.when.conditions.length === 0 ? (
+                <div className="rounded-lg border border-[#d7e3ff] bg-[#f3f7ff] px-3 py-2.5 text-sm text-trellis-blue-hover">
+                  Always applies (no answer check).{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateRule(ruleIndex, {
+                        ...rule,
+                        when: {
+                          ...rule.when,
+                          conditions: [
+                            defaultCondition(questions, questionId, rules),
+                          ],
+                        },
+                      })
+                    }
+                    className="font-medium underline"
+                  >
+                    Add a condition
+                  </button>
+                </div>
+              ) : null}
+
+              {rule.when.conditions.map((condition, conditionIndex) => {
+                const source = questions.find((item) => item.id === condition.questionId);
+                const ops = operatorsFor(source);
+                const values = valueOptionsFor(source);
+                const showValue = needsValue(condition.operator);
+                return (
+                  <div key={`${rule.id}-${conditionIndex}`} className="flex flex-col gap-2">
+                    {conditionIndex > 0 ? (
+                      <button
+                        type="button"
+                        title="Switch AND / OR"
+                        onClick={() =>
+                          updateRule(ruleIndex, {
+                            ...rule,
+                            when: {
+                              ...rule.when,
+                              combinator: rule.when.combinator === "all" ? "any" : "all",
+                            },
+                          })
+                        }
+                        className="self-start rounded-full border border-[#cddcff] bg-trellis-blue-soft px-3 py-0.5 text-xs font-semibold text-trellis-blue-hover"
+                      >
+                        {rule.when.combinator === "all" ? "AND" : "OR"}
+                      </button>
+                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="w-5 text-sm text-trellis-muted">
+                        {conditionIndex === 0 ? "If" : ""}
+                      </span>
+                      <select
+                        value={condition.questionId}
+                        aria-label="Condition question"
+                        onChange={(event) => {
+                          const nextQuestion = questions.find(
+                            (item) => item.id === event.target.value,
+                          );
+                          const operator = operatorsFor(nextQuestion)[0] ?? "equals";
+                          const options = valueOptionsFor(nextQuestion);
+                          const next: BranchCondition = {
+                            questionId: event.target.value,
+                            operator,
+                            value: needsValue(operator) ? (options[0] ?? "") : undefined,
+                          };
+                          updateRule(ruleIndex, {
+                            ...rule,
+                            when: {
+                              ...rule.when,
+                              conditions: rule.when.conditions.map((item, index) =>
+                                index === conditionIndex ? next : item,
+                              ),
+                            },
+                          });
+                        }}
+                        className="h-[38px] max-w-[220px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                      >
+                        {conditionSources.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.id} · {shortText(item.prompt, 34)}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={condition.operator}
+                        aria-label="Condition operator"
+                        onChange={(event) => {
+                          const operator = event.target.value as BranchOperator;
+                          updateRule(ruleIndex, {
+                            ...rule,
+                            when: {
+                              ...rule.when,
+                              conditions: rule.when.conditions.map((item, index) =>
+                                index === conditionIndex
+                                  ? {
+                                      ...item,
+                                      operator,
+                                      value: needsValue(operator)
+                                        ? (item.value ?? values[0] ?? "")
+                                        : undefined,
+                                    }
+                                  : item,
+                              ),
+                            },
+                          });
+                        }}
+                        className="h-[38px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                      >
+                        {ops.map((operator) => (
+                          <option key={operator} value={operator}>
+                            {OPERATOR_LABELS[operator]}
+                          </option>
+                        ))}
+                      </select>
+                      {showValue && values.length > 0 ? (
+                        <select
+                          value={String(condition.value ?? "")}
+                          aria-label="Condition value"
+                          onChange={(event) =>
+                            updateRule(ruleIndex, {
+                              ...rule,
+                              when: {
+                                ...rule.when,
+                                conditions: rule.when.conditions.map((item, index) =>
+                                  index === conditionIndex
+                                    ? { ...item, value: event.target.value }
+                                    : item,
+                                ),
+                              },
+                            })
+                          }
+                          className="h-[38px] max-w-[200px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                        >
+                          {values.map((value) => (
+                            <option key={value} value={value}>
+                              {value}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      {showValue && values.length === 0 ? (
+                        <input
+                          type={
+                            source?.type === "numeric" || source?.type === "likert"
+                              ? "number"
+                              : "text"
+                          }
+                          value={String(condition.value ?? "")}
+                          aria-label="Condition value"
+                          onChange={(event) =>
+                            updateRule(ruleIndex, {
+                              ...rule,
+                              when: {
+                                ...rule.when,
+                                conditions: rule.when.conditions.map((item, index) =>
+                                  index === conditionIndex
+                                    ? {
+                                        ...item,
+                                        value:
+                                          source?.type === "numeric" || source?.type === "likert"
+                                            ? Number(event.target.value)
+                                            : event.target.value,
+                                      }
+                                    : item,
+                                ),
+                              },
+                            })
+                          }
+                          className="h-[38px] w-[110px] rounded-[9px] border border-trellis-line-strong px-2.5 text-[13.5px]"
+                        />
+                      ) : null}
+                      <button
+                        type="button"
+                        aria-label="Remove condition"
+                        onClick={() =>
+                          updateRule(ruleIndex, {
+                            ...rule,
+                            when: {
+                              ...rule.when,
+                              conditions: rule.when.conditions.filter(
+                                (_, index) => index !== conditionIndex,
+                              ),
+                            },
+                          })
+                        }
+                        className="h-8 w-7 rounded-md text-trellis-muted hover:bg-trellis-danger-soft"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {rule.when.conditions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateRule(ruleIndex, {
+                      ...rule,
+                      when: {
+                        ...rule.when,
+                        conditions: [
+                          ...rule.when.conditions,
+                          defaultCondition(questions, questionId, rules),
+                        ],
+                      },
+                    })
+                  }
+                  className="self-start text-[13.5px] font-medium text-trellis-blue"
+                >
+                  + Add condition (AND / OR)
+                </button>
+              ) : null}
+
+              {rule.when.conditions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateRule(ruleIndex, {
+                      ...rule,
+                      when: { ...rule.when, conditions: [] },
+                    })
+                  }
+                  className="self-start text-[13px] font-medium text-trellis-muted-2 hover:text-trellis-blue"
+                >
+                  Remove conditions (always apply)
+                </button>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2.5 border-t border-dashed border-[#dbe1ea] pt-3">
+                <span className="text-sm font-semibold">Then go to</span>
+                <DestinationSelect
+                  value={destinationKey(rule)}
+                  ariaLabel="Destination"
+                  questions={questions}
+                  sections={sections}
+                  sectionStartById={sectionStartById}
+                  onChange={(value) =>
+                    updateRule(ruleIndex, {
+                      ...rule,
+                      destination: parseDestination(value),
+                    })
+                  }
+                />
+              </div>
+              <div className="rounded-lg border border-[#eef1f6] bg-white px-3 py-2 text-[13px] leading-5 text-trellis-muted-2">
+                {ruleSentence(rule, sections)}
+              </div>
+            </div>
+          ))}
+
+          {(() => {
+            const source = questions.find((item) => item.id === questionId);
+            const options = valueOptionsFor(source);
+            if (options.length === 0) {
+              return null;
+            }
+            const covered = usedEqualsValues(rules, questionId);
+            const missing = options.filter((option) => !covered.has(option.trim()));
+            if (missing.length === 0 || rules.length === 0) {
+              return null;
+            }
+            return (
+              <div className="rounded-[10px] border border-[#f3dca8] bg-[#fff7e6] px-3 py-2.5 text-[13px] leading-5 text-[#7a4a00]">
+                No rule yet for: {missing.map((option) => `“${option}”`).join(", ")}.
+                Add a rule for each choice, or respondents fall through to the next
+                question in order.
+              </div>
+            );
+          })()}
+
+          <div className="flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() =>
+                onChange([...rules, emptyRule(questions, questionId, rules)])
+              }
+              className="h-11 flex-1 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-3 text-[14.5px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
+            >
+              + Add if/then rule
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChange([
+                  ...rules,
+                  emptyRule(questions, questionId, rules, true),
+                ])
+              }
+              className="h-11 flex-1 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-3 text-[14.5px] text-trellis-muted-2 hover:bg-[#f1f5f9]"
+            >
+              + Always jump
+            </button>
+          </div>
+
+          <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-[18px]">
+            <div className="text-[13px] font-semibold text-trellis-ink-soft">
+              Otherwise
+            </div>
+            <p className="mt-1.5 mb-3 text-[13px] leading-5 text-trellis-muted">
+              Used when no rule matches — for example, after the last question in a section, jump to
+              another section without checking an answer.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-sm font-semibold">Go to</span>
+              <DestinationSelect
+                value={destinationSelectValue(defaultDestination)}
+                ariaLabel="Default destination"
+                includeLinear
+                questions={questions}
+                sections={sections}
+                sectionStartById={sectionStartById}
+                onChange={(value) =>
+                  onDefaultDestinationChange(parseOptionalDestination(value))
+                }
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2.5 border-t border-[#eef1f6] px-7 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-[14.5px]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            className="h-[42px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white"
+          >
+            Save logic
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function SurveyBuilder({
+  initialSurvey,
+  responseCount = 0,
+}: SurveyBuilderProps) {
+  const [tab, setTab] = useState<EditorTab>("edit");
+  const [title, setTitle] = useState(initialSurvey.title);
+  const [description, setDescription] = useState(initialSurvey.description);
+  const [status, setStatus] = useState<SurveyStatus>(initialSurvey.status);
+  const [supportedModes, setSupportedModes] = useState<PresentationMode[]>(
+    initialSurvey.supportedModes,
+  );
+  const [settings, setSettings] = useState<SurveySettings>(() =>
+    normalizeSurveySettings(initialSurvey.settings, initialSurvey.supportedModes),
+  );
+  const [questions, setQuestions] = useState<SurveyQuestion[]>(initialSurvey.questions);
+  const [sections, setSections] = useState<SurveySection[]>(initialSurvey.sections ?? []);
+  const [layout, setLayout] = useState<SurveyLayoutItem[]>(() =>
+    normalizeSurveyLayout(initialSurvey),
+  );
+  const [branching, setBranching] = useState<QuestionBranching[]>(initialSurvey.branching);
+  const [openQuestionId, setOpenQuestionId] = useState<string | null>(
+    initialSurvey.questions[0]?.id ?? null,
+  );
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [issues, setIssues] = useState<SaveIssue[]>([]);
+  const [copied, setCopied] = useState(false);
+  const [logicQuestionId, setLogicQuestionId] = useState<string | null>(null);
+  const [logicDraft, setLogicDraft] = useState<BranchRule[]>([]);
+  const [logicDefaultDestination, setLogicDefaultDestination] = useState<
+    BranchDestination | undefined
+  >(undefined);
+  const [trace, setTrace] = useState<TraceAnswers>({});
+
+  const nextQuestionId = useMemo(() => {
+    let index = questions.length + 1;
+    while (questions.some((question) => question.id === `q${index}`)) {
+      index += 1;
+    }
+    return `q${index}`;
+  }, [questions]);
+
+  const draftSurvey: SurveyRecord = useMemo(
+    () => ({
+      id: initialSurvey.id,
+      title,
+      description,
+      status,
+      supportedModes,
+      questions,
+      branching,
+      sections,
+      layout,
+      settings: normalizeSurveySettings(settings, supportedModes),
+    }),
+    [
+      initialSurvey.id,
+      title,
+      description,
+      status,
+      supportedModes,
+      questions,
+      branching,
+      sections,
+      layout,
+      settings,
+    ],
+  );
+
+  const branchingIssues = useMemo(
+    () => validateBranching(toBranchingSurveyDefinition(draftSurvey)),
+    [draftSurvey],
+  );
+
+  const issueQuestionIds = useMemo(
+    () =>
+      new Set(
+        branchingIssues
+          .filter((issue) => issue.questionId)
+          .map((issue) => issue.questionId as string),
+      ),
+    [branchingIssues],
+  );
+
+  const traceAnswers = useMemo(() => {
+    const answers: Record<string, AnswerValue> = {};
+    for (const [questionId, raw] of Object.entries(trace)) {
+      if (raw === "") {
+        continue;
+      }
+      const question = questions.find((item) => item.id === questionId);
+      if (!question) {
+        continue;
+      }
+      if (question.type === "multiple_choice") {
+        answers[questionId] = [raw];
+      } else if (question.type === "likert" || question.type === "numeric") {
+        answers[questionId] = Number(raw);
+      } else {
+        answers[questionId] = raw;
+      }
+    }
+    return answers;
+  }, [trace, questions]);
+
+  const traceOn = Object.values(trace).some((value) => value !== "");
+  const onPath = useMemo(
+    () => new Set(computeVisibleQuestionIds(draftSurvey, traceAnswers)),
+    [draftSurvey, traceAnswers],
+  );
+
+  const unreachableIds = useMemo(
+    () =>
+      new Set(
+        branchingIssues
+          .filter((issue) => issue.code === "UNREACHABLE_QUESTION" && issue.questionId)
+          .map((issue) => issue.questionId as string),
+      ),
+    [branchingIssues],
+  );
+
+  const mapMeta = useMemo(() => {
+    const nodeHeight = 96;
+    const idIndex = Object.fromEntries(questions.map((question, index) => [question.id, index]));
+    const resolveDestIndex = (
+      destination: BranchDestination,
+      fromIndex: number,
+    ): number => {
+      if (destination.kind === "end") {
+        return questions.length;
+      }
+      if (destination.kind === "next") {
+        return fromIndex + 1;
+      }
+      if (destination.kind === "section") {
+        return (
+          idIndex[
+            questions.find((item) => item.sectionId === destination.sectionId)?.id ?? ""
+          ] ?? -1
+        );
+      }
+      return idIndex[destination.questionId] ?? -1;
+    };
+    const edges: Array<{ d: string; color: string; opacity: number }> = [];
+    const skipped = new Set<number>();
+    let lane = 0;
+    const pushEdge = (fromIndex: number, destIndex: number, offset: number) => {
+      if (destIndex < 0 || destIndex === fromIndex + 1) {
+        return;
+      }
+      const ys = fromIndex * nodeHeight + 20 + offset;
+      const yt = destIndex * nodeHeight + 20;
+      const lx = 18 + (lane % 8) * 20;
+      lane += 1;
+      edges.push({
+        d: `M0 ${ys} H${lx} V${yt} H8`,
+        color: `oklch(0.52 0.15 ${EDGE_HUES[fromIndex % EDGE_HUES.length]})`,
+        opacity: traceOn && !onPath.has(questions[fromIndex]?.id ?? "") ? 0.15 : 1,
+      });
+      if (destIndex > fromIndex) {
+        for (let skippedIndex = fromIndex + 1; skippedIndex < destIndex; skippedIndex += 1) {
+          skipped.add(skippedIndex);
+        }
+      }
+    };
+    questions.forEach((question, index) => {
+      const entry = branching.find((item) => item.questionId === question.id);
+      const rules = entry?.rules ?? [];
+      rules.forEach((rule, ruleIndex) => {
+        pushEdge(
+          index,
+          resolveDestIndex(rule.destination, index),
+          (ruleIndex - (rules.length - 1) / 2) * 8,
+        );
+      });
+      if (entry?.defaultDestination) {
+        pushEdge(index, resolveDestIndex(entry.defaultDestination, index), 10);
+      }
+    });
+    return { edges, skipped };
+  }, [questions, branching, traceOn, onPath]);
+
+  const publishAccess = evaluateSurveyAccess({
+    status,
+    settings: normalizeSurveySettings(settings, supportedModes),
+    responseCount,
+  });
+
+  const traceSources = useMemo(() => {
+    const ids = [
+      ...new Set(
+        branching.flatMap((item) =>
+          item.rules.flatMap((rule) => rule.when.conditions.map((condition) => condition.questionId)),
+        ),
+      ),
+    ];
+    return ids
+      .map((id) => questions.find((question) => question.id === id))
+      .filter((question): question is SurveyQuestion => Boolean(question));
+  }, [branching, questions]);
+
+  const tone = statusTone(status);
+  const publicPath = `/s/${initialSurvey.id}?mode=${settings.defaultMode}`;
+  const previewPath = `/researcher/preview/${initialSurvey.id}?mode=${settings.defaultMode}`;
+
+  const tabs: Array<{ id: EditorTab; label: string; badge?: number }> = [
+    { id: "edit", label: "Edit" },
+    {
+      id: "map",
+      label: "Logic map",
+      badge: branchingIssues.filter((issue) => issue.severity === "error").length || undefined,
+    },
+    { id: "set", label: "Settings" },
+    { id: "pub", label: "Publish" },
+  ];
+
+  const updateQuestion = (index: number, next: SurveyQuestion) => {
+    setQuestions((prev) => prev.map((question, i) => (i === index ? next : question)));
+  };
+
+  const moveQuestion = (index: number, direction: -1 | 1) => {
+    const question = questions[index];
+    if (!question) {
+      return;
+    }
+    const from = layout.findIndex(
+      (item) => item.type === "question" && item.id === question.id,
+    );
+    if (from < 0) {
+      return;
+    }
+    const to = from + direction;
+    if (to < 0 || to >= layout.length) {
+      return;
+    }
+    const nextLayout = [...layout];
+    const [item] = nextLayout.splice(from, 1);
+    nextLayout.splice(to, 0, item);
+    setLayout(nextLayout);
+    setQuestions(applyLayoutToQuestions(questions, nextLayout));
+  };
+
+  const openLogic = (questionId: string) => {
+    const existing = branching.find((item) => item.questionId === questionId);
+    setLogicQuestionId(questionId);
+    setLogicDraft(structuredClone(existing?.rules ?? []));
+    setLogicDefaultDestination(
+      existing?.defaultDestination
+        ? structuredClone(existing.defaultDestination)
+        : undefined,
+    );
+  };
+
+  const saveLogic = () => {
+    if (!logicQuestionId) {
+      return;
+    }
+    setBranching((prev) => {
+      const others = prev.filter((item) => item.questionId !== logicQuestionId);
+      if (logicDraft.length === 0 && !logicDefaultDestination) {
+        return others;
+      }
+      return [
+        ...others,
+        {
+          questionId: logicQuestionId,
+          rules: logicDraft,
+          ...(logicDefaultDestination
+            ? { defaultDestination: logicDefaultDestination }
+            : {}),
+        },
+      ];
+    });
+    setLogicQuestionId(null);
+    setMessage("Logic saved. Save the survey to persist.");
+  };
+
+  const saveSurvey = async (override?: {
+    status?: SurveyStatus;
+    branching?: QuestionBranching[];
+  }) => {
+    setSaving(true);
+    setMessage(null);
+    setIssues([]);
+
+    const branchingPayload = override?.branching ?? branching;
+    const statusPayload = override?.status ?? status;
+
+    try {
+      const response = await fetch(`/api/surveys/${initialSurvey.id}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: initialSurvey.id,
+          title,
+          description,
+          status: statusPayload,
+          supportedModes,
+          questions,
+          branching: branchingPayload,
+          sections,
+          layout,
+          settings: normalizeSurveySettings(settings, supportedModes),
+        }),
+      });
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        message?: string;
+        issues?: SaveIssue[];
+        survey?: SurveyRecord;
+      };
+
+      if (!response.ok || !payload.ok) {
+        setMessage(payload.message ?? "Save failed.");
+        setIssues(payload.issues ?? []);
+      } else {
+        setMessage("Survey saved.");
+        setIssues(payload.issues ?? []);
+        if (payload.survey) {
+          setQuestions(payload.survey.questions);
+          setBranching(payload.survey.branching);
+          setTitle(payload.survey.title);
+          setDescription(payload.survey.description);
+          setStatus(payload.survey.status);
+          setSupportedModes(payload.survey.supportedModes);
+          setSections(payload.survey.sections ?? []);
+          setLayout(normalizeSurveyLayout(payload.survey));
+          setSettings(
+            normalizeSurveySettings(payload.survey.settings, payload.survey.supportedModes),
+          );
+        }
+      }
+    } catch {
+      setMessage("Save failed due to a network/server error.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const publishLive = status === "open" && publishAccess.accepting;
+  const publishHeadline =
+    status === "draft"
+      ? "Draft"
+      : status === "closed"
+        ? "Closed"
+        : publishLive
+          ? "Accepting responses"
+          : "Published, not accepting responses right now";
+  const publishSub =
+    status === "draft"
+      ? "Not visible to participants. Publish to start collecting responses."
+      : status === "closed"
+        ? "The public link shows a “survey closed” message. Existing responses are kept."
+        : publishLive
+          ? `Open until ${settings.closeDate || "closed manually"}${
+              settings.responseLimit
+                ? ` · ${responseCount} of ${settings.responseLimit} responses`
+                : ""
+            }.`
+          : publishAccess.message || "This survey is not accepting responses right now.";
+  const publishBannerClass = publishLive
+    ? "bg-trellis-ok-soft"
+    : status === "draft" || (status === "open" && !publishLive)
+      ? "bg-trellis-warn-soft"
+      : "bg-[#eef1f5]";
+  const publishTextClass = publishLive
+    ? "text-trellis-ok"
+    : status === "draft" || (status === "open" && !publishLive)
+      ? "text-trellis-warn"
+      : "text-trellis-muted-2";
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-[58px] shrink-0 flex-wrap items-center gap-4 border-b border-trellis-line bg-white px-5">
+        <Link
+          href="/researcher/dashboard"
+          className="rounded-lg px-2.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          ← Surveys
+        </Link>
+        <div className="max-w-[280px] truncate text-[15px] font-semibold">{title}</div>
+        <span
+          className={`rounded-full px-2.5 py-0.5 text-[12.5px] font-medium ${tone.bg} ${tone.fg}`}
+        >
+          {statusLabel(status)}
+        </span>
+        <div className="ml-3 flex flex-1 gap-0.5">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium ${
+                tab === item.id
+                  ? "bg-trellis-blue-soft text-trellis-blue-hover"
+                  : "text-trellis-muted-2 hover:bg-[#eef2f7]"
+              }`}
+            >
+              {item.label}
+              {item.badge ? (
+                <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#c0352b] px-1 text-[11px] text-white">
+                  {item.badge}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        <Link
+          href={`/researcher/responses/${initialSurvey.id}`}
+          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          Responses
+        </Link>
+        <Link
+          href={previewPath}
+          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          Preview
+        </Link>
+        <button
+          type="button"
+          onClick={() => void saveSurvey()}
+          disabled={saving}
+          className="h-9 rounded-[9px] bg-trellis-blue px-4 text-sm font-medium text-white hover:bg-trellis-blue-hover disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save"}
+        </button>
+      </header>
+
+      {message || issues.length > 0 ? (
+        <div className="border-b border-trellis-line bg-white px-5 py-2 text-sm text-trellis-muted-2">
+          {message}
+          {issues.length > 0 ? (
+            <ul className="mt-1 list-disc pl-5">
+              {issues.map((issue) => (
+                <li
+                  key={`${issue.severity}-${issue.message}`}
+                  className={issue.severity === "error" ? "text-trellis-danger" : "text-trellis-warn"}
+                >
+                  {issue.severity}: {issue.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === "edit" ? (
+        <EditCanvas
+          title={title}
+          description={description}
+          onTitleChange={setTitle}
+          onDescriptionChange={setDescription}
+          questions={questions}
+          sections={sections}
+          layout={layout}
+          issueQuestionIds={issueQuestionIds}
+          openQuestionId={openQuestionId}
+          onOpenQuestionIdChange={setOpenQuestionId}
+          onQuestionsChange={setQuestions}
+          onSectionsChange={setSections}
+          onLayoutChange={setLayout}
+          onOpenLogic={openLogic}
+          onReviewLogic={() => setTab("map")}
+          branchingIssueCount={branchingIssues.length}
+          renderQuestionCard={({ question, index, needsAttention }) => (
+            <QuestionCard
+              question={question}
+              open={openQuestionId === question.id}
+              onToggle={() =>
+                setOpenQuestionId((current) =>
+                  current === question.id ? null : question.id,
+                )
+              }
+              onDone={() => setOpenQuestionId(null)}
+              onChange={(next) => {
+                if (next.sectionId === question.sectionId) {
+                  updateQuestion(index, next);
+                  return;
+                }
+                const without = layout.filter(
+                  (item) => !(item.type === "question" && item.id === question.id),
+                );
+                let nextLayout: SurveyLayoutItem[];
+                if (!next.sectionId) {
+                  nextLayout = [...without, { type: "question", id: question.id }];
+                } else {
+                  const sectionIndex = without.findIndex(
+                    (item) => item.type === "section" && item.id === next.sectionId,
+                  );
+                  let insertAt = sectionIndex < 0 ? without.length : sectionIndex + 1;
+                  if (sectionIndex >= 0) {
+                    while (
+                      insertAt < without.length &&
+                      without[insertAt].type === "question"
+                    ) {
+                      insertAt += 1;
+                    }
+                  }
+                  nextLayout = [...without];
+                  nextLayout.splice(insertAt, 0, {
+                    type: "question",
+                    id: question.id,
+                  });
+                }
+                const nextQuestions = questions.map((item, itemIndex) =>
+                  itemIndex === index ? next : item,
+                );
+                setLayout(nextLayout);
+                setQuestions(applyLayoutToQuestions(nextQuestions, nextLayout));
+              }}
+              onRemove={() => {
+                setQuestions((prev) => prev.filter((_, i) => i !== index));
+                setLayout((prev) =>
+                  prev.filter(
+                    (item) => !(item.type === "question" && item.id === question.id),
+                  ),
+                );
+              }}
+              onMove={(direction) => moveQuestion(index, direction)}
+              onDuplicate={() => {
+                const created = cloneQuestion(question, nextQuestionId);
+                setQuestions((prev) => [
+                  ...prev.slice(0, index + 1),
+                  created,
+                  ...prev.slice(index + 1),
+                ]);
+                setLayout((prev) => {
+                  const at = prev.findIndex(
+                    (item) => item.type === "question" && item.id === question.id,
+                  );
+                  const next = [...prev];
+                  next.splice(at + 1, 0, { type: "question", id: created.id });
+                  return next;
+                });
+                setOpenQuestionId(created.id);
+              }}
+              onOpenLogic={() => openLogic(question.id)}
+              canMoveUp={index > 0}
+              canMoveDown={index < questions.length - 1}
+              ruleCount={
+                branching.find((entry) => entry.questionId === question.id)?.rules.length ??
+                0
+              }
+              needsAttention={needsAttention}
+              sections={sections}
+            />
+          )}
+        />
+      ) : null}
+
+      {tab === "map" ? (
+        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-10 pb-24">
+          <div className="mx-auto flex max-w-[1120px] flex-col gap-8 lg:flex-row lg:items-start">
+            <div className="min-w-0 flex-1">
+              <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Logic map</h2>
+              <p className="mt-1.5 text-[14.5px] leading-6 text-trellis-muted">
+                Questions run top to bottom. Coloured arrows are jumps created by rules. Select a
+                question to edit its logic.
+              </p>
+              <div
+                className="relative mt-6"
+                style={{ height: `${(questions.length + 1) * 96}px` }}
+              >
+                <div
+                  className="absolute left-[27px] top-5 w-0.5 bg-[#d6deea]"
+                  style={{ bottom: "76px" }}
+                />
+                <div className="absolute bottom-0 left-0 right-[200px] top-0">
+                  {questions.map((question, index) => {
+                    const entry = branching.find((item) => item.questionId === question.id);
+                    const rules = entry?.rules ?? [];
+                    const dimmed = traceOn && !onPath.has(question.id);
+                    const highlighted = traceOn && onPath.has(question.id);
+                    const dead = unreachableIds.has(question.id);
+                    const otherwise = entry?.defaultDestination;
+                    const chips = [
+                      ...rules.map((rule) => ruleChipLabel(rule, sections)),
+                      ...(otherwise
+                        ? [
+                            `otherwise → ${
+                              otherwise.kind === "end"
+                                ? "End"
+                                : otherwise.kind === "next"
+                                  ? "next"
+                                  : otherwise.kind === "section"
+                                    ? `§ ${
+                                        sections.find(
+                                          (section) => section.id === otherwise.sectionId,
+                                        )?.title || otherwise.sectionId
+                                      }`
+                                    : otherwise.questionId
+                            }`,
+                          ]
+                        : []),
+                    ];
+                    return (
+                      <div
+                        key={question.id}
+                        className="absolute left-0 right-0 flex h-[72px] items-start gap-4"
+                        style={{ top: `${index * 96}px`, opacity: dimmed ? 0.38 : 1 }}
+                      >
+                        <div className="mt-0 flex h-10 w-14 shrink-0 items-center justify-center">
+                          <span
+                            className={`min-w-11 rounded-full border-2 border-trellis-canvas px-2 py-1.5 text-center font-mono text-xs font-medium ${
+                              highlighted
+                                ? "bg-trellis-blue text-white"
+                                : "bg-white text-trellis-blue"
+                            }`}
+                          >
+                            {question.id}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => openLogic(question.id)}
+                          className={`flex h-16 min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-xl border bg-white px-4 py-3 text-left hover:border-[#9fb4e8] ${
+                            dead
+                              ? "border-[#f0b4ae]"
+                              : highlighted
+                                ? "border-[#9fb4e8]"
+                                : "border-trellis-line"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="flex-1 truncate text-[14.5px] font-medium text-trellis-ink">
+                              {question.prompt}
+                            </span>
+                            {mapMeta.skipped.has(index) ? (
+                              <span className="rounded-full bg-trellis-blue-soft px-2 py-0.5 text-[11.5px] text-trellis-blue-hover">
+                                Conditional
+                              </span>
+                            ) : null}
+                            {dead ? (
+                              <span className="rounded-full bg-trellis-danger-soft px-2 py-0.5 text-[11.5px] text-trellis-danger">
+                                Unreachable
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex gap-1.5 overflow-hidden whitespace-nowrap text-xs">
+                            {chips.length === 0 ? (
+                              <span className="text-trellis-muted">
+                                {typeLabel(question.type)} · continues to next
+                              </span>
+                            ) : (
+                              chips.map((chip) => (
+                                <span
+                                  key={chip}
+                                  className="max-w-[280px] truncate rounded-md bg-[oklch(0.96_0.03_250)] px-2 py-0.5 text-[oklch(0.52_0.15_250)]"
+                                >
+                                  {chip}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <div
+                    className="absolute left-0 flex items-center gap-4"
+                    style={{ top: `${questions.length * 96 + 6}px` }}
+                  >
+                    <div className="flex w-14 justify-center">
+                      <span className="h-3.5 w-3.5 rounded-full border-[3px] border-trellis-canvas bg-trellis-ink" />
+                    </div>
+                    <span className="text-sm font-medium text-trellis-ink-soft">End of survey</span>
+                  </div>
+                </div>
+                <svg
+                  width="200"
+                  height={(questions.length + 1) * 96}
+                  className="pointer-events-none absolute right-0 top-0 overflow-visible"
+                >
+                  <defs>
+                    <marker
+                      id="trellis-arrow"
+                      markerWidth="8"
+                      markerHeight="8"
+                      refX="6"
+                      refY="4"
+                      orient="auto"
+                    >
+                      <path d="M0,0 L8,4 L0,8 z" fill="context-stroke" />
+                    </marker>
+                  </defs>
+                  {mapMeta.edges.map((edge) => (
+                    <path
+                      key={edge.d}
+                      d={edge.d}
+                      fill="none"
+                      stroke={edge.color}
+                      strokeWidth="1.75"
+                      strokeLinejoin="round"
+                      opacity={edge.opacity}
+                      markerEnd="url(#trellis-arrow)"
+                    />
+                  ))}
+                </svg>
+              </div>
+            </div>
+
+            <aside className="flex w-full flex-col gap-5 lg:sticky lg:top-0 lg:w-[320px]">
+              <div className="rounded-[14px] border border-trellis-line bg-white p-5">
+                <div className="text-[15px] font-semibold">Checks</div>
+                {branchingIssues.length === 0 ? (
+                  <div className="mt-3 rounded-lg bg-trellis-ok-soft px-3 py-2.5 text-sm leading-6 text-trellis-ok">
+                    No problems found. Every question can be reached and every rule points to an
+                    existing destination.
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {branchingIssues.map((issue) => (
+                      <div
+                        key={`${issue.code}-${issue.message}`}
+                        className={`rounded-[10px] p-3 text-[13.5px] leading-5 ${
+                          issue.severity === "error"
+                            ? "bg-trellis-danger-soft text-trellis-danger"
+                            : "bg-trellis-warn-soft text-trellis-warn"
+                        }`}
+                      >
+                        <div>{issue.message}</div>
+                        <div className="mt-2 flex flex-wrap gap-3">
+                          {issue.questionId ? (
+                            <button
+                              type="button"
+                              onClick={() => openLogic(issue.questionId as string)}
+                              className="text-[13px] font-semibold text-trellis-blue-hover"
+                            >
+                              Open logic for {issue.questionId}
+                            </button>
+                          ) : null}
+                          {issue.code === "UNKNOWN_DESTINATION_QUESTION" &&
+                          issue.questionId &&
+                          issue.ruleId ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBranching((prev) =>
+                                  prev.map((item) =>
+                                    item.questionId === issue.questionId
+                                      ? {
+                                          ...item,
+                                          rules: item.rules.map((rule) =>
+                                            rule.id === issue.ruleId
+                                              ? { ...rule, destination: { kind: "next" } }
+                                              : rule,
+                                          ),
+                                        }
+                                      : item,
+                                  ),
+                                );
+                                setMessage("Rule now goes to the next question.");
+                              }}
+                              className="text-[13px] font-semibold text-trellis-blue-hover"
+                            >
+                              Send to next question
+                            </button>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-[14px] border border-trellis-line bg-white p-5">
+                <div className="flex items-center justify-between">
+                  <div className="text-[15px] font-semibold">Trace a path</div>
+                  <button
+                    type="button"
+                    onClick={() => setTrace({})}
+                    className="text-[13px] text-trellis-muted"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <p className="mt-2 text-[13px] leading-5 text-trellis-muted">
+                  Pick answers to see which questions a respondent would get. Others are dimmed.
+                </p>
+                <div className="mt-3 flex flex-col gap-3">
+                  {traceSources.length === 0 ? (
+                    <p className="m-0 text-[13px] text-trellis-muted">
+                      Add branching rules that reference answers to enable path tracing.
+                    </p>
+                  ) : (
+                    traceSources.map((question) => {
+                      const options = valueOptionsFor(question);
+                      const isNumeric =
+                        question.type === "numeric" ||
+                        question.type === "short_text" ||
+                        question.type === "long_text";
+                      return (
+                        <label
+                          key={question.id}
+                          className="flex flex-col gap-1 text-[12.5px] text-trellis-muted-2"
+                        >
+                          <span>
+                            <b className="font-mono text-trellis-blue">{question.id}</b>{" "}
+                            {shortText(question.prompt, 44)}
+                          </span>
+                          {isNumeric && question.type === "numeric" ? (
+                            <input
+                              type="number"
+                              value={trace[question.id] ?? ""}
+                              onChange={(event) =>
+                                setTrace((prev) => ({
+                                  ...prev,
+                                  [question.id]: event.target.value,
+                                }))
+                              }
+                              className="h-9 rounded-[9px] border border-trellis-line-strong px-2.5 text-[13.5px]"
+                            />
+                          ) : (
+                            <select
+                              value={trace[question.id] ?? ""}
+                              onChange={(event) =>
+                                setTrace((prev) => ({
+                                  ...prev,
+                                  [question.id]: event.target.value,
+                                }))
+                              }
+                              className="h-9 rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                            >
+                              <option value="">No answer</option>
+                              {options.map((option) => (
+                                <option key={option} value={option}>
+                                  {option}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "set" ? (
+        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-12 pb-24">
+          <div className="mx-auto flex max-w-[720px] flex-col gap-8">
+            <div>
+              <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Survey settings</h2>
+              <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+                How participants see and complete the survey.
+              </p>
+            </div>
+
+            <div>
+              <div className="text-[15px] font-semibold">Presentation</div>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    {
+                      mode: "all" as const,
+                      title: "All questions",
+                      desc: "Show every visible question on one page.",
+                      bars: [
+                        { h: 10, w: "60%" },
+                        { h: 10, w: "90%" },
+                        { h: 10, w: "75%" },
+                      ],
+                    },
+                    {
+                      mode: "single" as const,
+                      title: "One at a time",
+                      desc: "Walk participants through questions step by step.",
+                      bars: [
+                        { h: 14, w: "70%" },
+                        { h: 26, w: "100%" },
+                      ],
+                    },
+                  ] as const
+                ).map((option) => {
+                  const selected = settings.defaultMode === option.mode;
+                  return (
+                    <button
+                      key={option.mode}
+                      type="button"
+                      onClick={() => {
+                        setSupportedModes((prev) =>
+                          prev.includes(option.mode) ? prev : [...prev, option.mode],
+                        );
+                        setSettings((prev) => ({ ...prev, defaultMode: option.mode }));
+                      }}
+                      className={`rounded-[14px] border-[1.5px] p-[18px] text-left ${
+                        selected
+                          ? "border-trellis-blue bg-trellis-blue-soft"
+                          : "border-trellis-line bg-white"
+                      }`}
+                    >
+                      <div className="mb-2.5 flex h-16 flex-col justify-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white p-2.5">
+                        {option.bars.map((bar, index) => (
+                          <div
+                            key={`${option.mode}-${index}`}
+                            className="rounded-[3px] bg-[#d6deea]"
+                            style={{ height: bar.h, width: bar.w }}
+                          />
+                        ))}
+                      </div>
+                      <div className="text-[15px] font-semibold">{option.title}</div>
+                      <div className="mt-2 text-[13.5px] leading-5 text-trellis-muted">
+                        {option.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-3 text-sm text-trellis-muted-2">
+                {(["all", "single"] as const).map((mode) => (
+                  <label key={mode} className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={supportedModes.includes(mode)}
+                      onChange={() => {
+                        setSupportedModes((prev) => {
+                          if (prev.includes(mode)) {
+                            const next = prev.filter((item) => item !== mode);
+                            return next.length === 0 ? prev : next;
+                          }
+                          return [...prev, mode];
+                        });
+                      }}
+                      className="h-4 w-4 accent-trellis-blue"
+                    />
+                    Allow {mode === "all" ? "all-questions" : "one-at-a-time"} mode
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-[18px] rounded-[14px] border border-trellis-line bg-white p-6">
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Consent text
+                <textarea
+                  value={settings.consent}
+                  onChange={(event) =>
+                    setSettings((prev) => ({ ...prev, consent: event.target.value }))
+                  }
+                  rows={4}
+                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-trellis-blue"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Privacy information
+                <textarea
+                  value={settings.privacy}
+                  onChange={(event) =>
+                    setSettings((prev) => ({ ...prev, privacy: event.target.value }))
+                  }
+                  rows={3}
+                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-trellis-blue"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-[14px] border border-trellis-line bg-white px-6 py-2">
+              {(
+                [
+                  {
+                    key: "anonymous" as const,
+                    title: "Anonymous responses",
+                    desc: "Do not store IP addresses or any identifier with answers.",
+                  },
+                  {
+                    key: "showProgress" as const,
+                    title: "Show progress",
+                    desc: "Display a progress bar to participants.",
+                  },
+                  {
+                    key: "spamProtection" as const,
+                    title: "Spam protection",
+                    desc: "Hidden honeypot field and per-device rate limiting. No CAPTCHA.",
+                  },
+                ] as const
+              ).map((toggle, index) => (
+                <label
+                  key={toggle.key}
+                  className={`flex cursor-pointer items-center justify-between gap-4 py-4 ${
+                    index === 0 ? "" : "border-t border-[#eef1f6]"
+                  }`}
+                >
+                  <div>
+                    <div className="text-[14.5px] font-medium">{toggle.title}</div>
+                    <div className="mt-1 text-[13.5px] leading-5 text-trellis-muted">
+                      {toggle.desc}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings[toggle.key]}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, [toggle.key]: event.target.checked }))
+                    }
+                    className="h-5 w-5 shrink-0 accent-trellis-blue"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {tab === "pub" ? (
+        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-12 pb-24">
+          <div className="mx-auto flex max-w-[720px] flex-col gap-7">
+            <div>
+              <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Publish</h2>
+              <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+                Control who can respond and when.
+              </p>
+            </div>
+
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 rounded-[14px] px-6 py-[22px] ${publishBannerClass}`}
+            >
+              <div>
+                <div className={`text-[17px] font-semibold ${publishTextClass}`}>
+                  {publishHeadline}
+                </div>
+                <div className={`mt-1 text-sm leading-5 ${publishTextClass}`}>{publishSub}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next =
+                    status === "draft" ? "open" : status === "open" ? "closed" : "open";
+                  if (next === "open" && branchingIssues.some((issue) => issue.severity === "error")) {
+                    setMessage("Fix logic errors before publishing.");
+                    setTab("map");
+                    return;
+                  }
+                  setStatus(next);
+                  void saveSurvey({ status: next });
+                }}
+                className="h-[42px] rounded-[10px] bg-trellis-ink px-5 text-[14.5px] font-medium text-white"
+              >
+                {status === "draft"
+                  ? "Publish survey"
+                  : status === "open"
+                    ? "Close survey"
+                    : "Reopen survey"}
+              </button>
+            </div>
+
+            <div className="rounded-[14px] border border-trellis-line bg-white p-6">
+              <div className="text-[15px] font-semibold">Public link</div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-trellis-canvas px-3 font-mono text-[13.5px] text-trellis-ink-soft">
+                  {publicPath}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(
+                      `${window.location.origin}${publicPath}`,
+                    );
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                  className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm hover:bg-[#f1f5f9]"
+                >
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+                <Link
+                  href={publicPath}
+                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-trellis-ink no-underline hover:bg-[#f1f5f9]"
+                >
+                  Open as participant
+                </Link>
+              </div>
+              <p className="mt-3 text-[13px] text-trellis-muted">
+                Anyone with the link can respond when the survey is published. Responses are never
+                shown publicly.
+              </p>
+            </div>
+
+            <div className="rounded-[14px] border border-trellis-line bg-white p-6">
+              <div className="text-[15px] font-semibold">Access</div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                  Opens
+                  <input
+                    type="date"
+                    value={settings.openDate}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, openDate: event.target.value }))
+                    }
+                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                  Closes
+                  <input
+                    type="date"
+                    value={settings.closeDate}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, closeDate: event.target.value }))
+                    }
+                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                  Response limit{" "}
+                  <span className="font-normal text-[#94a3b8]">(optional)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="No limit"
+                    value={settings.responseLimit}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, responseLimit: event.target.value }))
+                    }
+                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                  Password <span className="font-normal text-[#94a3b8]">(optional)</span>
+                  <input
+                    type="text"
+                    placeholder="No password"
+                    value={settings.accessPassword}
+                    onChange={(event) =>
+                      setSettings((prev) => ({ ...prev, accessPassword: event.target.value }))
+                    }
+                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {logicQuestionId ? (
+        <LogicDrawer
+          questionId={logicQuestionId}
+          questions={questions}
+          sections={sections}
+          rules={logicDraft}
+          defaultDestination={logicDefaultDestination}
+          onChange={setLogicDraft}
+          onDefaultDestinationChange={setLogicDefaultDestination}
+          onClose={() => setLogicQuestionId(null)}
+          onSave={saveLogic}
+        />
+      ) : null}
+    </div>
+  );
+}

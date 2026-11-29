@@ -1,0 +1,96 @@
+import type { PresentationMode } from "../catalog";
+import type { SurveyAnswers } from "../runtime";
+import type { SurveyResponseRecord } from "./types";
+
+export const META_HEADERS = [
+  "response_id",
+  "submitted_at",
+  "mode",
+  "excluded",
+] as const;
+
+export function sanitizeSheetTitle(surveyId: string): string {
+  return surveyId.replace(/[:\\/?*[\]]/g, "_").slice(0, 100) || "survey";
+}
+
+export function answerToSheetCell(value: unknown): string {
+  if (value == null) {
+    return "";
+  }
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return JSON.stringify(value);
+}
+
+export function sheetCellToAnswer(raw: string): string | number | string[] {
+  if (raw === "") {
+    return "";
+  }
+  if (/^-?\d+(\.\d+)?$/.test(raw)) {
+    return Number(raw);
+  }
+  if (raw.startsWith("[") || raw.startsWith("{")) {
+    try {
+      return JSON.parse(raw) as string | string[];
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+export function buildHeaderRow(questionIds: string[]): string[] {
+  return [...META_HEADERS, ...questionIds];
+}
+
+export function responseToRow(
+  record: SurveyResponseRecord,
+  questionIds: string[],
+): string[] {
+  return [
+    record.id,
+    record.submittedAt,
+    record.mode,
+    record.excluded ? "1" : "0",
+    ...questionIds.map((id) => answerToSheetCell(record.answers[id])),
+  ];
+}
+
+export function rowToResponse(
+  surveyId: string,
+  headers: string[],
+  row: string[],
+): SurveyResponseRecord | null {
+  const indexed = new Map<string, string>();
+  headers.forEach((header, idx) => {
+    indexed.set(header, row[idx] ?? "");
+  });
+
+  const id = indexed.get("response_id")?.trim() ?? "";
+  const submittedAt = indexed.get("submitted_at")?.trim() ?? "";
+  const modeRaw = indexed.get("mode")?.trim() ?? "all";
+  if (!id || !submittedAt) {
+    return null;
+  }
+
+  const mode: PresentationMode = modeRaw === "single" ? "single" : "all";
+  const excludedRaw = indexed.get("excluded")?.trim() ?? "0";
+  const excluded = excludedRaw === "1" || excludedRaw.toLowerCase() === "true";
+  const answers: SurveyAnswers = {};
+  for (const [header, value] of indexed.entries()) {
+    if ((META_HEADERS as readonly string[]).includes(header)) {
+      continue;
+    }
+    answers[header] = sheetCellToAnswer(value);
+  }
+
+  return {
+    id,
+    surveyId,
+    submittedAt,
+    mode,
+    excluded,
+    answers,
+  };
+}

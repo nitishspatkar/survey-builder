@@ -1,0 +1,137 @@
+import { NextResponse } from "next/server";
+import { hasSurveyAccess } from "@/lib/auth/authorization";
+import {
+  deleteSurveyRecord,
+  getSurveyRecordById,
+  upsertSurveyRecord,
+} from "@/lib/survey/catalog-store";
+import { duplicateSurveyRecord } from "@/lib/survey/create-survey";
+import {
+  validateSurveyDraft,
+  type SurveyDraftInput,
+} from "@/lib/survey/survey-draft";
+
+export async function GET(
+  _request: Request,
+  context: { params: Promise<{ surveyId: string }> },
+) {
+  const { surveyId } = await context.params;
+  const access = await hasSurveyAccess(surveyId);
+  if (!access) {
+    return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const survey = getSurveyRecordById(surveyId);
+  if (!survey) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  }
+
+  return NextResponse.json({ ok: true, survey });
+}
+
+export async function PUT(
+  request: Request,
+  context: { params: Promise<{ surveyId: string }> },
+) {
+  const { surveyId } = await context.params;
+  const access = await hasSurveyAccess(surveyId);
+  if (!access) {
+    return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const existing = getSurveyRecordById(surveyId);
+  if (!existing) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  }
+
+  let payload: SurveyDraftInput;
+  try {
+    payload = (await request.json()) as SurveyDraftInput;
+  } catch {
+    return NextResponse.json(
+      { ok: false, message: "Invalid request payload." },
+      { status: 400 },
+    );
+  }
+
+  if (payload.id !== surveyId) {
+    return NextResponse.json(
+      { ok: false, message: "Survey id mismatch." },
+      { status: 400 },
+    );
+  }
+
+  const validation = validateSurveyDraft(payload);
+  if (!validation.ok || !validation.survey) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Survey draft validation failed.",
+        issues: validation.issues,
+      },
+      { status: 400 },
+    );
+  }
+
+  const saved = upsertSurveyRecord(validation.survey);
+  return NextResponse.json({
+    ok: true,
+    survey: saved,
+    issues: validation.issues.filter((issue) => issue.severity === "warning"),
+  });
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ surveyId: string }> },
+) {
+  const { surveyId } = await context.params;
+  const access = await hasSurveyAccess(surveyId);
+  if (!access) {
+    return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const existing = getSurveyRecordById(surveyId);
+  if (!existing) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  }
+
+  deleteSurveyRecord(surveyId);
+  return NextResponse.json({ ok: true });
+}
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ surveyId: string }> },
+) {
+  const { surveyId } = await context.params;
+  const access = await hasSurveyAccess(surveyId);
+  if (!access) {
+    return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const existing = getSurveyRecordById(surveyId);
+  if (!existing) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  }
+
+  let action = "duplicate";
+  try {
+    const body = (await request.json()) as { action?: string };
+    if (body.action) {
+      action = body.action;
+    }
+  } catch {
+    // Empty body is fine for duplicate.
+  }
+
+  if (action !== "duplicate") {
+    return NextResponse.json(
+      { ok: false, message: "Unsupported action." },
+      { status: 400 },
+    );
+  }
+
+  const survey = duplicateSurveyRecord(existing);
+  return NextResponse.json({ ok: true, survey }, { status: 201 });
+}
