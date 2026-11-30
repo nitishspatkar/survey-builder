@@ -68,8 +68,16 @@ The project prioritizes:
 
 ## Deployment
 
-- Target hosting: Vercel.
-- Avoid assumptions of persistent local filesystem storage.
+- Target hosting: Docker on a dedicated VM (`docker compose`).
+- Production image uses Next.js `output: "standalone"`.
+- App state (`APP_STORAGE_PROVIDER=file`) persists under `./data` (bind-mounted).
+- Responses should use `RESPONSE_STORAGE_PROVIDER=google_sheets` in production.
+- Copy `.env.example` to `.env` on the host, set secrets, then:
+
+```bash
+mkdir -p data && sudo chown -R 1001:1001 data
+docker compose up -d --build
+```
 
 ## Documentation
 
