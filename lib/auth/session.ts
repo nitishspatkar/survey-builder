@@ -24,10 +24,15 @@ export async function createResearcherSession(
   const token = createSessionToken(payload, getSessionSecret());
   const cookieStore = await cookies();
 
+  // Secure cookies are only sent over HTTPS. Plain HTTP deploys (IP before TLS)
+  // must set AUTH_COOKIE_SECURE=false. Turn on when HTTPS is enabled.
+  const useSecureCookie =
+    (process.env.AUTH_COOKIE_SECURE ?? "false").trim().toLowerCase() === "true";
+
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: useSecureCookie,
     path: "/",
     maxAge: 60 * 60 * 8,
   });

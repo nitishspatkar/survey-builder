@@ -1,0 +1,7 @@
+# VM layout: /opt/survey-builder/{app,data,backups}
+# Usage from /opt/survey-builder/app:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+services:
+  app:
+    volumes:
+      - ../data:/app/data
