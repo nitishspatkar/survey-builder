@@ -16,6 +16,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Gitter",
   description: "Survey builder for researchers.",
+  icons: {
+    icon: [{ url: "/gitter-mark.svg", type: "image/svg+xml" }],
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

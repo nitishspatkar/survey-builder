@@ -11,7 +11,13 @@ export function GitterBrand({ href = "/researcher/dashboard", size = "md" }: Git
 
   const content = (
     <span className="inline-flex items-center gap-2.5">
-      <span className={`${mark} bg-gitter-blue`} aria-hidden />
+      {/* Same lattice mark as favicon (public/gitter-mark.svg / app/icon.svg). */}
+      <img
+        src="/gitter-mark.svg"
+        alt=""
+        aria-hidden
+        className={`${mark} object-contain`}
+      />
       <span className={`${text} font-semibold tracking-[-0.02em] text-gitter-ink`}>
         Gitter
       </span>
