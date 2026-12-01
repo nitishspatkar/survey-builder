@@ -7,8 +7,6 @@ import { assignSurveyToCollaborator } from "@/lib/auth/researcher-directory";
 import { createSurveyFromInstrumentText } from "@/lib/survey/import/create-from-instrument";
 import { extractTextFromDocx } from "@/lib/survey/import/extract-docx-text";
 
-export const runtime = "nodejs";
-
 const MAX_BYTES = 4 * 1024 * 1024;
 
 async function readImportText(request: Request): Promise<{
