@@ -7,6 +7,7 @@ import {
   upsertSurveyInAppState,
 } from "@/lib/app-state/runtime";
 import type { SurveyRecord } from "./catalog";
+import { DEMO_SURVEY } from "./demo-survey";
 import { withSurveySettings } from "./settings";
 
 function normalize(survey: SurveyRecord | null): SurveyRecord | null {
@@ -35,4 +36,6 @@ export function surveyIdExists(surveyId: string): boolean {
 
 export function resetSurveyCatalogStoreForTests(): void {
   resetAppStateForTests();
+  // Unit tests rely on a known demo survey; production no longer auto-seeds it.
+  upsertSurveyInAppState(structuredClone(DEMO_SURVEY));
 }

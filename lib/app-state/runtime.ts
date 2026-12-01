@@ -1,5 +1,5 @@
 import { parseCollaboratorEntriesFromEnv } from "@/lib/auth/collaborator-env";
-import { DEMO_SURVEY, getSurveySeedsFromEnv } from "@/lib/survey/demo-survey";
+import { getSurveySeedsFromEnv } from "@/lib/survey/demo-survey";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import { createFileAppStateProvider } from "./file-provider";
 import { createMemoryAppStateProvider } from "./memory-provider";
@@ -57,7 +57,8 @@ function seedRuntime(runtime: RuntimeState): void {
   runtime.surveys.clear();
   runtime.collaborators.clear();
 
-  runtime.surveys.set(DEMO_SURVEY.id, structuredClone(DEMO_SURVEY));
+  // Do not auto-insert demo-survey. Only optional SURVEYS_JSON env bootstrap.
+  // Surveys created in the UI persist via the file provider / data volume.
   for (const survey of getSurveySeedsFromEnv()) {
     runtime.surveys.set(survey.id, structuredClone(survey));
   }
@@ -121,7 +122,9 @@ function ensureLoaded(): RuntimeState {
   }
 
   const loaded = getProvider().load();
-  if (loaded && loaded.surveys.length > 0) {
+  // Honor any valid snapshot, including an empty survey list — never re-seed
+  // over durable state (e.g. after the researcher deletes every survey).
+  if (loaded) {
     hydrateFromSnapshot(runtime, loaded);
     runtime.loaded = true;
     return runtime;

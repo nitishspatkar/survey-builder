@@ -64,6 +64,12 @@ function modeLabel(mode: PresentationMode): string {
   return "One at a time";
 }
 
+function modeDescription(mode: PresentationMode): string {
+  if (mode === "all") return "See every question on one page and answer at your own pace.";
+  if (mode === "section") return "Move through the survey one section at a time.";
+  return "Answer one question per screen.";
+}
+
 function QuestionField({
   question,
   value,
@@ -880,6 +886,45 @@ export function SurveyRunner({
                       <div className="mt-2 leading-6">{survey.settings.privacy}</div>
                     </details>
                   </div>
+                  {!preview && survey.supportedModes.length > 1 ? (
+                    <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
+                      <legend className="mb-1 px-0 text-[15px] font-medium text-gitter-ink">
+                        How would you like to take this survey?
+                      </legend>
+                      <div className="flex flex-col gap-2.5">
+                        {survey.supportedModes.map((item) => {
+                          const selected = activeMode === item;
+                          return (
+                            <label
+                              key={item}
+                              className={`flex cursor-pointer items-start gap-3 rounded-[14px] border px-4 py-3.5 transition-colors ${
+                                selected
+                                  ? "border-gitter-blue bg-[#f3f7ff]"
+                                  : "border-[#d5dce6] bg-white hover:border-[#94a3b8]"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="presentation-mode"
+                                value={item}
+                                checked={selected}
+                                onChange={() => setActiveMode(item)}
+                                className="mt-1 h-[18px] w-[18px] shrink-0 accent-gitter-blue"
+                              />
+                              <span className="flex flex-col gap-1">
+                                <span className="text-[15px] font-medium text-gitter-ink">
+                                  {modeLabel(item)}
+                                </span>
+                                <span className="text-[13.5px] leading-5 text-gitter-muted-2">
+                                  {modeDescription(item)}
+                                </span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ) : null}
                   <button
                     type="button"
                     disabled={!agreed}

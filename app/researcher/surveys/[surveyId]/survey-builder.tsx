@@ -1418,7 +1418,12 @@ export function SurveyBuilder({
   }, [branching, questions]);
 
   const tone = statusTone(status);
-  const publicPath = `/s/${initialSurvey.id}?mode=${settings.defaultMode}`;
+  // Omit mode from the public share link when participants can choose among
+  // multiple modes on the welcome screen; defaultMode still applies as fallback.
+  const publicPath =
+    supportedModes.length > 1
+      ? `/s/${initialSurvey.id}`
+      : `/s/${initialSurvey.id}?mode=${settings.defaultMode}`;
   const previewPath = `/researcher/preview/${initialSurvey.id}?mode=${settings.defaultMode}`;
 
   const tabs: Array<{ id: EditorTab; label: string; badge?: number }> = [

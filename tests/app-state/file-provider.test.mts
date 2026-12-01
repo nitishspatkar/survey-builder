@@ -7,11 +7,42 @@ import { createFileAppStateProvider } from "../../lib/app-state/file-provider";
 import {
   getSurveyFromAppState,
   listCollaboratorsFromAppState,
+  listSurveysFromAppState,
   resetAppStateForTests,
   upsertCollaboratorInAppState,
   upsertSurveyInAppState,
 } from "../../lib/app-state/runtime";
 import { DEMO_SURVEY } from "../../lib/survey/demo-survey";
+
+test("file app-state provider keeps an empty survey list after restart", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "survey-builder-app-state-empty-"));
+  const filePath = path.join(dir, "app-state.json");
+
+  try {
+    resetAppStateForTests(createFileAppStateProvider(filePath));
+    assert.equal(listSurveysFromAppState().length, 0);
+
+    // Touch state so the empty snapshot is written.
+    upsertCollaboratorInAppState({
+      email: "empty@example.org",
+      displayName: "Empty Catalog",
+      role: "collaborator",
+      passwordHash:
+        "scrypt$dGVzdA==$dGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaA==",
+      assignedSurveyIds: [],
+    });
+
+    resetAppStateForTests(createFileAppStateProvider(filePath));
+    assert.equal(listSurveysFromAppState().length, 0);
+    assert.equal(getSurveyFromAppState("demo-survey"), null);
+    assert.ok(
+      listCollaboratorsFromAppState().some((item) => item.email === "empty@example.org"),
+    );
+  } finally {
+    resetAppStateForTests();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("file app-state provider persists surveys and collaborators across resets", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "survey-builder-app-state-"));
@@ -20,9 +51,8 @@ test("file app-state provider persists surveys and collaborators across resets",
   try {
     resetAppStateForTests(createFileAppStateProvider(filePath));
 
-    const seeded = getSurveyFromAppState("demo-survey");
-    assert.ok(seeded);
-    assert.equal(seeded?.title, DEMO_SURVEY.title);
+    // Production no longer auto-seeds demo-survey; start from a survey we create.
+    assert.equal(getSurveyFromAppState("demo-survey"), null);
 
     upsertSurveyInAppState({
       ...DEMO_SURVEY,
