@@ -56,7 +56,7 @@ function signPayload(encodedPayload: string, secret: string): string {
 export function createSessionToken(
   payload: Omit<SessionPayload, "exp">,
   secret: string,
-  nowMs: number = Date.now(),
+  nowMs: number,
 ): string {
   const fullPayload: SessionPayload = {
     ...payload,
@@ -70,7 +70,7 @@ export function createSessionToken(
 export function verifySessionToken(
   token: string,
   secret: string,
-  nowMs: number = Date.now(),
+  nowMs: number,
 ): SessionPayload | null {
   const [encodedPayload, providedSignature] = token.split(".");
   if (!encodedPayload || !providedSignature) {
