@@ -1,5 +1,5 @@
 import { redirectIfAuthenticated } from "@/app/researcher/login/actions";
-import { TrellisBrand } from "@/components/trellis/brand";
+import { GitterBrand } from "@/components/gitter/brand";
 import { getResearcherDirectoryStatus } from "@/lib/auth/researcher-directory";
 import { LoginForm } from "./login-form";
 
@@ -10,14 +10,14 @@ export default async function ResearcherLoginPage() {
   const directoryStatus = getResearcherDirectoryStatus();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-trellis-canvas px-6 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-gitter-canvas px-6 py-10">
       <main className="flex w-full max-w-[400px] flex-col gap-5">
-        <TrellisBrand href="/" size="md" />
+        <GitterBrand href="/" size="md" />
         <div>
-          <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] text-trellis-ink">
+          <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em] text-gitter-ink">
             Sign in
           </h1>
-          <p className="mt-1.5 text-[15px] leading-6 text-trellis-muted">
+          <p className="mt-1.5 text-[15px] leading-6 text-gitter-muted">
             Survey builder for researchers. Demo credentials are filled in.
           </p>
         </div>
@@ -25,7 +25,7 @@ export default async function ResearcherLoginPage() {
         {directoryStatus.ready ? (
           <LoginForm />
         ) : (
-          <div className="space-y-3 rounded-[10px] border border-[#f3dca8] bg-trellis-warn-soft p-4 text-sm text-trellis-warn">
+          <div className="space-y-3 rounded-[10px] border border-[#f3dca8] bg-gitter-warn-soft p-4 text-sm text-gitter-warn">
             <p className="font-medium">Researcher auth bootstrap is not configured.</p>
             <ul className="list-disc space-y-1 pl-5">
               {directoryStatus.issues.map((issue) => (

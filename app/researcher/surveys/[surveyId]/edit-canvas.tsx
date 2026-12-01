@@ -38,6 +38,7 @@ type EditCanvasProps = {
   onOpenLogic: (questionId: string) => void;
   onReviewLogic: () => void;
   branchingIssueCount: number;
+  readOnly?: boolean;
   renderQuestionCard: (args: {
     question: SurveyQuestion;
     index: number;
@@ -56,7 +57,7 @@ const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
   { value: "matrix", label: "Matrix" },
 ];
 
-const DRAG_MIME = "application/x-trellis-layout";
+const DRAG_MIME = "application/x-gitter-layout";
 
 type DragPayload = {
   kind: "section" | "question";
@@ -90,10 +91,10 @@ function DropLine({
       }}
       className={`relative transition-[height,background-color] ${
         dragging ? "h-8" : "h-3"
-      } ${active ? "bg-trellis-blue/15" : ""}`}
+      } ${active ? "bg-gitter-blue/15" : ""}`}
     >
       {active ? (
-        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-trellis-blue" />
+        <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-gitter-blue" />
       ) : null}
     </div>
   );
@@ -137,6 +138,7 @@ export function EditCanvas({
   onLayoutChange,
   onReviewLogic,
   branchingIssueCount,
+  readOnly = false,
   renderQuestionCard,
 }: EditCanvasProps) {
   const [addOpen, setAddOpen] = useState(false);
@@ -346,12 +348,12 @@ export function EditCanvas({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-[268px] shrink-0 flex-col gap-0.5 overflow-auto border-r border-trellis-line bg-white px-3 py-5">
-        <div className="px-2.5 pb-2.5 text-xs font-medium uppercase tracking-[0.04em] text-trellis-muted">
+      <aside className="flex w-[268px] shrink-0 flex-col gap-0.5 overflow-auto border-r border-gitter-line bg-white px-3 py-5">
+        <div className="px-2.5 pb-2.5 text-xs font-medium uppercase tracking-[0.04em] text-gitter-muted">
           Outline
         </div>
         {layout.length === 0 ? (
-          <p className="px-2.5 text-[13px] leading-5 text-trellis-muted">
+          <p className="px-2.5 text-[13px] leading-5 text-gitter-muted">
             Add a section or question to start building.
           </p>
         ) : null}
@@ -359,7 +361,7 @@ export function EditCanvas({
           item.type === "section" ? (
             <div
               key={`outline-${item.id}`}
-              className="px-2.5 py-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-trellis-muted-2"
+              className="px-2.5 py-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-gitter-muted-2"
             >
               {sectionById.get(item.id)?.title || "Untitled section"}
             </div>
@@ -368,11 +370,11 @@ export function EditCanvas({
               key={`outline-q-${item.id}`}
               type="button"
               onClick={() => onOpenQuestionIdChange(item.id)}
-              className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-trellis-ink-soft hover:bg-[#f1f5f9] ${
+              className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-gitter-ink-soft hover:bg-[#f1f5f9] ${
                 openQuestionId === item.id ? "bg-[#f1f5f9]" : "bg-transparent"
               }`}
             >
-              <span className="min-w-7 font-mono text-xs text-trellis-blue">{item.id}</span>
+              <span className="min-w-7 font-mono text-xs text-gitter-blue">{item.id}</span>
               <span className="flex-1 truncate">
                 {questions.find((question) => question.id === item.id)?.prompt ??
                   "Question"}
@@ -388,19 +390,20 @@ export function EditCanvas({
         )}
       </aside>
 
-      <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-10 pb-40">
+      <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40">
         <div className="mx-auto flex max-w-[760px] flex-col gap-2">
-          <div className="mb-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-trellis-blue-hover">
+          <div className="mb-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
             Tip: create a section, then drag questions under its header — or use{" "}
             <b>Add question here</b> on the section.
           </div>
 
-          <div className="mb-2 flex flex-col gap-3 rounded-[14px] border border-trellis-line bg-white p-8">
+          <div className="mb-2 flex flex-col gap-3 rounded-[14px] border border-gitter-line bg-white p-8">
             <input
               value={title}
               onChange={(event) => onTitleChange(event.target.value)}
               aria-label="Survey title"
-              className="w-full border-0 p-1 text-[28px] font-semibold tracking-[-0.02em] text-trellis-ink outline-none"
+              disabled={readOnly}
+              className="w-full border-0 p-1 text-[28px] font-semibold tracking-[-0.02em] text-gitter-ink outline-none disabled:bg-transparent"
             />
             <textarea
               value={description}
@@ -408,7 +411,8 @@ export function EditCanvas({
               rows={3}
               aria-label="Introduction"
               placeholder="Introduction shown to participants"
-              className="w-full resize-y border-0 text-[15px] leading-6 text-trellis-muted-2 outline-none"
+              disabled={readOnly}
+              className="w-full resize-y border-0 text-[15px] leading-6 text-gitter-muted-2 outline-none disabled:bg-transparent"
             />
           </div>
 
@@ -444,27 +448,29 @@ export function EditCanvas({
                   <div
                     onDragOver={(event) => dragOverItem(event, index)}
                     onDrop={(event) => dropOnItem(event, index)}
-                    className={`rounded-[12px] border border-dashed border-[#c5d0e0] bg-white/80 px-4 py-3 ${
+                    className={`rounded-[14px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] px-4 py-3.5 ${
                       dragging?.id === item.id ? "opacity-50" : ""
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span
-                        draggable
-                        onDragStart={(event) =>
-                          onDragStart(event, {
-                            kind: "section",
-                            id: item.id,
-                            fromIndex: index,
-                          })
-                        }
-                        onDragEnd={clearDrag}
-                        aria-hidden
-                        className="cursor-grab select-none px-1 text-trellis-muted active:cursor-grabbing"
-                        title="Drag section"
-                      >
-                        ⋮⋮
-                      </span>
+                      {!readOnly ? (
+                        <span
+                          draggable
+                          onDragStart={(event) =>
+                            onDragStart(event, {
+                              kind: "section",
+                              id: item.id,
+                              fromIndex: index,
+                            })
+                          }
+                          onDragEnd={clearDrag}
+                          aria-hidden
+                          className="cursor-grab select-none px-1 text-gitter-muted active:cursor-grabbing"
+                          title="Drag section"
+                        >
+                          ⋮⋮
+                        </span>
+                      ) : null}
                       <input
                         value={section?.title ?? ""}
                         onChange={(event) =>
@@ -478,25 +484,30 @@ export function EditCanvas({
                         }
                         aria-label="Section title"
                         placeholder="Section title"
-                        className="flex-1 border-0 bg-transparent py-1 text-[13px] font-semibold uppercase tracking-[0.04em] text-trellis-ink-soft outline-none"
+                        disabled={readOnly}
+                        className="flex-1 border-0 bg-transparent py-1 text-[13px] font-semibold uppercase tracking-[0.04em] text-gitter-ink-soft outline-none disabled:opacity-80"
                       />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAddTargetSectionId(item.id);
-                          setAddOpen(true);
-                        }}
-                        className="h-8 rounded-lg px-2.5 text-[13px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
-                      >
-                        + Add question
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeSection(item.id)}
-                        className="h-8 rounded-lg px-2.5 text-[13px] text-trellis-muted hover:bg-[#e8edf4]"
-                      >
-                        Remove
-                      </button>
+                      {!readOnly ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddTargetSectionId(item.id);
+                              setAddOpen(true);
+                            }}
+                            className="h-8 rounded-lg px-2.5 text-[13px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+                          >
+                            + Add question
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeSection(item.id)}
+                            className="h-8 rounded-lg px-2.5 text-[13px] text-gitter-muted hover:bg-[#e8edf4]"
+                          >
+                            Remove
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                     {childIds.length === 0 ? (
                       <div
@@ -511,12 +522,12 @@ export function EditCanvas({
                           event.stopPropagation();
                           handleDropAt(index + 1, event);
                         }}
-                        className="mt-3 rounded-[10px] border border-dashed border-[#9fb4e8] bg-trellis-blue-soft/40 px-4 py-5 text-center text-[13.5px] text-trellis-blue-hover"
+                        className="mt-3 rounded-[10px] border border-dashed border-[#9fb4e8] bg-gitter-blue-soft/40 px-4 py-5 text-center text-[13.5px] text-gitter-blue-hover"
                       >
                         Drop questions here to put them in this section
                       </div>
                     ) : (
-                      <p className="mt-2 text-[12.5px] text-trellis-muted">
+                      <p className="mt-2 text-[12.5px] text-gitter-muted">
                         {childIds.length} question{childIds.length === 1 ? "" : "s"} in
                         this section · drag questions to reorder
                       </p>
@@ -545,57 +556,63 @@ export function EditCanvas({
                   onDrop={(event) => dropOnItem(event, index)}
                   className={`relative ${dragging?.id === item.id ? "opacity-50" : ""}`}
                 >
-                  <div
-                    draggable
-                    onDragStart={(event) =>
-                      onDragStart(event, {
-                        kind: "question",
-                        id: item.id,
-                        fromIndex: index,
-                      })
-                    }
-                    onDragEnd={clearDrag}
-                    className="absolute left-[-28px] top-5 hidden cursor-grab text-trellis-muted active:cursor-grabbing sm:block"
-                    title="Drag question"
-                    aria-hidden
-                  >
-                    ⋮⋮
-                  </div>
+                  {!readOnly ? (
+                    <div
+                      draggable
+                      onDragStart={(event) =>
+                        onDragStart(event, {
+                          kind: "question",
+                          id: item.id,
+                          fromIndex: index,
+                        })
+                      }
+                      onDragEnd={clearDrag}
+                      className="absolute left-[-28px] top-5 hidden cursor-grab text-gitter-muted active:cursor-grabbing sm:block"
+                      title="Drag question"
+                      aria-hidden
+                    >
+                      ⋮⋮
+                    </div>
+                  ) : null}
                   {renderQuestionCard({
                     question,
                     index: qIndex,
                     needsAttention: issueQuestionIds.has(question.id),
                   })}
                 </div>
-                <DropLine
-                  active={dropIndex === index + 1}
-                  dragging={isDragging}
-                  onDragOver={() => setDropIndex(index + 1)}
-                  onDrop={() => handleDropAt(index + 1)}
-                />
+                {!readOnly ? (
+                  <DropLine
+                    active={dropIndex === index + 1}
+                    dragging={isDragging}
+                    onDragOver={() => setDropIndex(index + 1)}
+                    onDrop={() => handleDropAt(index + 1)}
+                  />
+                ) : null}
               </div>
             );
           })}
 
-          <div className="mt-4 flex flex-wrap gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setAddTargetSectionId(null);
-                setAddOpen(true);
-              }}
-              className="h-11 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-5 text-[15px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
-            >
-              + Add question
-            </button>
-            <button
-              type="button"
-              onClick={() => addSection()}
-              className="h-11 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-5 text-[15px] text-trellis-muted-2 hover:bg-[#f1f5f9]"
-            >
-              + Add section
-            </button>
-          </div>
+          {!readOnly ? (
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddTargetSectionId(null);
+                  setAddOpen(true);
+                }}
+                className="h-11 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-5 text-[15px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+              >
+                + Add question
+              </button>
+              <button
+                type="button"
+                onClick={() => addSection()}
+                className="h-11 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-5 text-[15px] text-gitter-muted-2 hover:bg-[#f1f5f9]"
+              >
+                + Add section
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -617,11 +634,11 @@ export function EditCanvas({
               <div>
                 <h2
                   id="add-question-title"
-                  className="m-0 text-[17px] font-semibold tracking-[-0.01em] text-trellis-ink"
+                  className="m-0 text-[17px] font-semibold tracking-[-0.01em] text-gitter-ink"
                 >
                   Add question
                 </h2>
-                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-trellis-muted">
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
                   {addTargetSectionId
                     ? `Choose a type to add into “${
                         sectionById.get(addTargetSectionId)?.title || "section"
@@ -632,7 +649,7 @@ export function EditCanvas({
               <button
                 type="button"
                 onClick={closeAddPicker}
-                className="h-8 w-8 shrink-0 rounded-lg text-trellis-muted hover:bg-[#eef2f7]"
+                className="h-8 w-8 shrink-0 rounded-lg text-gitter-muted hover:bg-[#eef2f7]"
                 aria-label="Close"
               >
                 ✕
@@ -646,7 +663,7 @@ export function EditCanvas({
                   onClick={() =>
                     addQuestion(type.value, addTargetSectionId ?? undefined)
                   }
-                  className="rounded-[10px] border border-[#e8edf4] px-3 py-3 text-left text-sm font-medium text-trellis-ink-soft hover:border-[#cddcff] hover:bg-trellis-blue-soft"
+                  className="rounded-[10px] border border-[#e8edf4] px-3 py-3 text-left text-sm font-medium text-gitter-ink-soft hover:border-[#cddcff] hover:bg-gitter-blue-soft"
                 >
                   {type.label}
                 </button>
@@ -655,7 +672,7 @@ export function EditCanvas({
             <button
               type="button"
               onClick={closeAddPicker}
-              className="mt-4 h-10 w-full rounded-[10px] border border-[#dbe1ea] bg-white text-sm text-trellis-muted-2 hover:bg-[#f8fafc]"
+              className="mt-4 h-10 w-full rounded-[10px] border border-[#dbe1ea] bg-white text-sm text-gitter-muted-2 hover:bg-[#f8fafc]"
             >
               Cancel
             </button>
@@ -666,7 +683,7 @@ export function EditCanvas({
       {toast ? (
         <div
           role="status"
-          className="fixed bottom-7 left-1/2 z-[100] max-w-[90vw] -translate-x-1/2 rounded-xl bg-trellis-ink px-5 py-3 text-sm text-white shadow-[0_8px_24px_rgba(15,23,42,0.25)]"
+          className="fixed bottom-7 left-1/2 z-[100] max-w-[90vw] -translate-x-1/2 rounded-xl bg-gitter-ink px-5 py-3 text-sm text-white shadow-[0_8px_24px_rgba(15,23,42,0.25)]"
         >
           {toast}
         </div>

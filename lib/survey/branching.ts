@@ -227,24 +227,45 @@ export function firstQuestionIdInSection(
   return match?.id ?? null;
 }
 
-/** Resolve a jump target to a question id without answer-dependent skipping. */
-function rawDestinationQuestionId(
+/**
+ * Questions belonging to a branch arm. Section destinations (and jumps to the
+ * first question of a section) include every question in that section so
+ * exclusive multi-question sections are skipped as a whole.
+ */
+function destinationArmQuestionIds(
   survey: SurveyDefinition,
   destination: BranchDestination,
-): string | null {
-  if (destination.kind === "question") {
-    return destination.questionId;
-  }
+): string[] {
   if (destination.kind === "section") {
-    return firstQuestionIdInSection(survey, destination.sectionId);
+    return survey.questions
+      .filter((question) => question.sectionId === destination.sectionId)
+      .map((question) => question.id);
   }
-  return null;
+  if (destination.kind === "question") {
+    const start = survey.questions.find(
+      (question) => question.id === destination.questionId,
+    );
+    if (!start) {
+      return [];
+    }
+    if (
+      start.sectionId &&
+      firstQuestionIdInSection(survey, start.sectionId) === start.id
+    ) {
+      return survey.questions
+        .filter((question) => question.sectionId === start.sectionId)
+        .map((question) => question.id);
+    }
+    return [start.id];
+  }
+  return [];
 }
 
 /**
  * Skip sibling follow-ups from the same choice once one arm was taken
- * (e.g. skip Apple follow-up after choosing Mango). Shared converge
- * questions that are only reached linearly are not skipped.
+ * (e.g. skip Apple follow-up after choosing Mango, or skip the whole History
+ * section after choosing Math). Shared converge questions that are only
+ * reached linearly are not skipped.
  */
 function isUnmatchedBranchArm(
   survey: SurveyDefinition,
@@ -259,28 +280,36 @@ function isUnmatchedBranchArm(
       continue;
     }
 
-    const armDestinations = new Set<string>();
-    let matchedArm: string | null = null;
+    const arms: Array<{ entry: string; ids: Set<string> }> = [];
+    let matchedEntry: string | null = null;
     for (const rule of branching.rules) {
       if (rule.when.conditions.length === 0) {
         continue;
       }
-      const dest = rawDestinationQuestionId(survey, rule.destination);
-      if (!dest) {
+      const armIds = destinationArmQuestionIds(survey, rule.destination);
+      if (armIds.length === 0) {
         continue;
       }
-      armDestinations.add(dest);
-      if (!matchedArm && evaluateGroup(answers, rule.when)) {
-        matchedArm = dest;
+      const entry = armIds[0]!;
+      arms.push({ entry, ids: new Set(armIds) });
+      if (!matchedEntry && evaluateGroup(answers, rule.when)) {
+        matchedEntry = entry;
       }
     }
 
     // Need at least two exclusive arms; a single jump target may be a converge point.
-    if (armDestinations.size < 2 || !matchedArm) {
+    const uniqueEntries = new Set(arms.map((arm) => arm.entry));
+    if (uniqueEntries.size < 2 || !matchedEntry) {
       continue;
     }
-    if (armDestinations.has(questionId) && questionId !== matchedArm) {
-      return true;
+
+    for (const arm of arms) {
+      if (arm.entry === matchedEntry) {
+        continue;
+      }
+      if (arm.ids.has(questionId)) {
+        return true;
+      }
     }
   }
   return false;

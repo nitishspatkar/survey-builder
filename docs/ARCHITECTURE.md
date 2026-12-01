@@ -197,7 +197,7 @@ Avoid scattering branching logic across UI components.
   - optional `SURVEYS_JSON` bootstrap,
   - `upsertSurveyRecord` for builder saves.
 - Researcher builder UI at `/researcher/surveys/[surveyId]`:
-  - Edit / Logic map / Settings / Publish tabs (Trellis UX),
+  - Edit / Logic map / Settings / Publish tabs (Gitter UX),
   - add/edit/reorder/duplicate/remove questions,
   - structured logic drawer + path tracer on the logic map,
   - consent/privacy/progress/anonymous settings,

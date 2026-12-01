@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { logoutResearcher } from "@/app/researcher/login/actions";
-import { statusLabel, statusTone, TrellisBrand } from "@/components/trellis/brand";
+import { statusLabel, statusTone, GitterBrand } from "@/components/gitter/brand";
 import { getEffectiveAssignedSurveyIds } from "@/lib/auth/authorization";
 import { requireResearcherSession } from "@/lib/auth/session";
 import { listSurveyRecords } from "@/lib/survey/catalog-store";
@@ -54,18 +54,18 @@ export default async function ResearcherDashboardPage({
       : `${surveys.length} survey${surveys.length === 1 ? "" : "s"} · ${published} published`;
 
   return (
-    <div className="min-h-screen bg-trellis-canvas">
-      <header className="flex h-[60px] items-center justify-between border-b border-trellis-line bg-white px-8">
-        <TrellisBrand size="sm" />
-        <div className="flex items-center gap-3.5 text-sm text-trellis-muted-2">
-          <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full bg-trellis-blue-soft text-xs font-semibold text-trellis-blue">
+    <div className="min-h-screen bg-gitter-canvas">
+      <header className="flex h-[60px] items-center justify-between border-b border-gitter-line bg-white px-8">
+        <GitterBrand size="sm" />
+        <div className="flex items-center gap-3.5 text-sm text-gitter-muted-2">
+          <span className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full bg-gitter-blue-soft text-xs font-semibold text-gitter-blue">
             {initials(session.displayName)}
           </span>
           <span>{session.displayName}</span>
           {session.role === "super_admin" ? (
             <Link
               href="/researcher/admin"
-              className="rounded-lg px-2 py-1.5 text-trellis-muted no-underline hover:bg-[#eef2f7]"
+              className="rounded-lg px-2 py-1.5 text-gitter-muted no-underline hover:bg-[#eef2f7]"
             >
               Admin
             </Link>
@@ -73,7 +73,7 @@ export default async function ResearcherDashboardPage({
           <form action={logoutResearcher}>
             <button
               type="submit"
-              className="rounded-lg px-2 py-1.5 text-trellis-muted hover:bg-[#eef2f7]"
+              className="rounded-lg px-2 py-1.5 text-gitter-muted hover:bg-[#eef2f7]"
             >
               Sign out
             </button>
@@ -85,21 +85,21 @@ export default async function ResearcherDashboardPage({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Surveys</h1>
-            <p className="mt-1.5 text-[15px] text-trellis-muted">{summary}</p>
+            <p className="mt-1.5 text-[15px] text-gitter-muted">{summary}</p>
           </div>
           <NewSurveyButton />
         </div>
 
         {forbiddenReason ? (
-          <p className="rounded-[10px] bg-trellis-warn-soft px-3 py-2 text-sm text-trellis-warn">
+          <p className="rounded-[10px] bg-gitter-warn-soft px-3 py-2 text-sm text-gitter-warn">
             Access denied for requested resource ({forbiddenReason}).
           </p>
         ) : null}
 
-        <section className="overflow-visible rounded-[14px] border border-trellis-line bg-white">
+        <section className="overflow-visible rounded-[14px] border border-gitter-line bg-white">
           {rows.length === 0 ? (
-            <div className="px-6 py-10 text-sm text-trellis-muted">
-              No surveys yet. Create one to open the Trellis editor.
+            <div className="px-6 py-10 text-sm text-gitter-muted">
+              No surveys yet. Create one to open the Gitter editor.
             </div>
           ) : (
             rows.map(({ survey, count }, index) => {
@@ -108,17 +108,17 @@ export default async function ResearcherDashboardPage({
                 <div
                   key={survey.id}
                   className={`grid grid-cols-1 items-center gap-4 px-6 py-[22px] md:grid-cols-[minmax(220px,1fr)_auto] ${
-                    index === 0 ? "" : "border-t border-trellis-line"
+                    index === 0 ? "" : "border-t border-gitter-line"
                   }`}
                 >
                   <div className="flex min-w-0 flex-col gap-2">
                     <Link
                       href={`/researcher/surveys/${survey.id}`}
-                      className="truncate text-left text-[17px] font-semibold tracking-[-0.01em] text-trellis-ink no-underline hover:text-trellis-blue"
+                      className="truncate text-left text-[17px] font-semibold tracking-[-0.01em] text-gitter-ink no-underline hover:text-gitter-blue"
                     >
                       {survey.title}
                     </Link>
-                    <div className="flex flex-wrap items-center gap-3.5 text-sm text-trellis-muted">
+                    <div className="flex flex-wrap items-center gap-3.5 text-sm text-gitter-muted">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium ${tone.bg} ${tone.fg}`}
                       >

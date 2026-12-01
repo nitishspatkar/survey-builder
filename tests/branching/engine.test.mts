@@ -322,6 +322,73 @@ test("resolveNextQuestion supports mango/apple skip and converge", () => {
   );
 });
 
+test("resolveNextQuestion skips entire unmatched exclusive sections", () => {
+  const survey: SurveyDefinition = {
+    questions: [
+      { id: "topic", type: "single_choice", required: true, sectionId: "intro" },
+      { id: "math_1", type: "short_text", required: true, sectionId: "math" },
+      { id: "math_2", type: "numeric", required: true, sectionId: "math" },
+      { id: "history_1", type: "short_text", required: true, sectionId: "history" },
+      { id: "history_2", type: "short_text", required: true, sectionId: "history" },
+      { id: "contact", type: "short_text", required: true, sectionId: "contact" },
+    ],
+    sections: [
+      { id: "intro", title: "Intro" },
+      { id: "math", title: "Math" },
+      { id: "history", title: "History" },
+      { id: "contact", title: "Contact" },
+    ],
+    branching: [
+      {
+        questionId: "topic",
+        rules: [
+          {
+            id: "to-math",
+            when: {
+              combinator: "all",
+              conditions: [
+                { questionId: "topic", operator: "equals", value: "Math" },
+              ],
+            },
+            destination: { kind: "section", sectionId: "math" },
+          },
+          {
+            id: "to-history",
+            when: {
+              combinator: "all",
+              conditions: [
+                { questionId: "topic", operator: "equals", value: "History" },
+              ],
+            },
+            destination: { kind: "section", sectionId: "history" },
+          },
+        ],
+      },
+    ],
+  };
+
+  assert.equal(
+    resolveNextQuestion(survey, "topic", { topic: "Math" }).nextQuestionId,
+    "math_1",
+  );
+  assert.equal(
+    resolveNextQuestion(survey, "math_1", {
+      topic: "Math",
+      math_1: "algebra",
+    }).nextQuestionId,
+    "math_2",
+  );
+  // After the Math arm, skip all History questions and continue to Contact.
+  assert.equal(
+    resolveNextQuestion(survey, "math_2", {
+      topic: "Math",
+      math_1: "algebra",
+      math_2: 42,
+    }).nextQuestionId,
+    "contact",
+  );
+});
+
 test("equals trims choice values so option 2 still matches", () => {
   const survey: SurveyDefinition = {
     questions: [

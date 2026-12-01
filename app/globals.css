@@ -1,53 +1,53 @@
 @import "tailwindcss";
 
 :root {
-  --trellis-ink: #0b1220;
-  --trellis-ink-soft: #334155;
-  --trellis-muted: #64748b;
-  --trellis-muted-2: #475569;
-  --trellis-line: #e6ebf2;
-  --trellis-line-strong: #d5dce6;
-  --trellis-line-soft: #eef1f6;
-  --trellis-surface: #ffffff;
-  --trellis-canvas: #f6f8fb;
-  --trellis-blue: #2f5fe3;
-  --trellis-blue-hover: #2450c7;
-  --trellis-blue-deep: #234bc2;
-  --trellis-blue-soft: #eaf0ff;
-  --trellis-blue-ring: #cddcff;
-  --trellis-danger: #b4281f;
-  --trellis-danger-soft: #fdecea;
-  --trellis-ok: #0f6b4a;
-  --trellis-ok-soft: #e6f6ef;
-  --trellis-warn: #8a5300;
-  --trellis-warn-soft: #fff3dc;
-  --background: var(--trellis-canvas);
-  --foreground: var(--trellis-ink);
+  --gitter-ink: #0b1220;
+  --gitter-ink-soft: #334155;
+  --gitter-muted: #64748b;
+  --gitter-muted-2: #475569;
+  --gitter-line: #e6ebf2;
+  --gitter-line-strong: #d5dce6;
+  --gitter-line-soft: #eef1f6;
+  --gitter-surface: #ffffff;
+  --gitter-canvas: #f6f8fb;
+  --gitter-blue: #2f5fe3;
+  --gitter-blue-hover: #2450c7;
+  --gitter-blue-deep: #234bc2;
+  --gitter-blue-soft: #eaf0ff;
+  --gitter-blue-ring: #cddcff;
+  --gitter-danger: #b4281f;
+  --gitter-danger-soft: #fdecea;
+  --gitter-ok: #0f6b4a;
+  --gitter-ok-soft: #e6f6ef;
+  --gitter-warn: #8a5300;
+  --gitter-warn-soft: #fff3dc;
+  --background: var(--gitter-canvas);
+  --foreground: var(--gitter-ink);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-trellis-ink: var(--trellis-ink);
-  --color-trellis-ink-soft: var(--trellis-ink-soft);
-  --color-trellis-muted: var(--trellis-muted);
-  --color-trellis-muted-2: var(--trellis-muted-2);
-  --color-trellis-line: var(--trellis-line);
-  --color-trellis-line-strong: var(--trellis-line-strong);
-  --color-trellis-line-soft: var(--trellis-line-soft);
-  --color-trellis-surface: var(--trellis-surface);
-  --color-trellis-canvas: var(--trellis-canvas);
-  --color-trellis-blue: var(--trellis-blue);
-  --color-trellis-blue-hover: var(--trellis-blue-hover);
-  --color-trellis-blue-deep: var(--trellis-blue-deep);
-  --color-trellis-blue-soft: var(--trellis-blue-soft);
-  --color-trellis-blue-ring: var(--trellis-blue-ring);
-  --color-trellis-danger: var(--trellis-danger);
-  --color-trellis-danger-soft: var(--trellis-danger-soft);
-  --color-trellis-ok: var(--trellis-ok);
-  --color-trellis-ok-soft: var(--trellis-ok-soft);
-  --color-trellis-warn: var(--trellis-warn);
-  --color-trellis-warn-soft: var(--trellis-warn-soft);
+  --color-gitter-ink: var(--gitter-ink);
+  --color-gitter-ink-soft: var(--gitter-ink-soft);
+  --color-gitter-muted: var(--gitter-muted);
+  --color-gitter-muted-2: var(--gitter-muted-2);
+  --color-gitter-line: var(--gitter-line);
+  --color-gitter-line-strong: var(--gitter-line-strong);
+  --color-gitter-line-soft: var(--gitter-line-soft);
+  --color-gitter-surface: var(--gitter-surface);
+  --color-gitter-canvas: var(--gitter-canvas);
+  --color-gitter-blue: var(--gitter-blue);
+  --color-gitter-blue-hover: var(--gitter-blue-hover);
+  --color-gitter-blue-deep: var(--gitter-blue-deep);
+  --color-gitter-blue-soft: var(--gitter-blue-soft);
+  --color-gitter-blue-ring: var(--gitter-blue-ring);
+  --color-gitter-danger: var(--gitter-danger);
+  --color-gitter-danger-soft: var(--gitter-danger-soft);
+  --color-gitter-ok: var(--gitter-ok);
+  --color-gitter-ok-soft: var(--gitter-ok-soft);
+  --color-gitter-warn: var(--gitter-warn);
+  --color-gitter-warn-soft: var(--gitter-warn-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -60,13 +60,13 @@ body {
 }
 
 a {
-  color: var(--trellis-blue);
+  color: var(--gitter-blue);
 }
 
 a:hover {
-  color: var(--trellis-blue-deep);
+  color: var(--gitter-blue-deep);
 }
 
 ::selection {
-  background: var(--trellis-blue-ring);
+  background: var(--gitter-blue-ring);
 }

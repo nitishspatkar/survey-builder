@@ -1,19 +1,19 @@
 import Link from "next/link";
 
-type TrellisBrandProps = {
+type GitterBrandProps = {
   href?: string;
   size?: "sm" | "md";
 };
 
-export function TrellisBrand({ href = "/researcher/dashboard", size = "md" }: TrellisBrandProps) {
+export function GitterBrand({ href = "/researcher/dashboard", size = "md" }: GitterBrandProps) {
   const mark = size === "sm" ? "h-[22px] w-[22px] rounded-[6px]" : "h-7 w-7 rounded-lg";
   const text = size === "sm" ? "text-[17px]" : "text-xl";
 
   const content = (
     <span className="inline-flex items-center gap-2.5">
-      <span className={`${mark} bg-trellis-blue`} aria-hidden />
-      <span className={`${text} font-semibold tracking-[-0.02em] text-trellis-ink`}>
-        Trellis
+      <span className={`${mark} bg-gitter-blue`} aria-hidden />
+      <span className={`${text} font-semibold tracking-[-0.02em] text-gitter-ink`}>
+        Gitter
       </span>
     </span>
   );
@@ -49,21 +49,21 @@ export function statusTone(status: string): {
 } {
   if (status === "open") {
     return {
-      bg: "bg-trellis-ok-soft",
-      fg: "text-trellis-ok",
-      dot: "bg-trellis-ok",
+      bg: "bg-gitter-ok-soft",
+      fg: "text-gitter-ok",
+      dot: "bg-gitter-ok",
     };
   }
   if (status === "draft") {
     return {
-      bg: "bg-trellis-warn-soft",
-      fg: "text-trellis-warn",
-      dot: "bg-trellis-warn",
+      bg: "bg-gitter-warn-soft",
+      fg: "text-gitter-warn",
+      dot: "bg-gitter-warn",
     };
   }
   return {
     bg: "bg-[#eef1f5]",
-    fg: "text-trellis-muted-2",
-    dot: "bg-trellis-muted-2",
+    fg: "text-gitter-muted-2",
+    dot: "bg-gitter-muted-2",
   };
 }

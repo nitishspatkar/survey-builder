@@ -20,7 +20,7 @@ export default async function SurveyWorkspacePage({ params }: SurveyWorkspacePag
   const responseCount = await getSurveyResponseCount(surveyId);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-trellis-canvas">
+    <div className="flex h-screen flex-col overflow-hidden bg-gitter-canvas">
       <SurveyBuilder initialSurvey={survey} responseCount={responseCount} />
     </div>
   );

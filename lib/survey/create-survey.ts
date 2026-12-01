@@ -2,8 +2,6 @@ import type { PresentationMode, SurveyRecord, SurveyStatus } from "./catalog";
 import { surveyIdExists, upsertSurveyRecord } from "./catalog-store";
 import { DEMO_SURVEY } from "./demo-survey";
 import { DEFAULT_SURVEY_SETTINGS } from "./settings";
-import { createEmptyQuestion } from "./survey-draft";
-
 export function slugifySurveyId(input: string): string {
   const slug = input
     .trim()
@@ -38,11 +36,11 @@ export function buildBlankSurvey(input: {
     title: input.title.trim(),
     description: input.description?.trim() ?? "",
     status: input.status ?? "draft",
-    supportedModes: input.supportedModes ?? ["all", "single"],
+    supportedModes: input.supportedModes ?? ["all", "single", "section"],
     settings: { ...DEFAULT_SURVEY_SETTINGS },
     sections: [],
-    layout: [{ type: "question", id: "q1" }],
-    questions: [createEmptyQuestion("short_text", "q1")],
+    layout: [],
+    questions: [],
     branching: [],
   };
 }

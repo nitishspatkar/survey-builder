@@ -87,6 +87,15 @@ test("validateSurveyDraft persists settings on save payload", () => {
   const survey = createSurveyRecord({ title: "Settings Survey" });
   const result = validateSurveyDraft({
     ...survey,
+    questions: [
+      {
+        id: "q1",
+        type: "short_text",
+        prompt: "Starter question",
+        required: false,
+      },
+    ],
+    layout: [{ type: "question", id: "q1" }],
     settings: {
       consent: "Updated consent",
       accessPassword: "secret",

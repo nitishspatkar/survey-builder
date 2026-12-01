@@ -73,6 +73,30 @@ export async function PUT(
     );
   }
 
+  // Published surveys stay structure-locked until closed (status can still change).
+  if (existing.status === "open" && validation.survey.status === "open") {
+    const structureChanged =
+      existing.title !== validation.survey.title ||
+      existing.description !== validation.survey.description ||
+      JSON.stringify(existing.questions) !== JSON.stringify(validation.survey.questions) ||
+      JSON.stringify(existing.branching) !== JSON.stringify(validation.survey.branching) ||
+      JSON.stringify(existing.sections ?? []) !==
+        JSON.stringify(validation.survey.sections ?? []) ||
+      JSON.stringify(existing.layout ?? []) !== JSON.stringify(validation.survey.layout ?? []) ||
+      JSON.stringify(existing.supportedModes) !==
+        JSON.stringify(validation.survey.supportedModes);
+
+    if (structureChanged) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: "Close the survey before editing its structure.",
+        },
+        { status: 409 },
+      );
+    }
+  }
+
   const saved = upsertSurveyRecord(validation.survey);
   return NextResponse.json({
     ok: true,

@@ -74,7 +74,8 @@ export function rowToResponse(
     return null;
   }
 
-  const mode: PresentationMode = modeRaw === "single" ? "single" : "all";
+  const mode: PresentationMode =
+    modeRaw === "single" || modeRaw === "section" ? modeRaw : "all";
   const excludedRaw = indexed.get("excluded")?.trim() ?? "0";
   const excluded = excludedRaw === "1" || excludedRaw.toLowerCase() === "true";
   const answers: SurveyAnswers = {};

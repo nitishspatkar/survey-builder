@@ -62,7 +62,7 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
           <div className="relative flex max-h-[90vh] w-full max-w-[820px] flex-col gap-5 overflow-auto rounded-2xl bg-white p-7 shadow-[0_20px_60px_rgba(15,23,42,0.25)]">
             <div>
               <h2 className="m-0 text-xl font-semibold tracking-[-0.02em]">Export responses</h2>
-              <p className="mt-1.5 text-sm text-trellis-muted">
+              <p className="mt-1.5 text-sm text-gitter-muted">
                 {preview.rows.length} rows × {preview.columns.length} columns.
                 {excludedCount > 0
                   ? ` ${excludedCount} excluded response(s) left out.`
@@ -109,7 +109,7 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
                 ] as const
               ).map((group) => (
                 <div key={group.title}>
-                  <div className="mb-2 text-[13px] font-medium text-trellis-muted-2">
+                  <div className="mb-2 text-[13px] font-medium text-gitter-muted-2">
                     {group.title}
                   </div>
                   <div className="flex flex-wrap gap-1 rounded-[10px] bg-[#eef2f7] p-1">
@@ -137,17 +137,17 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
               ))}
             </div>
 
-            <div className="overflow-auto rounded-[12px] border border-trellis-line">
+            <div className="overflow-auto rounded-[12px] border border-gitter-line">
               <table className="min-w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     {preview.columns.slice(0, 8).map((column) => (
                       <th
                         key={column.id}
-                        className="sticky top-0 border-b border-trellis-line bg-[#f9fafc] px-3 py-2 text-left font-mono font-medium text-trellis-blue"
+                        className="sticky top-0 border-b border-gitter-line bg-[#f9fafc] px-3 py-2 text-left font-mono font-medium text-gitter-blue"
                       >
                         {column.id}
-                        <div className="max-w-[170px] truncate font-sans font-normal text-trellis-muted">
+                        <div className="max-w-[170px] truncate font-sans font-normal text-gitter-muted">
                           {column.label}
                         </div>
                       </th>
@@ -182,7 +182,7 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
               <button
                 type="button"
                 onClick={download}
-                className="h-[42px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white"
+                className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white"
               >
                 Download {options.format === "csv" ? "CSV" : "Excel"}
               </button>

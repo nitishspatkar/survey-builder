@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Trellis",
+  title: "Gitter",
   description: "Survey builder for researchers.",
 };
 
@@ -24,7 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col bg-trellis-canvas font-sans text-trellis-ink">
+      <body className="flex min-h-full flex-col bg-gitter-canvas font-sans text-gitter-ink">
         {children}
       </body>
     </html>

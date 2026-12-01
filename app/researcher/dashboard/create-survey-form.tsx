@@ -74,7 +74,7 @@ export function CreateSurveyModal({ open, onClose }: CreateSurveyModalProps) {
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             placeholder="Campus wellbeing pilot"
-            className="h-11 rounded-[10px] border border-trellis-line-strong px-3 text-[15px] outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+            className="h-11 rounded-[10px] border border-gitter-line-strong px-3 text-[15px] outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
           />
         </label>
 
@@ -84,12 +84,12 @@ export function CreateSurveyModal({ open, onClose }: CreateSurveyModalProps) {
             onClick={() => setTemplate("blank")}
             className={`rounded-xl border-[1.5px] px-4 py-3.5 text-left ${
               template === "blank"
-                ? "border-trellis-blue bg-trellis-blue-soft"
-                : "border-trellis-line bg-white"
+                ? "border-gitter-blue bg-gitter-blue-soft"
+                : "border-gitter-line bg-white"
             }`}
           >
             <div className="text-[14.5px] font-semibold">Blank survey</div>
-            <div className="mt-0.5 text-[13px] leading-snug text-trellis-muted">
+            <div className="mt-0.5 text-[13px] leading-snug text-gitter-muted">
               Start with one short-text question and edit from there.
             </div>
           </button>
@@ -98,18 +98,18 @@ export function CreateSurveyModal({ open, onClose }: CreateSurveyModalProps) {
             onClick={() => setTemplate("pilot")}
             className={`rounded-xl border-[1.5px] px-4 py-3.5 text-left ${
               template === "pilot"
-                ? "border-trellis-blue bg-trellis-blue-soft"
-                : "border-trellis-line bg-white"
+                ? "border-gitter-blue bg-gitter-blue-soft"
+                : "border-gitter-line bg-white"
             }`}
           >
             <div className="text-[14.5px] font-semibold">Research methods pilot</div>
-            <div className="mt-0.5 text-[13px] leading-snug text-trellis-muted">
+            <div className="mt-0.5 text-[13px] leading-snug text-gitter-muted">
               Includes branching, Likert, ranking, and matrix examples.
             </div>
           </button>
         </div>
 
-        {message ? <p className="m-0 text-sm text-trellis-danger">{message}</p> : null}
+        {message ? <p className="m-0 text-sm text-gitter-danger">{message}</p> : null}
 
         <div className="flex justify-end gap-2.5">
           <button
@@ -122,7 +122,7 @@ export function CreateSurveyModal({ open, onClose }: CreateSurveyModalProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="h-[42px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white hover:bg-trellis-blue-hover disabled:opacity-60"
+            className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover disabled:opacity-60"
           >
             {submitting ? "Creating..." : "Create survey"}
           </button>
@@ -139,7 +139,7 @@ export function NewSurveyButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-trellis-blue px-5 text-[15px] font-medium text-white hover:bg-trellis-blue-hover"
+        className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-gitter-blue px-5 text-[15px] font-medium text-white hover:bg-gitter-blue-hover"
       >
         <span className="text-lg leading-none">+</span>
         New survey

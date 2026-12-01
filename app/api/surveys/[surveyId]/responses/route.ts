@@ -41,7 +41,8 @@ export async function POST(
     );
   }
 
-  const mode: PresentationMode = payload.mode === "single" ? "single" : "all";
+  const mode: PresentationMode =
+    payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
   const preview = Boolean(payload.preview);
   const normalized = withSurveySettings(survey);
 

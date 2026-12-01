@@ -89,6 +89,13 @@ function isValidQuestionAnswer(
       if (question.maxLength && value.length > question.maxLength) {
         return { ok: false, message: `Answer must be at most ${question.maxLength} characters.` };
       }
+      if (
+        question.type === "short_text" &&
+        question.textFormat === "email" &&
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+      ) {
+        return { ok: false, message: "Enter a valid email address." };
+      }
       return { ok: true };
     case "likert": {
       const numeric =
@@ -182,12 +189,11 @@ function otherTextKey(questionId: string): string {
 export function validateSurveyAnswers(
   survey: SurveyRecord,
   answers: SurveyAnswers,
-  mode: PresentationMode,
+  _mode: PresentationMode,
 ): { ok: boolean; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
-  const visibleIds = new Set(
-    mode === "all" ? computeVisibleQuestionIds(survey, answers) : survey.questions.map((q) => q.id),
-  );
+  // Always validate the branched path only — never require answers for skipped arms.
+  const visibleIds = new Set(computeVisibleQuestionIds(survey, answers));
 
   for (const question of survey.questions) {
     if (!visibleIds.has(question.id)) {

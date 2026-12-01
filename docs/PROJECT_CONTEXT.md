@@ -6,7 +6,7 @@ Build a lightweight, secure, and maintainable web-based survey tool for research
 
 ## Product / UX Source of Truth
 
-- `Design/Trellis.dc.html` is the canonical product and interaction design (Trellis).
+- `Design/Gitter.dc.html` is the canonical product and interaction design (Gitter).
 - Implementation should follow that prototype for flows, information architecture, and visual language.
 - Functional MVP code that diverges should be brought back into alignment with Design.
 

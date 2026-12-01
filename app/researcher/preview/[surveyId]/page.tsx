@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { requireSurveyAccess } from "@/lib/auth/authorization";
-import type { PresentationMode } from "@/lib/survey/catalog";
+import {
+  parsePresentationMode,
+  type PresentationMode,
+} from "@/lib/survey/catalog";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
 import { withSurveySettings } from "@/lib/survey/settings";
 import { SurveyRunner } from "@/app/s/[surveyId]/survey-runner";
@@ -26,7 +29,7 @@ export default async function SurveyPreviewPage({
   }
 
   const normalized = withSurveySettings(survey);
-  const requestedMode = search.mode === "single" ? "single" : search.mode === "all" ? "all" : null;
+  const requestedMode = parsePresentationMode(search.mode);
   const mode: PresentationMode =
     requestedMode && normalized.supportedModes.includes(requestedMode)
       ? requestedMode

@@ -32,7 +32,7 @@ import {
   type SurveySettings,
 } from "@/lib/survey/settings";
 import { createEmptyQuestion } from "@/lib/survey/survey-draft";
-import { statusLabel, statusTone } from "@/components/trellis/brand";
+import { statusLabel, statusTone } from "@/components/gitter/brand";
 import { EditCanvas } from "./edit-canvas";
 
 type SurveyBuilderProps = {
@@ -336,6 +336,7 @@ function QuestionCard({
   ruleCount,
   needsAttention,
   sections,
+  readOnly = false,
 }: {
   question: SurveyQuestion;
   open: boolean;
@@ -351,11 +352,12 @@ function QuestionCard({
   ruleCount: number;
   needsAttention?: boolean;
   sections: SurveySection[];
+  readOnly?: boolean;
 }) {
   return (
     <div
       className={`rounded-[14px] border bg-white ${
-        needsAttention ? "border-[#f0b4ae]" : "border-trellis-line"
+        needsAttention ? "border-[#f0b4ae]" : "border-gitter-line"
       }`}
     >
       <button
@@ -363,39 +365,40 @@ function QuestionCard({
         onClick={onToggle}
         className="flex w-full gap-3.5 px-6 py-5 text-left"
       >
-        <span className="mt-0.5 rounded-md bg-trellis-blue-soft px-2 py-0.5 font-mono text-[12.5px] text-trellis-blue">
+        <span className="mt-0.5 rounded-md bg-gitter-blue-soft px-2 py-0.5 font-mono text-[12.5px] text-gitter-blue">
           {question.id}
         </span>
         <div className="min-w-0 flex-1">
           <div className="text-base font-medium leading-snug">{question.prompt}</div>
-          <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-trellis-muted">
+          <div className="mt-2 flex flex-wrap gap-2 text-[12.5px] text-gitter-muted">
             <span>{typeLabel(question.type)}</span>
             {question.required ? <span>· Required</span> : null}
             {ruleCount > 0 ? (
-              <span className="text-trellis-blue-hover">
+              <span className="text-gitter-blue-hover">
                 · {ruleCount} logic rule{ruleCount === 1 ? "" : "s"}
               </span>
             ) : null}
             {needsAttention ? (
-              <span className="text-trellis-warn">· Needs attention</span>
+              <span className="text-gitter-warn">· Needs attention</span>
             ) : null}
           </div>
         </div>
       </button>
 
       {open ? (
-        <div className="flex flex-col gap-[18px] border-t border-trellis-line-soft px-6 pb-[22px] pt-5">
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+        <div className="flex flex-col gap-[18px] border-t border-gitter-line-soft px-6 pb-[22px] pt-5">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
             Question
             <textarea
               value={question.prompt}
               onChange={(event) => onChange({ ...question, prompt: event.target.value })}
               rows={2}
-              className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-[15px] leading-6 text-trellis-ink outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+              disabled={readOnly}
+              className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-[15px] leading-6 text-gitter-ink outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring disabled:bg-[#f8fafc]"
             />
           </label>
 
-          <label className="flex max-w-[320px] flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+          <label className="flex max-w-[320px] flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
             Section
             <select
               value={question.sectionId ?? ""}
@@ -405,7 +408,8 @@ function QuestionCard({
                   sectionId: event.target.value || undefined,
                 })
               }
-              className="h-10 rounded-[10px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+              disabled={readOnly}
+              className="h-10 rounded-[10px] border border-gitter-line-strong bg-white px-2.5 text-sm disabled:bg-[#f8fafc]"
             >
               <option value="">No section</option>
               {sections.map((section) => (
@@ -416,18 +420,18 @@ function QuestionCard({
             </select>
           </label>
 
-          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
             Explanatory text <span className="font-normal text-[#94a3b8]">(optional)</span>
             <input
               value={question.description ?? ""}
               onChange={(event) =>
                 onChange({ ...question, description: event.target.value || undefined })
               }
-              className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+              className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
             />
           </label>
 
-          <label className="flex max-w-[260px] flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+          <label className="flex max-w-[260px] flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
             Type
             <select
               value={question.type}
@@ -438,7 +442,7 @@ function QuestionCard({
                 );
                 onChange({ ...empty, sectionId: question.sectionId });
               }}
-              className="h-10 rounded-[10px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+              className="h-10 rounded-[10px] border border-gitter-line-strong bg-white px-2.5 text-sm"
             >
               {QUESTION_TYPES.map((type) => (
                 <option key={type.value} value={type.value}>
@@ -451,7 +455,7 @@ function QuestionCard({
           {question.type === "single_choice" ||
           question.type === "multiple_choice" ||
           question.type === "ranking" ? (
-            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
               Options (one per line)
               <textarea
                 value={listToLines(question.options)}
@@ -462,7 +466,7 @@ function QuestionCard({
                   onChange({ ...question, options: normalizeLines(question.options) })
                 }
                 rows={4}
-                className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+                className="rounded-[10px] border border-gitter-line-strong px-3 py-2 text-sm outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
               />
             </label>
           ) : null}
@@ -475,7 +479,7 @@ function QuestionCard({
                 onChange={(event) =>
                   onChange({ ...question, allowOther: event.target.checked })
                 }
-                className="h-4 w-4 accent-trellis-blue"
+                className="h-4 w-4 accent-gitter-blue"
               />
               Include an “Other” option with a text field
             </label>
@@ -483,7 +487,7 @@ function QuestionCard({
 
           {question.type === "multiple_choice" ? (
             <div className="flex gap-3">
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Select at least
                 <input
                   type="number"
@@ -496,10 +500,10 @@ function QuestionCard({
                         event.target.value === "" ? undefined : Number(event.target.value),
                     })
                   }
-                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 w-[140px] rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Select at most
                 <input
                   type="number"
@@ -512,7 +516,7 @@ function QuestionCard({
                         event.target.value === "" ? undefined : Number(event.target.value),
                     })
                   }
-                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 w-[140px] rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
             </div>
@@ -520,7 +524,7 @@ function QuestionCard({
 
           {question.type === "likert" ? (
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Scale min
                 <input
                   type="number"
@@ -528,10 +532,10 @@ function QuestionCard({
                   onChange={(event) =>
                     onChange({ ...question, scaleMin: Number(event.target.value) })
                   }
-                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Scale max
                 <input
                   type="number"
@@ -539,27 +543,27 @@ function QuestionCard({
                   onChange={(event) =>
                     onChange({ ...question, scaleMax: Number(event.target.value) })
                   }
-                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Low label
                 <input
                   value={question.minLabel ?? ""}
                   onChange={(event) =>
                     onChange({ ...question, minLabel: event.target.value || undefined })
                   }
-                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 High label
                 <input
                   value={question.maxLabel ?? ""}
                   onChange={(event) =>
                     onChange({ ...question, maxLabel: event.target.value || undefined })
                   }
-                  className="h-10 rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm"
                 />
               </label>
             </div>
@@ -567,7 +571,7 @@ function QuestionCard({
 
           {question.type === "numeric" ? (
             <div className="flex gap-3">
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Minimum
                 <input
                   type="number"
@@ -578,10 +582,11 @@ function QuestionCard({
                       min: event.target.value === "" ? undefined : Number(event.target.value),
                     })
                   }
-                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  disabled={readOnly}
+                  className="h-10 w-[140px] rounded-[10px] border border-gitter-line-strong px-3 text-sm disabled:bg-[#f8fafc]"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Maximum
                 <input
                   type="number"
@@ -592,15 +597,34 @@ function QuestionCard({
                       max: event.target.value === "" ? undefined : Number(event.target.value),
                     })
                   }
-                  className="h-10 w-[140px] rounded-[10px] border border-trellis-line-strong px-3 text-sm"
+                  disabled={readOnly}
+                  className="h-10 w-[140px] rounded-[10px] border border-gitter-line-strong px-3 text-sm disabled:bg-[#f8fafc]"
                 />
               </label>
             </div>
           ) : null}
 
+          {question.type === "short_text" ? (
+            <label className="inline-flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={question.textFormat === "email"}
+                disabled={readOnly}
+                onChange={(event) =>
+                  onChange({
+                    ...question,
+                    textFormat: event.target.checked ? "email" : "plain",
+                  })
+                }
+                className="h-4 w-4 accent-gitter-blue"
+              />
+              Require a valid email address
+            </label>
+          ) : null}
+
           {question.type === "matrix" ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Rows (one per line)
                 <textarea
                   value={listToLines(question.rows)}
@@ -611,10 +635,10 @@ function QuestionCard({
                     onChange({ ...question, rows: normalizeLines(question.rows) })
                   }
                   rows={4}
-                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2 text-sm"
                 />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-trellis-muted-2">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
                 Columns (one per line)
                 <textarea
                   value={listToLines(question.columns)}
@@ -628,22 +652,23 @@ function QuestionCard({
                     })
                   }
                   rows={4}
-                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2 text-sm"
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2 text-sm"
                 />
               </label>
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 border-t border-trellis-line-soft pt-3.5">
+          <div className="flex flex-col gap-3 border-t border-gitter-line-soft pt-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <label className="inline-flex items-center gap-2.5 text-sm">
                 <input
                   type="checkbox"
                   checked={question.required}
+                  disabled={readOnly}
                   onChange={(event) =>
                     onChange({ ...question, required: event.target.checked })
                   }
-                  className="h-4 w-4 accent-trellis-blue"
+                  className="h-4 w-4 accent-gitter-blue"
                 />
                 Required
               </label>
@@ -651,37 +676,40 @@ function QuestionCard({
                 <button
                   type="button"
                   onClick={onOpenLogic}
-                  className="mr-2 h-[34px] rounded-[9px] border border-[#cddcff] bg-trellis-blue-soft px-3.5 text-sm font-medium text-trellis-blue-hover hover:bg-[#dbe6ff]"
+                  disabled={readOnly}
+                  className="mr-2 h-[34px] rounded-[9px] border border-[#cddcff] bg-gitter-blue-soft px-3.5 text-sm font-medium text-gitter-blue-hover hover:bg-[#dbe6ff] disabled:opacity-40"
                 >
                   Logic{ruleCount > 0 ? ` · ${ruleCount}` : ""}
                 </button>
                 <button
                   type="button"
                   onClick={() => onMove(-1)}
-                  disabled={!canMoveUp}
-                  className="h-[34px] w-[34px] rounded-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                  disabled={readOnly || !canMoveUp}
+                  className="h-[34px] w-[34px] rounded-lg text-gitter-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
                 >
                   ↑
                 </button>
                 <button
                   type="button"
                   onClick={() => onMove(1)}
-                  disabled={!canMoveDown}
-                  className="h-[34px] w-[34px] rounded-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                  disabled={readOnly || !canMoveDown}
+                  className="h-[34px] w-[34px] rounded-lg text-gitter-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
                 >
                   ↓
                 </button>
                 <button
                   type="button"
                   onClick={onDuplicate}
-                  className="h-[34px] rounded-lg px-2.5 text-sm text-trellis-muted-2 hover:bg-[#eef2f7]"
+                  disabled={readOnly}
+                  className="h-[34px] rounded-lg px-2.5 text-sm text-gitter-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
                 >
                   Duplicate
                 </button>
                 <button
                   type="button"
                   onClick={onRemove}
-                  className="h-[34px] rounded-lg px-2.5 text-sm text-trellis-danger hover:bg-trellis-danger-soft"
+                  disabled={readOnly}
+                  className="h-[34px] rounded-lg px-2.5 text-sm text-gitter-danger hover:bg-gitter-danger-soft disabled:opacity-40"
                 >
                   Delete
                 </button>
@@ -691,7 +719,7 @@ function QuestionCard({
               <button
                 type="button"
                 onClick={onDone}
-                className="h-11 min-w-[140px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white hover:bg-trellis-blue-hover"
+                className="h-11 min-w-[140px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover"
               >
                 Done
               </button>
@@ -725,7 +753,7 @@ function DestinationSelect({
       value={value}
       aria-label={ariaLabel}
       onChange={(event) => onChange(event.target.value)}
-      className="h-10 min-w-[200px] flex-1 rounded-[9px] border border-trellis-line-strong bg-white px-2.5 text-sm"
+      className="h-10 min-w-[200px] flex-1 rounded-[9px] border border-gitter-line-strong bg-white px-2.5 text-sm"
     >
       {includeLinear ? (
         <option value="linear">Next question in order</option>
@@ -809,16 +837,16 @@ function LogicDrawer({
       />
       <div className="relative flex h-full w-full max-w-[600px] flex-col bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.15)]">
         <div className="border-b border-[#eef1f6] px-7 pb-[18px] pt-6">
-          <div className="text-xs font-medium uppercase tracking-[0.04em] text-trellis-muted">
+          <div className="text-xs font-medium uppercase tracking-[0.04em] text-gitter-muted">
             Logic
           </div>
           <div className="mt-1.5 flex items-baseline gap-2.5">
-            <span className="font-mono text-sm text-trellis-blue">{questionId}</span>
+            <span className="font-mono text-sm text-gitter-blue">{questionId}</span>
             <span className="text-[17px] font-semibold leading-snug">
               {question?.prompt ?? "Question"}
             </span>
           </div>
-          <p className="mt-2.5 mb-0 text-[13.5px] leading-6 text-trellis-muted">
+          <p className="mt-2.5 mb-0 text-[13.5px] leading-6 text-gitter-muted">
             Conditional rules run top to bottom. Use an unconditional rule (or “Otherwise”) to jump
             after this question without checking an answer — e.g. skip the other branch and continue
             to a shared question or the next section.
@@ -832,21 +860,21 @@ function LogicDrawer({
               className="flex flex-col gap-3.5 rounded-[14px] border border-[#e2e8f0] bg-[#fbfcfe] p-[18px]"
             >
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-trellis-ink-soft">
+                <span className="text-[13px] font-semibold text-gitter-ink-soft">
                   Rule {ruleIndex + 1}
                   {rule.when.conditions.length === 0 ? " · always" : ""}
                 </span>
                 <button
                   type="button"
                   onClick={() => onChange(rules.filter((_, index) => index !== ruleIndex))}
-                  className="text-[13px] text-trellis-danger"
+                  className="text-[13px] text-gitter-danger"
                 >
                   Delete rule
                 </button>
               </div>
 
               {rule.when.conditions.length === 0 ? (
-                <div className="rounded-lg border border-[#d7e3ff] bg-[#f3f7ff] px-3 py-2.5 text-sm text-trellis-blue-hover">
+                <div className="rounded-lg border border-[#d7e3ff] bg-[#f3f7ff] px-3 py-2.5 text-sm text-gitter-blue-hover">
                   Always applies (no answer check).{" "}
                   <button
                     type="button"
@@ -888,13 +916,13 @@ function LogicDrawer({
                             },
                           })
                         }
-                        className="self-start rounded-full border border-[#cddcff] bg-trellis-blue-soft px-3 py-0.5 text-xs font-semibold text-trellis-blue-hover"
+                        className="self-start rounded-full border border-[#cddcff] bg-gitter-blue-soft px-3 py-0.5 text-xs font-semibold text-gitter-blue-hover"
                       >
                         {rule.when.combinator === "all" ? "AND" : "OR"}
                       </button>
                     ) : null}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="w-5 text-sm text-trellis-muted">
+                      <span className="w-5 text-sm text-gitter-muted">
                         {conditionIndex === 0 ? "If" : ""}
                       </span>
                       <select
@@ -921,7 +949,7 @@ function LogicDrawer({
                             },
                           });
                         }}
-                        className="h-[38px] max-w-[220px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                        className="h-[38px] max-w-[220px] rounded-[9px] border border-gitter-line-strong bg-white px-2 text-[13.5px]"
                       >
                         {conditionSources.map((item) => (
                           <option key={item.id} value={item.id}>
@@ -952,7 +980,7 @@ function LogicDrawer({
                             },
                           });
                         }}
-                        className="h-[38px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                        className="h-[38px] rounded-[9px] border border-gitter-line-strong bg-white px-2 text-[13.5px]"
                       >
                         {ops.map((operator) => (
                           <option key={operator} value={operator}>
@@ -977,7 +1005,7 @@ function LogicDrawer({
                               },
                             })
                           }
-                          className="h-[38px] max-w-[200px] rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                          className="h-[38px] max-w-[200px] rounded-[9px] border border-gitter-line-strong bg-white px-2 text-[13.5px]"
                         >
                           {values.map((value) => (
                             <option key={value} value={value}>
@@ -1014,7 +1042,7 @@ function LogicDrawer({
                               },
                             })
                           }
-                          className="h-[38px] w-[110px] rounded-[9px] border border-trellis-line-strong px-2.5 text-[13.5px]"
+                          className="h-[38px] w-[110px] rounded-[9px] border border-gitter-line-strong px-2.5 text-[13.5px]"
                         />
                       ) : null}
                       <button
@@ -1031,7 +1059,7 @@ function LogicDrawer({
                             },
                           })
                         }
-                        className="h-8 w-7 rounded-md text-trellis-muted hover:bg-trellis-danger-soft"
+                        className="h-8 w-7 rounded-md text-gitter-muted hover:bg-gitter-danger-soft"
                       >
                         ✕
                       </button>
@@ -1055,7 +1083,7 @@ function LogicDrawer({
                       },
                     })
                   }
-                  className="self-start text-[13.5px] font-medium text-trellis-blue"
+                  className="self-start text-[13.5px] font-medium text-gitter-blue"
                 >
                   + Add condition (AND / OR)
                 </button>
@@ -1070,7 +1098,7 @@ function LogicDrawer({
                       when: { ...rule.when, conditions: [] },
                     })
                   }
-                  className="self-start text-[13px] font-medium text-trellis-muted-2 hover:text-trellis-blue"
+                  className="self-start text-[13px] font-medium text-gitter-muted-2 hover:text-gitter-blue"
                 >
                   Remove conditions (always apply)
                 </button>
@@ -1092,7 +1120,7 @@ function LogicDrawer({
                   }
                 />
               </div>
-              <div className="rounded-lg border border-[#eef1f6] bg-white px-3 py-2 text-[13px] leading-5 text-trellis-muted-2">
+              <div className="rounded-lg border border-[#eef1f6] bg-white px-3 py-2 text-[13px] leading-5 text-gitter-muted-2">
                 {ruleSentence(rule, sections)}
               </div>
             </div>
@@ -1124,7 +1152,7 @@ function LogicDrawer({
               onClick={() =>
                 onChange([...rules, emptyRule(questions, questionId, rules)])
               }
-              className="h-11 flex-1 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-3 text-[14.5px] font-medium text-trellis-blue-hover hover:bg-trellis-blue-soft"
+              className="h-11 flex-1 rounded-xl border border-dashed border-[#9fb4e8] bg-white px-3 text-[14.5px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
             >
               + Add if/then rule
             </button>
@@ -1136,17 +1164,17 @@ function LogicDrawer({
                   emptyRule(questions, questionId, rules, true),
                 ])
               }
-              className="h-11 flex-1 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-3 text-[14.5px] text-trellis-muted-2 hover:bg-[#f1f5f9]"
+              className="h-11 flex-1 rounded-xl border border-dashed border-[#cbd5e1] bg-white px-3 text-[14.5px] text-gitter-muted-2 hover:bg-[#f1f5f9]"
             >
               + Always jump
             </button>
           </div>
 
           <div className="rounded-[14px] border border-[#e2e8f0] bg-white p-[18px]">
-            <div className="text-[13px] font-semibold text-trellis-ink-soft">
+            <div className="text-[13px] font-semibold text-gitter-ink-soft">
               Otherwise
             </div>
-            <p className="mt-1.5 mb-3 text-[13px] leading-5 text-trellis-muted">
+            <p className="mt-1.5 mb-3 text-[13px] leading-5 text-gitter-muted">
               Used when no rule matches — for example, after the last question in a section, jump to
               another section without checking an answer.
             </p>
@@ -1178,7 +1206,7 @@ function LogicDrawer({
           <button
             type="button"
             onClick={onSave}
-            className="h-[42px] rounded-[10px] bg-trellis-blue px-5 text-[14.5px] font-medium text-white"
+            className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white"
           >
             Save logic
           </button>
@@ -1527,6 +1555,7 @@ export function SurveyBuilder({
     }
   };
 
+  const structureLocked = status === "open";
   const publishLive = status === "open" && publishAccess.accepting;
   const publishHeadline =
     status === "draft"
@@ -1549,22 +1578,22 @@ export function SurveyBuilder({
             }.`
           : publishAccess.message || "This survey is not accepting responses right now.";
   const publishBannerClass = publishLive
-    ? "bg-trellis-ok-soft"
+    ? "bg-gitter-ok-soft"
     : status === "draft" || (status === "open" && !publishLive)
-      ? "bg-trellis-warn-soft"
+      ? "bg-gitter-warn-soft"
       : "bg-[#eef1f5]";
   const publishTextClass = publishLive
-    ? "text-trellis-ok"
+    ? "text-gitter-ok"
     : status === "draft" || (status === "open" && !publishLive)
-      ? "text-trellis-warn"
-      : "text-trellis-muted-2";
+      ? "text-gitter-warn"
+      : "text-gitter-muted-2";
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex h-[58px] shrink-0 flex-wrap items-center gap-4 border-b border-trellis-line bg-white px-5">
+      <header className="flex h-[58px] shrink-0 flex-wrap items-center gap-4 border-b border-gitter-line bg-white px-5">
         <Link
           href="/researcher/dashboard"
-          className="rounded-lg px-2.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+          className="rounded-lg px-2.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
         >
           ← Surveys
         </Link>
@@ -1582,8 +1611,8 @@ export function SurveyBuilder({
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium ${
                 tab === item.id
-                  ? "bg-trellis-blue-soft text-trellis-blue-hover"
-                  : "text-trellis-muted-2 hover:bg-[#eef2f7]"
+                  ? "bg-gitter-blue-soft text-gitter-blue-hover"
+                  : "text-gitter-muted-2 hover:bg-[#eef2f7]"
               }`}
             >
               {item.label}
@@ -1597,13 +1626,13 @@ export function SurveyBuilder({
         </div>
         <Link
           href={`/researcher/responses/${initialSurvey.id}`}
-          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+          className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
         >
           Responses
         </Link>
         <Link
           href={previewPath}
-          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+          className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
         >
           Preview
         </Link>
@@ -1611,27 +1640,43 @@ export function SurveyBuilder({
           type="button"
           onClick={() => void saveSurvey()}
           disabled={saving}
-          className="h-9 rounded-[9px] bg-trellis-blue px-4 text-sm font-medium text-white hover:bg-trellis-blue-hover disabled:opacity-60"
+          className="h-9 rounded-[9px] bg-gitter-blue px-4 text-sm font-medium text-white hover:bg-gitter-blue-hover disabled:opacity-60"
         >
           {saving ? "Saving..." : "Save"}
         </button>
       </header>
 
       {message || issues.length > 0 ? (
-        <div className="border-b border-trellis-line bg-white px-5 py-2 text-sm text-trellis-muted-2">
+        <div className="border-b border-gitter-line bg-white px-5 py-2 text-sm text-gitter-muted-2">
           {message}
           {issues.length > 0 ? (
             <ul className="mt-1 list-disc pl-5">
               {issues.map((issue) => (
                 <li
                   key={`${issue.severity}-${issue.message}`}
-                  className={issue.severity === "error" ? "text-trellis-danger" : "text-trellis-warn"}
+                  className={issue.severity === "error" ? "text-gitter-danger" : "text-gitter-warn"}
                 >
                   {issue.severity}: {issue.message}
                 </li>
               ))}
             </ul>
           ) : null}
+        </div>
+      ) : null}
+
+      {structureLocked ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7e3ff] bg-[#f3f7ff] px-5 py-2.5 text-sm text-gitter-blue-hover">
+          <span>
+            This survey is published. Structure is locked — close it on the Publish tab to edit
+            questions or logic.
+          </span>
+          <button
+            type="button"
+            onClick={() => setTab("pub")}
+            className="rounded-lg bg-white px-3 py-1.5 text-[13px] font-medium text-gitter-blue-hover"
+          >
+            Open Publish
+          </button>
         </div>
       ) : null}
 
@@ -1653,10 +1698,12 @@ export function SurveyBuilder({
           onOpenLogic={openLogic}
           onReviewLogic={() => setTab("map")}
           branchingIssueCount={branchingIssues.length}
+          readOnly={structureLocked}
           renderQuestionCard={({ question, index, needsAttention }) => (
             <QuestionCard
               question={question}
               open={openQuestionId === question.id}
+              readOnly={structureLocked}
               onToggle={() =>
                 setOpenQuestionId((current) =>
                   current === question.id ? null : question.id,
@@ -1740,11 +1787,11 @@ export function SurveyBuilder({
       ) : null}
 
       {tab === "map" ? (
-        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-10 pb-24">
+        <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-24">
           <div className="mx-auto flex max-w-[1120px] flex-col gap-8 lg:flex-row lg:items-start">
             <div className="min-w-0 flex-1">
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Logic map</h2>
-              <p className="mt-1.5 text-[14.5px] leading-6 text-trellis-muted">
+              <p className="mt-1.5 text-[14.5px] leading-6 text-gitter-muted">
                 Questions run top to bottom. Coloured arrows are jumps created by rules. Select a
                 question to edit its logic.
               </p>
@@ -1792,10 +1839,10 @@ export function SurveyBuilder({
                       >
                         <div className="mt-0 flex h-10 w-14 shrink-0 items-center justify-center">
                           <span
-                            className={`min-w-11 rounded-full border-2 border-trellis-canvas px-2 py-1.5 text-center font-mono text-xs font-medium ${
+                            className={`min-w-11 rounded-full border-2 border-gitter-canvas px-2 py-1.5 text-center font-mono text-xs font-medium ${
                               highlighted
-                                ? "bg-trellis-blue text-white"
-                                : "bg-white text-trellis-blue"
+                                ? "bg-gitter-blue text-white"
+                                : "bg-white text-gitter-blue"
                             }`}
                           >
                             {question.id}
@@ -1809,27 +1856,27 @@ export function SurveyBuilder({
                               ? "border-[#f0b4ae]"
                               : highlighted
                                 ? "border-[#9fb4e8]"
-                                : "border-trellis-line"
+                                : "border-gitter-line"
                           }`}
                         >
                           <div className="flex items-center gap-2">
-                            <span className="flex-1 truncate text-[14.5px] font-medium text-trellis-ink">
+                            <span className="flex-1 truncate text-[14.5px] font-medium text-gitter-ink">
                               {question.prompt}
                             </span>
                             {mapMeta.skipped.has(index) ? (
-                              <span className="rounded-full bg-trellis-blue-soft px-2 py-0.5 text-[11.5px] text-trellis-blue-hover">
+                              <span className="rounded-full bg-gitter-blue-soft px-2 py-0.5 text-[11.5px] text-gitter-blue-hover">
                                 Conditional
                               </span>
                             ) : null}
                             {dead ? (
-                              <span className="rounded-full bg-trellis-danger-soft px-2 py-0.5 text-[11.5px] text-trellis-danger">
+                              <span className="rounded-full bg-gitter-danger-soft px-2 py-0.5 text-[11.5px] text-gitter-danger">
                                 Unreachable
                               </span>
                             ) : null}
                           </div>
                           <div className="flex gap-1.5 overflow-hidden whitespace-nowrap text-xs">
                             {chips.length === 0 ? (
-                              <span className="text-trellis-muted">
+                              <span className="text-gitter-muted">
                                 {typeLabel(question.type)} · continues to next
                               </span>
                             ) : (
@@ -1852,9 +1899,9 @@ export function SurveyBuilder({
                     style={{ top: `${questions.length * 96 + 6}px` }}
                   >
                     <div className="flex w-14 justify-center">
-                      <span className="h-3.5 w-3.5 rounded-full border-[3px] border-trellis-canvas bg-trellis-ink" />
+                      <span className="h-3.5 w-3.5 rounded-full border-[3px] border-gitter-canvas bg-gitter-ink" />
                     </div>
-                    <span className="text-sm font-medium text-trellis-ink-soft">End of survey</span>
+                    <span className="text-sm font-medium text-gitter-ink-soft">End of survey</span>
                   </div>
                 </div>
                 <svg
@@ -1864,7 +1911,7 @@ export function SurveyBuilder({
                 >
                   <defs>
                     <marker
-                      id="trellis-arrow"
+                      id="gitter-arrow"
                       markerWidth="8"
                       markerHeight="8"
                       refX="6"
@@ -1883,7 +1930,7 @@ export function SurveyBuilder({
                       strokeWidth="1.75"
                       strokeLinejoin="round"
                       opacity={edge.opacity}
-                      markerEnd="url(#trellis-arrow)"
+                      markerEnd="url(#gitter-arrow)"
                     />
                   ))}
                 </svg>
@@ -1891,10 +1938,10 @@ export function SurveyBuilder({
             </div>
 
             <aside className="flex w-full flex-col gap-5 lg:sticky lg:top-0 lg:w-[320px]">
-              <div className="rounded-[14px] border border-trellis-line bg-white p-5">
+              <div className="rounded-[14px] border border-gitter-line bg-white p-5">
                 <div className="text-[15px] font-semibold">Checks</div>
                 {branchingIssues.length === 0 ? (
-                  <div className="mt-3 rounded-lg bg-trellis-ok-soft px-3 py-2.5 text-sm leading-6 text-trellis-ok">
+                  <div className="mt-3 rounded-lg bg-gitter-ok-soft px-3 py-2.5 text-sm leading-6 text-gitter-ok">
                     No problems found. Every question can be reached and every rule points to an
                     existing destination.
                   </div>
@@ -1905,8 +1952,8 @@ export function SurveyBuilder({
                         key={`${issue.code}-${issue.message}`}
                         className={`rounded-[10px] p-3 text-[13.5px] leading-5 ${
                           issue.severity === "error"
-                            ? "bg-trellis-danger-soft text-trellis-danger"
-                            : "bg-trellis-warn-soft text-trellis-warn"
+                            ? "bg-gitter-danger-soft text-gitter-danger"
+                            : "bg-gitter-warn-soft text-gitter-warn"
                         }`}
                       >
                         <div>{issue.message}</div>
@@ -1915,7 +1962,7 @@ export function SurveyBuilder({
                             <button
                               type="button"
                               onClick={() => openLogic(issue.questionId as string)}
-                              className="text-[13px] font-semibold text-trellis-blue-hover"
+                              className="text-[13px] font-semibold text-gitter-blue-hover"
                             >
                               Open logic for {issue.questionId}
                             </button>
@@ -1942,7 +1989,7 @@ export function SurveyBuilder({
                                 );
                                 setMessage("Rule now goes to the next question.");
                               }}
-                              className="text-[13px] font-semibold text-trellis-blue-hover"
+                              className="text-[13px] font-semibold text-gitter-blue-hover"
                             >
                               Send to next question
                             </button>
@@ -1954,23 +2001,23 @@ export function SurveyBuilder({
                 )}
               </div>
 
-              <div className="rounded-[14px] border border-trellis-line bg-white p-5">
+              <div className="rounded-[14px] border border-gitter-line bg-white p-5">
                 <div className="flex items-center justify-between">
                   <div className="text-[15px] font-semibold">Trace a path</div>
                   <button
                     type="button"
                     onClick={() => setTrace({})}
-                    className="text-[13px] text-trellis-muted"
+                    className="text-[13px] text-gitter-muted"
                   >
                     Clear
                   </button>
                 </div>
-                <p className="mt-2 text-[13px] leading-5 text-trellis-muted">
+                <p className="mt-2 text-[13px] leading-5 text-gitter-muted">
                   Pick answers to see which questions a respondent would get. Others are dimmed.
                 </p>
                 <div className="mt-3 flex flex-col gap-3">
                   {traceSources.length === 0 ? (
-                    <p className="m-0 text-[13px] text-trellis-muted">
+                    <p className="m-0 text-[13px] text-gitter-muted">
                       Add branching rules that reference answers to enable path tracing.
                     </p>
                   ) : (
@@ -1983,10 +2030,10 @@ export function SurveyBuilder({
                       return (
                         <label
                           key={question.id}
-                          className="flex flex-col gap-1 text-[12.5px] text-trellis-muted-2"
+                          className="flex flex-col gap-1 text-[12.5px] text-gitter-muted-2"
                         >
                           <span>
-                            <b className="font-mono text-trellis-blue">{question.id}</b>{" "}
+                            <b className="font-mono text-gitter-blue">{question.id}</b>{" "}
                             {shortText(question.prompt, 44)}
                           </span>
                           {isNumeric && question.type === "numeric" ? (
@@ -1999,7 +2046,7 @@ export function SurveyBuilder({
                                   [question.id]: event.target.value,
                                 }))
                               }
-                              className="h-9 rounded-[9px] border border-trellis-line-strong px-2.5 text-[13.5px]"
+                              className="h-9 rounded-[9px] border border-gitter-line-strong px-2.5 text-[13.5px]"
                             />
                           ) : (
                             <select
@@ -2010,7 +2057,7 @@ export function SurveyBuilder({
                                   [question.id]: event.target.value,
                                 }))
                               }
-                              className="h-9 rounded-[9px] border border-trellis-line-strong bg-white px-2 text-[13.5px]"
+                              className="h-9 rounded-[9px] border border-gitter-line-strong bg-white px-2 text-[13.5px]"
                             >
                               <option value="">No answer</option>
                               {options.map((option) => (
@@ -2032,18 +2079,18 @@ export function SurveyBuilder({
       ) : null}
 
       {tab === "set" ? (
-        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-12 pb-24">
+        <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-12 pb-24">
           <div className="mx-auto flex max-w-[720px] flex-col gap-8">
             <div>
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Survey settings</h2>
-              <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+              <p className="mt-1.5 text-[14.5px] text-gitter-muted">
                 How participants see and complete the survey.
               </p>
             </div>
 
             <div>
               <div className="text-[15px] font-semibold">Presentation</div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 {(
                   [
                     {
@@ -2065,6 +2112,16 @@ export function SurveyBuilder({
                         { h: 26, w: "100%" },
                       ],
                     },
+                    {
+                      mode: "section" as const,
+                      title: "One section",
+                      desc: "Show one section per page, then continue.",
+                      bars: [
+                        { h: 8, w: "40%" },
+                        { h: 12, w: "85%" },
+                        { h: 12, w: "70%" },
+                      ],
+                    },
                   ] as const
                 ).map((option) => {
                   const selected = settings.defaultMode === option.mode;
@@ -2080,8 +2137,8 @@ export function SurveyBuilder({
                       }}
                       className={`rounded-[14px] border-[1.5px] p-[18px] text-left ${
                         selected
-                          ? "border-trellis-blue bg-trellis-blue-soft"
-                          : "border-trellis-line bg-white"
+                          ? "border-gitter-blue bg-gitter-blue-soft"
+                          : "border-gitter-line bg-white"
                       }`}
                     >
                       <div className="mb-2.5 flex h-16 flex-col justify-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white p-2.5">
@@ -2094,15 +2151,15 @@ export function SurveyBuilder({
                         ))}
                       </div>
                       <div className="text-[15px] font-semibold">{option.title}</div>
-                      <div className="mt-2 text-[13.5px] leading-5 text-trellis-muted">
+                      <div className="mt-2 text-[13.5px] leading-5 text-gitter-muted">
                         {option.desc}
                       </div>
                     </button>
                   );
                 })}
               </div>
-              <div className="mt-3 flex flex-wrap gap-3 text-sm text-trellis-muted-2">
-                {(["all", "single"] as const).map((mode) => (
+              <div className="mt-3 flex flex-wrap gap-3 text-sm text-gitter-muted-2">
+                {(["all", "single", "section"] as const).map((mode) => (
                   <label key={mode} className="inline-flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -2116,15 +2173,21 @@ export function SurveyBuilder({
                           return [...prev, mode];
                         });
                       }}
-                      className="h-4 w-4 accent-trellis-blue"
+                      className="h-4 w-4 accent-gitter-blue"
                     />
-                    Allow {mode === "all" ? "all-questions" : "one-at-a-time"} mode
+                    Allow{" "}
+                    {mode === "all"
+                      ? "all-questions"
+                      : mode === "section"
+                        ? "one-section"
+                        : "one-at-a-time"}{" "}
+                    mode
                   </label>
                 ))}
               </div>
             </div>
 
-            <div className="flex flex-col gap-[18px] rounded-[14px] border border-trellis-line bg-white p-6">
+            <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Consent text
                 <textarea
@@ -2133,7 +2196,7 @@ export function SurveyBuilder({
                     setSettings((prev) => ({ ...prev, consent: event.target.value }))
                   }
                   rows={4}
-                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-trellis-blue"
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
                 />
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -2144,12 +2207,12 @@ export function SurveyBuilder({
                     setSettings((prev) => ({ ...prev, privacy: event.target.value }))
                   }
                   rows={3}
-                  className="rounded-[10px] border border-trellis-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-trellis-blue"
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
                 />
               </label>
             </div>
 
-            <div className="rounded-[14px] border border-trellis-line bg-white px-6 py-2">
+            <div className="rounded-[14px] border border-gitter-line bg-white px-6 py-2">
               {(
                 [
                   {
@@ -2177,7 +2240,7 @@ export function SurveyBuilder({
                 >
                   <div>
                     <div className="text-[14.5px] font-medium">{toggle.title}</div>
-                    <div className="mt-1 text-[13.5px] leading-5 text-trellis-muted">
+                    <div className="mt-1 text-[13.5px] leading-5 text-gitter-muted">
                       {toggle.desc}
                     </div>
                   </div>
@@ -2187,7 +2250,7 @@ export function SurveyBuilder({
                     onChange={(event) =>
                       setSettings((prev) => ({ ...prev, [toggle.key]: event.target.checked }))
                     }
-                    className="h-5 w-5 shrink-0 accent-trellis-blue"
+                    className="h-5 w-5 shrink-0 accent-gitter-blue"
                   />
                 </label>
               ))}
@@ -2197,11 +2260,11 @@ export function SurveyBuilder({
       ) : null}
 
       {tab === "pub" ? (
-        <div className="flex-1 overflow-auto bg-trellis-canvas px-8 py-12 pb-24">
+        <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-12 pb-24">
           <div className="mx-auto flex max-w-[720px] flex-col gap-7">
             <div>
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Publish</h2>
-              <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+              <p className="mt-1.5 text-[14.5px] text-gitter-muted">
                 Control who can respond and when.
               </p>
             </div>
@@ -2228,7 +2291,7 @@ export function SurveyBuilder({
                   setStatus(next);
                   void saveSurvey({ status: next });
                 }}
-                className="h-[42px] rounded-[10px] bg-trellis-ink px-5 text-[14.5px] font-medium text-white"
+                className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
               >
                 {status === "draft"
                   ? "Publish survey"
@@ -2238,10 +2301,10 @@ export function SurveyBuilder({
               </button>
             </div>
 
-            <div className="rounded-[14px] border border-trellis-line bg-white p-6">
+            <div className="rounded-[14px] border border-gitter-line bg-white p-6">
               <div className="text-[15px] font-semibold">Public link</div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-trellis-canvas px-3 font-mono text-[13.5px] text-trellis-ink-soft">
+                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-gitter-canvas px-3 font-mono text-[13.5px] text-gitter-ink-soft">
                   {publicPath}
                 </div>
                 <button
@@ -2259,18 +2322,18 @@ export function SurveyBuilder({
                 </button>
                 <Link
                   href={publicPath}
-                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-trellis-ink no-underline hover:bg-[#f1f5f9]"
+                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
                 >
                   Open as participant
                 </Link>
               </div>
-              <p className="mt-3 text-[13px] text-trellis-muted">
+              <p className="mt-3 text-[13px] text-gitter-muted">
                 Anyone with the link can respond when the survey is published. Responses are never
                 shown publicly.
               </p>
             </div>
 
-            <div className="rounded-[14px] border border-trellis-line bg-white p-6">
+            <div className="rounded-[14px] border border-gitter-line bg-white p-6">
               <div className="text-[15px] font-semibold">Access</div>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
@@ -2281,7 +2344,7 @@ export function SurveyBuilder({
                     onChange={(event) =>
                       setSettings((prev) => ({ ...prev, openDate: event.target.value }))
                     }
-                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                    className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
@@ -2292,7 +2355,7 @@ export function SurveyBuilder({
                     onChange={(event) =>
                       setSettings((prev) => ({ ...prev, closeDate: event.target.value }))
                     }
-                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                    className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
@@ -2306,7 +2369,7 @@ export function SurveyBuilder({
                     onChange={(event) =>
                       setSettings((prev) => ({ ...prev, responseLimit: event.target.value }))
                     }
-                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                    className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
                   />
                 </label>
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
@@ -2318,7 +2381,7 @@ export function SurveyBuilder({
                     onChange={(event) =>
                       setSettings((prev) => ({ ...prev, accessPassword: event.target.value }))
                     }
-                    className="h-[42px] rounded-[10px] border border-trellis-line-strong px-3 text-[14.5px]"
+                    className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
                   />
                 </label>
               </div>

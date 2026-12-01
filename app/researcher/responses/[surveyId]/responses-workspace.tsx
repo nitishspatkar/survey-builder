@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { statusLabel, statusTone } from "@/components/trellis/brand";
+import { statusLabel, statusTone } from "@/components/gitter/brand";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import type { SurveyResponseRecord } from "@/lib/survey/responses";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
@@ -107,11 +107,11 @@ export function ResponsesWorkspace({
   };
 
   return (
-    <div className="min-h-screen bg-trellis-canvas">
-      <header className="flex h-[58px] items-center gap-4 border-b border-trellis-line bg-white px-5">
+    <div className="min-h-screen bg-gitter-canvas">
+      <header className="flex h-[58px] items-center gap-4 border-b border-gitter-line bg-white px-5">
         <Link
           href="/researcher/dashboard"
-          className="rounded-lg px-2.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+          className="rounded-lg px-2.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
         >
           ← Surveys
         </Link>
@@ -122,7 +122,7 @@ export function ResponsesWorkspace({
         <div className="flex-1" />
         <Link
           href={`/researcher/surveys/${survey.id}`}
-          className="rounded-[9px] px-3.5 py-2 text-sm text-trellis-muted-2 no-underline hover:bg-[#eef2f7]"
+          className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
         >
           Edit
         </Link>
@@ -133,7 +133,7 @@ export function ResponsesWorkspace({
         <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
           <div>
             <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Responses</h1>
-            <p className="mt-1.5 text-[14.5px] text-trellis-muted">
+            <p className="mt-1.5 text-[14.5px] text-gitter-muted">
               {statusLabel(survey.status)}
               {survey.settings?.openDate ? ` · opened ${survey.settings.openDate}` : ""}
             </p>
@@ -143,24 +143,24 @@ export function ResponsesWorkspace({
               <div className="text-[30px] font-semibold tracking-[-0.02em]">
                 {responses.length}
               </div>
-              <div className="text-[13px] text-trellis-muted">Submitted</div>
+              <div className="text-[13px] text-gitter-muted">Submitted</div>
             </div>
             <div>
               <div className="text-[30px] font-semibold tracking-[-0.02em]">{included}</div>
-              <div className="text-[13px] text-trellis-muted">Included in export</div>
+              <div className="text-[13px] text-gitter-muted">Included in export</div>
             </div>
           </div>
         </div>
 
-        <section className="overflow-hidden rounded-[14px] border border-trellis-line bg-white">
-          <div className="grid grid-cols-[100px_1fr_140px_120px] gap-3 border-b border-trellis-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-trellis-muted">
+        <section className="overflow-hidden rounded-[14px] border border-gitter-line bg-white">
+          <div className="grid grid-cols-[100px_1fr_140px_120px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-gitter-muted">
             <span>ID</span>
             <span>Submitted</span>
             <span>Questions answered</span>
             <span>Status</span>
           </div>
           {responses.length === 0 ? (
-            <div className="px-6 py-10 text-sm text-trellis-muted">No responses yet.</div>
+            <div className="px-6 py-10 text-sm text-gitter-muted">No responses yet.</div>
           ) : (
             responses.map((response) => {
               const answered = computeVisibleQuestionIds(survey, response.answers).filter(
@@ -172,18 +172,18 @@ export function ResponsesWorkspace({
                   key={response.id}
                   type="button"
                   onClick={() => setSelectedId(response.id)}
-                  className={`grid w-full grid-cols-[100px_1fr_140px_120px] gap-3 border-t border-trellis-line-soft px-6 py-4 text-left text-sm text-trellis-ink hover:bg-[#f4f7fc] ${
+                  className={`grid w-full grid-cols-[100px_1fr_140px_120px] gap-3 border-t border-gitter-line-soft px-6 py-4 text-left text-sm text-gitter-ink hover:bg-[#f4f7fc] ${
                     active ? "bg-[#eef3ff]" : "bg-white"
                   }`}
                 >
-                  <span className="font-mono text-xs text-trellis-blue">
+                  <span className="font-mono text-xs text-gitter-blue">
                     {response.id.slice(0, 8)}
                   </span>
                   <span>{new Date(response.submittedAt).toLocaleString()}</span>
                   <span>
                     {answered}/{survey.questions.length}
                   </span>
-                  <span className={response.excluded ? "text-trellis-warn" : "text-trellis-ok"}>
+                  <span className={response.excluded ? "text-gitter-warn" : "text-gitter-ok"}>
                     {response.excluded ? "Excluded" : "Included"}
                   </span>
                 </button>
@@ -204,8 +204,8 @@ export function ResponsesWorkspace({
           <aside className="relative flex h-full w-full max-w-[520px] flex-col bg-white shadow-[-12px_0_40px_rgba(15,23,42,0.15)]">
             <div className="flex items-start justify-between gap-3 border-b border-[#eef1f6] px-7 py-6">
               <div>
-                <div className="font-mono text-sm text-trellis-blue">{selected.id}</div>
-                <div className="mt-1 text-[13.5px] text-trellis-muted">
+                <div className="font-mono text-sm text-gitter-blue">{selected.id}</div>
+                <div className="mt-1 text-[13.5px] text-gitter-muted">
                   Submitted {new Date(selected.submittedAt).toLocaleString()}
                 </div>
               </div>
@@ -239,13 +239,13 @@ export function ResponsesWorkspace({
                     key={question.id}
                     className="flex flex-col gap-1.5 border-b border-[#eef1f6] py-4"
                   >
-                    <div className="text-[13.5px] text-trellis-muted">
-                      <span className="font-mono text-trellis-blue">{question.id}</span>{" "}
+                    <div className="text-[13.5px] text-gitter-muted">
+                      <span className="font-mono text-gitter-blue">{question.id}</span>{" "}
                       {question.prompt}
                     </div>
                     <div
                       className={`whitespace-pre-line text-[15px] leading-6 ${
-                        muted ? "text-[#94a3b8]" : "text-trellis-ink"
+                        muted ? "text-[#94a3b8]" : "text-gitter-ink"
                       }`}
                     >
                       {display}
@@ -267,11 +267,11 @@ export function ResponsesWorkspace({
                 type="button"
                 disabled={busy}
                 onClick={() => void remove()}
-                className="h-10 rounded-[10px] border border-[#f0c6c2] bg-white px-4 text-sm text-trellis-danger hover:bg-trellis-danger-soft disabled:opacity-60"
+                className="h-10 rounded-[10px] border border-[#f0c6c2] bg-white px-4 text-sm text-gitter-danger hover:bg-gitter-danger-soft disabled:opacity-60"
               >
                 Delete response
               </button>
-              {message ? <span className="text-sm text-trellis-danger">{message}</span> : null}
+              {message ? <span className="text-sm text-gitter-danger">{message}</span> : null}
             </div>
           </aside>
         </div>

@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
-import type { PresentationMode } from "@/lib/survey/catalog";
+import {
+  parsePresentationMode,
+  type PresentationMode,
+} from "@/lib/survey/catalog";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
 import { getSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
@@ -23,7 +26,7 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
 
   const normalized = withSurveySettings(survey);
   const responseCount = await getSurveyResponseCount(surveyId);
-  const requestedMode = search.mode === "single" ? "single" : search.mode === "all" ? "all" : null;
+  const requestedMode = parsePresentationMode(search.mode);
   const mode: PresentationMode =
     requestedMode && normalized.supportedModes.includes(requestedMode)
       ? requestedMode

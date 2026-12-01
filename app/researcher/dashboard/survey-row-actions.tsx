@@ -89,28 +89,28 @@ export function SurveyRowActions({
       <div className="flex flex-wrap items-center gap-1.5">
         <Link
           href={`/researcher/responses/${surveyId}`}
-          className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-trellis-ink no-underline hover:bg-[#f1f5f9]"
+          className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
         >
           Responses
         </Link>
         {status === "open" ? (
           <Link
             href={`/s/${surveyId}?mode=all`}
-            className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-trellis-ink no-underline hover:bg-[#f1f5f9]"
+            className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
             Open link
           </Link>
         ) : (
           <Link
             href={`/researcher/preview/${surveyId}?mode=all`}
-            className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-trellis-ink no-underline hover:bg-[#f1f5f9]"
+            className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
             Preview
           </Link>
         )}
         <Link
           href={`/researcher/surveys/${surveyId}`}
-          className="inline-flex h-9 items-center rounded-[9px] bg-trellis-blue-soft px-3.5 text-sm font-medium text-trellis-blue-hover no-underline hover:bg-[#dbe6ff]"
+          className="inline-flex h-9 items-center rounded-[9px] bg-gitter-blue-soft px-3.5 text-sm font-medium text-gitter-blue-hover no-underline hover:bg-[#dbe6ff]"
         >
           Edit
         </Link>
@@ -119,7 +119,7 @@ export function SurveyRowActions({
             type="button"
             aria-label="More actions"
             onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-[9px] border border-[#dbe1ea] bg-white text-trellis-muted-2 hover:bg-[#f1f5f9]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-[9px] border border-[#dbe1ea] bg-white text-gitter-muted-2 hover:bg-[#f1f5f9]"
           >
             ···
           </button>
@@ -140,7 +140,7 @@ export function SurveyRowActions({
                   setMenuOpen(false);
                   setConfirmDelete(true);
                 }}
-                className="block w-full rounded-lg px-3 py-2.5 text-left text-sm text-trellis-danger hover:bg-trellis-danger-soft disabled:opacity-60"
+                className="block w-full rounded-lg px-3 py-2.5 text-left text-sm text-gitter-danger hover:bg-gitter-danger-soft disabled:opacity-60"
               >
                 Delete
               </button>
@@ -148,7 +148,7 @@ export function SurveyRowActions({
           ) : null}
         </div>
       </div>
-      {message ? <p className="m-0 text-xs text-trellis-danger">{message}</p> : null}
+      {message ? <p className="m-0 text-xs text-gitter-danger">{message}</p> : null}
 
       {confirmDelete ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
@@ -160,7 +160,7 @@ export function SurveyRowActions({
           />
           <div className="relative flex w-full max-w-[420px] flex-col gap-4 rounded-2xl bg-white p-7 shadow-[0_20px_60px_rgba(15,23,42,0.25)]">
             <h2 className="m-0 text-xl font-semibold">Delete this survey?</h2>
-            <p className="m-0 text-[14.5px] leading-6 text-trellis-muted-2">
+            <p className="m-0 text-[14.5px] leading-6 text-gitter-muted-2">
               “{title}” and its {responseCount} response{responseCount === 1 ? "" : "s"} will be
               removed permanently.
             </p>

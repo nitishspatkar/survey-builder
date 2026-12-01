@@ -32,6 +32,38 @@ type SurveyRunnerProps = {
 type Answers = Record<string, AnswerValue>;
 type Step = "gate" | "closed" | "welcome" | "questions" | "review" | "done";
 
+type SectionGroup = {
+  key: string;
+  title?: string;
+  questions: SurveyQuestion[];
+};
+
+function groupQuestionsBySection(
+  questions: SurveyQuestion[],
+  sections: SurveyRecord["sections"],
+): SectionGroup[] {
+  const groups: SectionGroup[] = [];
+  for (const question of questions) {
+    const key = question.sectionId ?? `q:${question.id}`;
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) {
+      last.questions.push(question);
+      continue;
+    }
+    const title = question.sectionId
+      ? sections?.find((section) => section.id === question.sectionId)?.title
+      : undefined;
+    groups.push({ key, title, questions: [question] });
+  }
+  return groups;
+}
+
+function modeLabel(mode: PresentationMode): string {
+  if (mode === "all") return "All questions";
+  if (mode === "section") return "One section";
+  return "One at a time";
+}
+
 function QuestionField({
   question,
   value,
@@ -43,6 +75,7 @@ function QuestionField({
   error,
   indexLabel,
   sectionTitle,
+  showSectionChrome = false,
 }: {
   question: SurveyQuestion;
   value: AnswerValue;
@@ -54,6 +87,7 @@ function QuestionField({
   error?: string;
   indexLabel: string;
   sectionTitle?: string;
+  showSectionChrome?: boolean;
 }) {
   const hasBuiltinOther =
     (question.type === "single_choice" || question.type === "multiple_choice") &&
@@ -74,15 +108,21 @@ function QuestionField({
       : Array.isArray(value) && value.includes("Other"));
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
+    <fieldset
+      className={`m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0 ${
+        showSectionChrome
+          ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd] px-5 py-5 sm:px-6"
+          : ""
+      }`}
+    >
       <legend className="mb-3.5 w-full p-0">
         <div className="flex flex-col gap-2">
           {sectionTitle ? (
-            <div className="text-[13px] font-medium uppercase tracking-[0.04em] text-trellis-blue">
+            <div className="inline-flex w-fit items-center rounded-md bg-[#e8effc] px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
               {sectionTitle}
             </div>
           ) : null}
-          <div className="text-[22px] font-semibold tracking-[-0.015em] leading-snug text-trellis-ink">
+          <div className="text-[22px] font-semibold tracking-[-0.015em] leading-snug text-gitter-ink">
             <span className="mr-2 font-medium text-[#94a3b8]">{indexLabel}</span>
             {question.prompt}
             {question.required ? (
@@ -92,7 +132,7 @@ function QuestionField({
             ) : null}
           </div>
           {question.description ? (
-            <div className="text-[15px] leading-6 text-trellis-muted">{question.description}</div>
+            <div className="text-[15px] leading-6 text-gitter-muted">{question.description}</div>
           ) : null}
         </div>
       </legend>
@@ -106,7 +146,7 @@ function QuestionField({
                 key={option}
                 className={`flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl border-[1.5px] px-4 py-3 text-base leading-snug ${
                   on
-                    ? "border-trellis-blue bg-trellis-blue-soft"
+                    ? "border-gitter-blue bg-gitter-blue-soft"
                     : "border-[#dbe1ea] bg-white"
                 }`}
               >
@@ -115,7 +155,7 @@ function QuestionField({
                   name={question.id}
                   checked={on}
                   onChange={() => onChange(option)}
-                  className="m-0 h-5 w-5 accent-trellis-blue"
+                  className="m-0 h-5 w-5 accent-gitter-blue"
                 />
                 {option}
               </label>
@@ -128,7 +168,7 @@ function QuestionField({
               onChange={(event) => onOtherChange?.(event.target.value)}
               placeholder="Please specify"
               aria-label="Other, please specify"
-              className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-base outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+              className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-base outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
             />
           ) : null}
         </div>
@@ -143,7 +183,7 @@ function QuestionField({
                 key={option}
                 className={`flex min-h-14 cursor-pointer items-center gap-3.5 rounded-xl border-[1.5px] px-4 py-3 text-base leading-snug ${
                   selected
-                    ? "border-trellis-blue bg-trellis-blue-soft"
+                    ? "border-gitter-blue bg-gitter-blue-soft"
                     : "border-[#dbe1ea] bg-white"
                 }`}
               >
@@ -158,7 +198,7 @@ function QuestionField({
                         : current.filter((item) => item !== option),
                     );
                   }}
-                  className="m-0 h-5 w-5 accent-trellis-blue"
+                  className="m-0 h-5 w-5 accent-gitter-blue"
                 />
                 {option}
               </label>
@@ -171,7 +211,7 @@ function QuestionField({
               onChange={(event) => onOtherChange?.(event.target.value)}
               placeholder="Please specify"
               aria-label="Other, please specify"
-              className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-base outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+              className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-base outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
             />
           ) : null}
         </div>
@@ -190,7 +230,7 @@ function QuestionField({
                   key={point}
                   className={`flex min-h-16 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-[1.5px] text-[17px] font-medium ${
                     on
-                      ? "border-trellis-blue bg-trellis-blue-soft"
+                      ? "border-gitter-blue bg-gitter-blue-soft"
                       : "border-[#dbe1ea] bg-white"
                   }`}
                 >
@@ -199,14 +239,14 @@ function QuestionField({
                     name={question.id}
                     checked={on}
                     onChange={() => onChange(point)}
-                    className="m-0 h-[18px] w-[18px] accent-trellis-blue"
+                    className="m-0 h-[18px] w-[18px] accent-gitter-blue"
                   />
                   {point}
                 </label>
               );
             })}
           </div>
-          <div className="mt-2.5 flex justify-between gap-3 text-[13.5px] text-trellis-muted">
+          <div className="mt-2.5 flex justify-between gap-3 text-[13.5px] text-gitter-muted">
             <span>{question.minLabel ?? ""}</span>
             <span className="text-right">{question.maxLabel ?? ""}</span>
           </div>
@@ -219,10 +259,10 @@ function QuestionField({
             type="number"
             value={typeof value === "number" || typeof value === "string" ? value : ""}
             onChange={(event) => onChange(event.target.value)}
-            className="h-14 w-[200px] max-w-full rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+            className="h-14 w-[200px] max-w-full rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
           />
           {question.min !== undefined || question.max !== undefined ? (
-            <div className="text-[13.5px] text-trellis-muted">
+            <div className="text-[13.5px] text-gitter-muted">
               {question.min !== undefined && question.max !== undefined
                 ? `Between ${question.min} and ${question.max}`
                 : question.min !== undefined
@@ -235,10 +275,13 @@ function QuestionField({
 
       {question.type === "short_text" ? (
         <input
-          type="text"
+          type={question.textFormat === "email" ? "email" : "text"}
+          inputMode={question.textFormat === "email" ? "email" : undefined}
+          autoComplete={question.textFormat === "email" ? "email" : undefined}
+          placeholder={question.textFormat === "email" ? "name@example.org" : undefined}
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
-          className="h-14 rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+          className="h-14 rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
         />
       ) : null}
 
@@ -247,7 +290,7 @@ function QuestionField({
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
           rows={5}
-          className="rounded-xl border-[1.5px] border-[#cbd5e1] px-4 py-3.5 text-[17px] leading-6 outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+          className="rounded-xl border-[1.5px] border-[#cbd5e1] px-4 py-3.5 text-[17px] leading-6 outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
         />
       ) : null}
 
@@ -259,7 +302,7 @@ function QuestionField({
                 key={option}
                 className="flex min-h-14 items-center gap-3.5 rounded-xl border-[1.5px] border-[#dbe1ea] bg-white py-2 pl-4 pr-2 text-base"
               >
-                <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-trellis-blue-soft text-[13px] font-semibold text-trellis-blue-hover">
+                <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-gitter-blue-soft text-[13px] font-semibold text-gitter-blue-hover">
                   {index + 1}
                 </span>
                 <span className="flex-1">{option}</span>
@@ -271,7 +314,7 @@ function QuestionField({
                     [next[index - 1], next[index]] = [next[index], next[index - 1]];
                     onChange(next);
                   }}
-                  className="h-11 w-11 rounded-[10px] text-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                  className="h-11 w-11 rounded-[10px] text-lg text-gitter-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
                 >
                   ↑
                 </button>
@@ -283,7 +326,7 @@ function QuestionField({
                     [next[index + 1], next[index]] = [next[index], next[index + 1]];
                     onChange(next);
                   }}
-                  className="h-11 w-11 rounded-[10px] text-lg text-trellis-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
+                  className="h-11 w-11 rounded-[10px] text-lg text-gitter-muted-2 hover:bg-[#eef2f7] disabled:opacity-40"
                 >
                   ↓
                 </button>
@@ -294,12 +337,12 @@ function QuestionField({
             <button
               type="button"
               onClick={onRankingConfirm}
-              className="mt-1 h-11 self-start rounded-xl border border-[#cddcff] bg-trellis-blue-soft px-4 text-sm font-medium text-trellis-blue-hover"
+              className="mt-1 h-11 self-start rounded-xl border border-[#cddcff] bg-gitter-blue-soft px-4 text-sm font-medium text-gitter-blue-hover"
             >
               Keep this order
             </button>
           ) : (
-            <div className="text-[13.5px] text-trellis-ok">Order confirmed</div>
+            <div className="text-[13.5px] text-gitter-ok">Order confirmed</div>
           )}
         </div>
       ) : null}
@@ -309,11 +352,11 @@ function QuestionField({
           <table className="min-w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className="px-4 py-3 text-left font-medium text-trellis-muted" />
+                <th className="px-4 py-3 text-left font-medium text-gitter-muted" />
                 {question.columns.map((column) => (
                   <th
                     key={column}
-                    className="px-2 py-3 text-center text-[13px] font-medium text-trellis-muted"
+                    className="px-2 py-3 text-center text-[13px] font-medium text-gitter-muted"
                   >
                     {column}
                   </th>
@@ -331,20 +374,20 @@ function QuestionField({
                     key={row}
                     className={rowIndex % 2 === 0 ? "bg-white" : "bg-[#fbfcfe]"}
                   >
-                    <td className="border-t border-trellis-line-soft px-4 py-2 text-[15px]">
+                    <td className="border-t border-gitter-line-soft px-4 py-2 text-[15px]">
                       {row}
                     </td>
                     {question.columns.map((column) => (
                       <td
                         key={column}
-                        className="border-t border-trellis-line-soft px-2 py-2 text-center"
+                        className="border-t border-gitter-line-soft px-2 py-2 text-center"
                       >
                         <input
                           type="radio"
                           name={`${question.id}:${row}`}
                           checked={matrixValue[row] === column}
                           onChange={() => onChange({ ...matrixValue, [row]: column })}
-                          className="m-0 h-5 w-5 accent-trellis-blue"
+                          className="m-0 h-5 w-5 accent-gitter-blue"
                         />
                       </td>
                     ))}
@@ -357,7 +400,7 @@ function QuestionField({
       ) : null}
 
       {error ? (
-        <div role="alert" className="flex items-center gap-2 text-[14.5px] text-trellis-danger">
+        <div role="alert" className="flex items-center gap-2 text-[14.5px] text-gitter-danger">
           <span className="h-1.5 w-1.5 rounded-full bg-[#c0352b]" />
           {error}
         </div>
@@ -403,6 +446,8 @@ export function SurveyRunner({
   const [submitting, setSubmitting] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const [sectionIndex, setSectionIndex] = useState(0);
+  const [sectionHistory, setSectionHistory] = useState<number[]>([]);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [activeMode, setActiveMode] = useState<PresentationMode>(mode);
   const [honeypot, setHoneypot] = useState("");
@@ -421,6 +466,11 @@ export function SurveyRunner({
     () => survey.questions.filter((question) => visibleIds.includes(question.id)),
     [survey.questions, visibleIds],
   );
+  const sectionGroups = useMemo(
+    () => groupQuestionsBySection(visibleQuestions, survey.sections),
+    [visibleQuestions, survey.sections],
+  );
+  const currentSection = sectionGroups[sectionIndex] ?? null;
 
   const currentQuestion =
     survey.questions.find((question) => question.id === currentId) ?? null;
@@ -445,7 +495,13 @@ export function SurveyRunner({
       ? 0
       : activeMode === "single"
         ? Math.round(((singlePathIndex + 1) / visibleQuestions.length) * 100)
-        : Math.round((answeredCount / visibleQuestions.length) * 100);
+        : activeMode === "section"
+          ? Math.round(
+              ((Math.min(sectionIndex, Math.max(sectionGroups.length - 1, 0)) + 1) /
+                Math.max(sectionGroups.length, 1)) *
+                100,
+            )
+          : Math.round((answeredCount / visibleQuestions.length) * 100);
 
   const sectionTitleFor = (question: SurveyQuestion): string | undefined => {
     if (!question.sectionId) {
@@ -500,6 +556,10 @@ export function SurveyRunner({
       setCurrentId(survey.questions[0]?.id ?? null);
       setHistory([]);
     }
+    if (activeMode === "section") {
+      setSectionIndex(0);
+      setSectionHistory([]);
+    }
   };
 
   const handleNextSingle = () => {
@@ -527,6 +587,33 @@ export function SurveyRunner({
     setCurrentId(next.nextQuestionId);
   };
 
+  const handleNextSection = () => {
+    if (!currentSection) {
+      return;
+    }
+    const ids = currentSection.questions.map((question) => question.id);
+    if (!ensureRankingConfirmed(ids)) {
+      return;
+    }
+    const validation = validateSurveyAnswers(survey, answers, "section");
+    const sectionErrors: Record<string, string> = {};
+    for (const id of ids) {
+      if (validation.errors[id]) {
+        sectionErrors[id] = validation.errors[id];
+      }
+    }
+    if (Object.keys(sectionErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...sectionErrors }));
+      return;
+    }
+    if (sectionIndex >= sectionGroups.length - 1) {
+      setStep("review");
+      return;
+    }
+    setSectionHistory((prev) => [...prev, sectionIndex]);
+    setSectionIndex((prev) => prev + 1);
+  };
+
   const goToReview = () => {
     if (activeMode === "all") {
       if (!ensureRankingConfirmed(visibleQuestions.map((question) => question.id))) {
@@ -544,12 +631,19 @@ export function SurveyRunner({
       setStep("questions");
       return;
     }
+    if (activeMode === "section" && sectionHistory.length > 0) {
+      const previous = sectionHistory[sectionHistory.length - 1]!;
+      setSectionHistory((prev) => prev.slice(0, -1));
+      setSectionIndex(previous);
+      setStep("questions");
+      return;
+    }
     setStep("welcome");
   };
 
   const submitSurvey = async () => {
     if (
-      activeMode === "all" &&
+      (activeMode === "all" || activeMode === "section") &&
       !ensureRankingConfirmed(visibleQuestions.map((question) => question.id))
     ) {
       setStep("questions");
@@ -598,7 +692,7 @@ export function SurveyRunner({
       className={`flex h-screen flex-col ${preview ? "bg-[#e9eef5]" : "bg-[#fbfcfe]"}`}
     >
       {preview ? (
-        <div className="flex h-[52px] shrink-0 flex-wrap items-center gap-3.5 bg-trellis-ink px-5 text-[#e2e8f0]">
+        <div className="flex h-[52px] shrink-0 flex-wrap items-center gap-3.5 bg-gitter-ink px-5 text-[#e2e8f0]">
           <Link
             href={backHref}
             className="rounded-lg px-2.5 py-1.5 text-sm text-[#e2e8f0] no-underline hover:bg-[#1e293b]"
@@ -609,7 +703,10 @@ export function SurveyRunner({
             Preview mode · responses are not stored
           </span>
           <div className="flex gap-0.5 rounded-[9px] bg-[#1e293b] p-0.5">
-            {(["all", "single"] as const).map((item) => (
+            {(survey.supportedModes.length > 0
+              ? survey.supportedModes
+              : (["all", "single", "section"] as const)
+            ).map((item) => (
               <button
                 key={item}
                 type="button"
@@ -618,12 +715,14 @@ export function SurveyRunner({
                   setStep("welcome");
                   setCurrentId(null);
                   setHistory([]);
+                  setSectionIndex(0);
+                  setSectionHistory([]);
                 }}
                 className={`rounded-[7px] px-3 py-1.5 text-[13px] ${
-                  activeMode === item ? "bg-trellis-blue text-white" : "text-white"
+                  activeMode === item ? "bg-gitter-blue text-white" : "text-white"
                 }`}
               >
-                {item === "all" ? "All questions" : "One at a time"}
+                {modeLabel(item)}
               </button>
             ))}
           </div>
@@ -634,7 +733,7 @@ export function SurveyRunner({
                 type="button"
                 onClick={() => setDevice(item)}
                 className={`rounded-[7px] px-3 py-1.5 text-[13px] capitalize ${
-                  device === item ? "bg-trellis-blue text-white" : "text-white"
+                  device === item ? "bg-gitter-blue text-white" : "text-white"
                 }`}
               >
                 {item}
@@ -651,6 +750,8 @@ export function SurveyRunner({
               setStep(needsPassword && !preview ? "gate" : "welcome");
               setCurrentId(null);
               setHistory([]);
+              setSectionIndex(0);
+              setSectionHistory([]);
             }}
             className="rounded-lg bg-[#1e293b] px-3 py-1.5 text-[13px] text-white"
           >
@@ -678,7 +779,7 @@ export function SurveyRunner({
                 <i className="h-2.5 w-2.5 rounded-full bg-[#d5dce6]" />
                 <i className="h-2.5 w-2.5 rounded-full bg-[#d5dce6]" />
               </span>
-              <span className="mx-auto flex h-[26px] max-w-[460px] flex-1 items-center rounded-[7px] bg-white px-3 font-mono text-[12.5px] text-trellis-muted">
+              <span className="mx-auto flex h-[26px] max-w-[460px] flex-1 items-center rounded-[7px] bg-white px-3 font-mono text-[12.5px] text-gitter-muted">
                 /s/{survey.id}
               </span>
             </div>
@@ -691,7 +792,7 @@ export function SurveyRunner({
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
                     {survey.title}
                   </h1>
-                  <p className="m-0 text-base leading-6 text-trellis-muted-2">
+                  <p className="m-0 text-base leading-6 text-gitter-muted-2">
                     This survey is password protected. Enter the password you received from the
                     research team.
                   </p>
@@ -702,10 +803,10 @@ export function SurveyRunner({
                       setPasswordInput(event.target.value);
                       setPasswordError(false);
                     }}
-                    className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-trellis-blue focus:outline focus:outline-[3px] focus:outline-trellis-blue-ring"
+                    className="h-[52px] rounded-xl border-[1.5px] border-[#cbd5e1] px-4 text-[17px] outline-none focus:border-gitter-blue focus:outline focus:outline-[3px] focus:outline-gitter-blue-ring"
                   />
                   {passwordError ? (
-                    <div className="text-sm text-trellis-danger">That password is not correct.</div>
+                    <div className="text-sm text-gitter-danger">That password is not correct.</div>
                   ) : null}
                   <button
                     type="button"
@@ -716,7 +817,7 @@ export function SurveyRunner({
                         setPasswordError(true);
                       }
                     }}
-                    className="h-[52px] rounded-xl bg-trellis-blue text-base font-medium text-white hover:bg-trellis-blue-hover"
+                    className="h-[52px] rounded-xl bg-gitter-blue text-base font-medium text-white hover:bg-gitter-blue-hover"
                   >
                     Continue
                   </button>
@@ -728,24 +829,24 @@ export function SurveyRunner({
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
                     {survey.title}
                   </h1>
-                  <p className="m-0 text-base leading-6 text-trellis-muted-2">{access.message}</p>
+                  <p className="m-0 text-base leading-6 text-gitter-muted-2">{access.message}</p>
                 </div>
               ) : null}
 
               {step === "welcome" ? (
                 <div className="flex flex-col gap-7">
                   <div className="flex flex-col gap-3.5">
-                    <div className="text-[13px] font-medium uppercase tracking-[0.04em] text-trellis-blue">
+                    <div className="text-[13px] font-medium uppercase tracking-[0.04em] text-gitter-blue">
                       Research study
                     </div>
                     <h1 className="m-0 text-[34px] font-semibold tracking-[-0.025em] leading-[1.15]">
                       {survey.title}
                     </h1>
-                    <p className="m-0 whitespace-pre-line text-[17px] leading-[1.65] text-trellis-muted-2">
+                    <p className="m-0 whitespace-pre-line text-[17px] leading-[1.65] text-gitter-muted-2">
                       {survey.description}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-5 text-sm text-trellis-muted">
+                  <div className="flex flex-wrap gap-5 text-sm text-gitter-muted">
                     <span>About {minutes} minutes</span>
                     <span>
                       {survey.settings.anonymous
@@ -754,7 +855,7 @@ export function SurveyRunner({
                     </span>
                   </div>
                   <div className="flex flex-col gap-3.5 rounded-[14px] bg-[#f3f6fb] p-5">
-                    <div className="text-[14.5px] leading-6 text-trellis-ink-soft">
+                    <div className="text-[14.5px] leading-6 text-gitter-ink-soft">
                       {survey.settings.consent}
                     </div>
                     <label className="flex min-h-11 cursor-pointer items-start gap-3 text-[15px] leading-6">
@@ -762,12 +863,12 @@ export function SurveyRunner({
                         type="checkbox"
                         checked={agreed}
                         onChange={(event) => setAgreed(event.target.checked)}
-                        className="mt-0.5 h-[22px] w-[22px] shrink-0 accent-trellis-blue"
+                        className="mt-0.5 h-[22px] w-[22px] shrink-0 accent-gitter-blue"
                       />
                       I have read this information and agree to take part.
                     </label>
-                    <details className="text-sm text-trellis-muted-2">
-                      <summary className="cursor-pointer font-medium text-trellis-blue">
+                    <details className="text-sm text-gitter-muted-2">
+                      <summary className="cursor-pointer font-medium text-gitter-blue">
                         How your data is handled
                       </summary>
                       <div className="mt-2 leading-6">{survey.settings.privacy}</div>
@@ -777,7 +878,7 @@ export function SurveyRunner({
                     type="button"
                     disabled={!agreed}
                     onClick={startSurvey}
-                    className="h-14 rounded-[14px] bg-trellis-blue text-[17px] font-medium text-white hover:bg-trellis-blue-hover disabled:bg-[#94a3b8]"
+                    className="h-14 rounded-[14px] bg-gitter-blue text-[17px] font-medium text-white hover:bg-gitter-blue-hover disabled:bg-[#94a3b8]"
                   >
                     Start survey
                   </button>
@@ -788,17 +889,21 @@ export function SurveyRunner({
                 <div className="flex flex-1 flex-col gap-8">
                   {survey.settings.showProgress ? (
                     <div className="flex flex-col gap-2">
-                      <div className="flex justify-between text-[13px] text-trellis-muted">
+                      <div className="flex justify-between text-[13px] text-gitter-muted">
                         <span>
                           {activeMode === "single" && currentQuestion
                             ? `Question ${singlePathIndex + 1} of ${visibleQuestions.length}`
-                            : `${answeredCount} of ${visibleQuestions.length} answered`}
+                            : activeMode === "section" && currentSection
+                              ? `Section ${sectionIndex + 1} of ${sectionGroups.length}${
+                                  currentSection.title ? ` · ${currentSection.title}` : ""
+                                }`
+                              : `${answeredCount} of ${visibleQuestions.length} answered`}
                         </span>
                         <span>{progressPct}%</span>
                       </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-trellis-line">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-gitter-line">
                         <div
-                          className="h-full rounded-full bg-trellis-blue transition-[width]"
+                          className="h-full rounded-full bg-gitter-blue transition-[width]"
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
@@ -808,7 +913,7 @@ export function SurveyRunner({
                   {submitMessage ? (
                     <div
                       role="alert"
-                      className="rounded-xl bg-trellis-danger-soft px-4 py-3 text-[14.5px] text-[#8f1d15]"
+                      className="rounded-xl bg-gitter-danger-soft px-4 py-3 text-[14.5px] text-[#8f1d15]"
                     >
                       {submitMessage}
                     </div>
@@ -830,38 +935,110 @@ export function SurveyRunner({
                   </div>
 
                   {activeMode === "all" ? (
-                    visibleQuestions.map((question, index) => {
-                      const previous = visibleQuestions[index - 1];
-                      const sectionTitle = sectionTitleFor(question);
-                      const showSection =
-                        Boolean(sectionTitle) &&
-                        sectionTitle !==
-                          (previous ? sectionTitleFor(previous) : undefined);
-                      return (
-                        <QuestionField
-                          key={question.id}
-                          question={question}
-                          indexLabel={String(index + 1)}
-                          value={answers[question.id]}
-                          otherValue={
-                            typeof answers[`${question.id}__other`] === "string"
-                              ? (answers[`${question.id}__other`] as string)
-                              : ""
-                          }
-                          onChange={(value) => handleAnswerChange(question.id, value)}
-                          onOtherChange={(value) => handleOtherChange(question.id, value)}
-                          rankingConfirmed={Boolean(rankingConfirmed[question.id])}
-                          onRankingConfirm={() => {
-                            if (!Array.isArray(answers[question.id])) {
-                              handleAnswerChange(question.id, question.type === "ranking" ? question.options : []);
+                    <div className="flex flex-col gap-8">
+                      {sectionGroups.map((group) => (
+                        <section
+                          key={group.key}
+                          className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6"
+                        >
+                          {group.title ? (
+                            <div className="border-b border-[#d7e3f4] pb-3">
+                              <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                                Section
+                              </div>
+                              <h2 className="m-0 mt-1 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink">
+                                {group.title}
+                              </h2>
+                            </div>
+                          ) : null}
+                          {group.questions.map((question) => {
+                            const index = visibleQuestions.findIndex(
+                              (item) => item.id === question.id,
+                            );
+                            return (
+                              <QuestionField
+                                key={question.id}
+                                question={question}
+                                indexLabel={String(index + 1)}
+                                value={answers[question.id]}
+                                otherValue={
+                                  typeof answers[`${question.id}__other`] === "string"
+                                    ? (answers[`${question.id}__other`] as string)
+                                    : ""
+                                }
+                                onChange={(value) => handleAnswerChange(question.id, value)}
+                                onOtherChange={(value) =>
+                                  handleOtherChange(question.id, value)
+                                }
+                                rankingConfirmed={Boolean(rankingConfirmed[question.id])}
+                                onRankingConfirm={() => {
+                                  if (!Array.isArray(answers[question.id])) {
+                                    handleAnswerChange(
+                                      question.id,
+                                      question.type === "ranking" ? question.options : [],
+                                    );
+                                  }
+                                  setRankingConfirmed((prev) => ({
+                                    ...prev,
+                                    [question.id]: true,
+                                  }));
+                                }}
+                                error={errors[question.id]}
+                              />
+                            );
+                          })}
+                        </section>
+                      ))}
+                    </div>
+                  ) : activeMode === "section" && currentSection ? (
+                    <section className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6">
+                      {currentSection.title ? (
+                        <div className="border-b border-[#d7e3f4] pb-3">
+                          <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                            Section
+                          </div>
+                          <h2 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.02em] text-gitter-ink">
+                            {currentSection.title}
+                          </h2>
+                        </div>
+                      ) : null}
+                      {currentSection.questions.map((question) => {
+                        const index = visibleQuestions.findIndex(
+                          (item) => item.id === question.id,
+                        );
+                        return (
+                          <QuestionField
+                            key={question.id}
+                            question={question}
+                            indexLabel={String(index + 1)}
+                            value={answers[question.id]}
+                            otherValue={
+                              typeof answers[`${question.id}__other`] === "string"
+                                ? (answers[`${question.id}__other`] as string)
+                                : ""
                             }
-                            setRankingConfirmed((prev) => ({ ...prev, [question.id]: true }));
-                          }}
-                          sectionTitle={showSection ? sectionTitle : undefined}
-                          error={errors[question.id]}
-                        />
-                      );
-                    })
+                            onChange={(value) => handleAnswerChange(question.id, value)}
+                            onOtherChange={(value) =>
+                              handleOtherChange(question.id, value)
+                            }
+                            rankingConfirmed={Boolean(rankingConfirmed[question.id])}
+                            onRankingConfirm={() => {
+                              if (!Array.isArray(answers[question.id])) {
+                                handleAnswerChange(
+                                  question.id,
+                                  question.type === "ranking" ? question.options : [],
+                                );
+                              }
+                              setRankingConfirmed((prev) => ({
+                                ...prev,
+                                [question.id]: true,
+                              }));
+                            }}
+                            error={errors[question.id]}
+                          />
+                        );
+                      })}
+                    </section>
                   ) : currentQuestion ? (
                     <QuestionField
                       question={currentQuestion}
@@ -890,6 +1067,7 @@ export function SurveyRunner({
                         }));
                       }}
                       sectionTitle={sectionTitleFor(currentQuestion)}
+                      showSectionChrome={Boolean(sectionTitleFor(currentQuestion))}
                       error={errors[currentQuestion.id]}
                     />
                   ) : null}
@@ -927,11 +1105,13 @@ export function SurveyRunner({
                             return;
                           }
                           handleNextSingle();
+                        } else if (activeMode === "section") {
+                          handleNextSection();
                         } else {
                           goToReview();
                         }
                       }}
-                      className="h-[52px] rounded-xl bg-trellis-blue px-[30px] text-base font-medium text-white hover:bg-trellis-blue-hover"
+                      className="h-[52px] rounded-xl bg-gitter-blue px-[30px] text-base font-medium text-white hover:bg-gitter-blue-hover"
                     >
                       {activeMode === "single"
                         ? (() => {
@@ -945,7 +1125,11 @@ export function SurveyRunner({
                             );
                             return peek.endSurvey || !peek.nextQuestionId ? "Review" : "Next";
                           })()
-                        : "Review & submit"}
+                        : activeMode === "section"
+                          ? sectionIndex >= sectionGroups.length - 1
+                            ? "Review"
+                            : "Next section"
+                          : "Review & submit"}
                     </button>
                   </div>
                 </div>
@@ -956,12 +1140,12 @@ export function SurveyRunner({
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
                     Ready to submit
                   </h1>
-                  <p className="m-0 text-[16.5px] leading-[1.65] text-trellis-muted-2">
+                  <p className="m-0 text-[16.5px] leading-[1.65] text-gitter-muted-2">
                     You answered {answeredCount} of {visibleQuestions.length} questions. You can go
                     back to change any answer before submitting.
                   </p>
                   {submitMessage ? (
-                    <div className="rounded-xl bg-trellis-danger-soft px-4 py-3 text-sm text-trellis-danger">
+                    <div className="rounded-xl bg-gitter-danger-soft px-4 py-3 text-sm text-gitter-danger">
                       {submitMessage}
                     </div>
                   ) : null}
@@ -977,7 +1161,7 @@ export function SurveyRunner({
                       type="button"
                       disabled={submitting}
                       onClick={() => void submitSurvey()}
-                      className="h-[52px] rounded-xl bg-trellis-blue px-[30px] text-base font-medium text-white disabled:opacity-60"
+                      className="h-[52px] rounded-xl bg-gitter-blue px-[30px] text-base font-medium text-white disabled:opacity-60"
                     >
                       {submitting ? "Submitting..." : "Submit responses"}
                     </button>
@@ -987,16 +1171,16 @@ export function SurveyRunner({
 
               {step === "done" ? (
                 <div className="my-auto flex flex-col gap-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-trellis-ok-soft text-[26px] text-[#0f8a5f]">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gitter-ok-soft text-[26px] text-[#0f8a5f]">
                     ✓
                   </div>
                   <h1 className="m-0 text-[30px] font-semibold tracking-[-0.02em]">Thank you</h1>
-                  <p className="m-0 text-[17px] leading-[1.65] text-trellis-muted-2">
+                  <p className="m-0 text-[17px] leading-[1.65] text-gitter-muted-2">
                     {preview
                       ? "Preview submission complete. Nothing was stored as a live response."
                       : "Your responses have been submitted."}
                   </p>
-                  <p className="m-0 text-sm text-trellis-muted">You can close this page.</p>
+                  <p className="m-0 text-sm text-gitter-muted">You can close this page.</p>
                 </div>
               ) : null}
             </div>

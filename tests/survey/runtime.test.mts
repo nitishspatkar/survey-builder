@@ -53,6 +53,65 @@ test("validateSurveyAnswers validates only visible required questions in all mod
   assert.deepEqual(result.errors, {});
 });
 
+test("validateSurveyAnswers also skips invisible arms in single mode", () => {
+  resetSurveyCatalogStoreForTests();
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+
+  const result = validateSurveyAnswers(
+    survey,
+    {
+      q1_role: "Student",
+      q4_confidence: 3,
+    },
+    "single",
+  );
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.errors, {});
+});
+
+test("validateSurveyAnswers enforces email format on short_text", () => {
+  resetSurveyCatalogStoreForTests();
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+  const withEmail = {
+    ...survey,
+    questions: survey.questions.map((question) =>
+      question.id === "q5_feedback"
+        ? {
+            ...question,
+            type: "short_text" as const,
+            required: true,
+            textFormat: "email" as const,
+          }
+        : question,
+    ),
+  };
+
+  const bad = validateSurveyAnswers(
+    withEmail,
+    {
+      q1_role: "Student",
+      q4_confidence: 3,
+      q5_feedback: "not-an-email",
+    },
+    "all",
+  );
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.q5_feedback);
+
+  const good = validateSurveyAnswers(
+    withEmail,
+    {
+      q1_role: "Student",
+      q4_confidence: 3,
+      q5_feedback: "person@example.org",
+    },
+    "all",
+  );
+  assert.equal(good.ok, true);
+});
+
 test("validateSurveyAnswers fails when required visible question is invalid", () => {
   resetSurveyCatalogStoreForTests();
   const survey = getSurveyRecordById("demo-survey");

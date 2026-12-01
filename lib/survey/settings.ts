@@ -34,7 +34,7 @@ export type SurveyRecordWithSettings = SurveyRecord & {
 
 export function normalizeSurveySettings(
   settings?: Partial<SurveySettings> | null,
-  supportedModes: PresentationMode[] = ["all", "single"],
+  supportedModes: PresentationMode[] = ["all", "single", "section"],
 ): SurveySettings {
   const merged = {
     ...DEFAULT_SURVEY_SETTINGS,

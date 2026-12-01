@@ -16,7 +16,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="flex w-full max-w-[400px] flex-col gap-5">
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-trellis-ink">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-gitter-ink">
         Email
         <input
           name="email"
@@ -24,11 +24,11 @@ export function LoginForm() {
           autoComplete="email"
           required
           defaultValue="admin@example.org"
-          className="h-11 rounded-[10px] border border-trellis-line-strong bg-white px-3 text-[15px] outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+          className="h-11 rounded-[10px] border border-gitter-line-strong bg-white px-3 text-[15px] outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
         />
       </label>
 
-      <label className="flex flex-col gap-1.5 text-sm font-medium text-trellis-ink">
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-gitter-ink">
         Password
         <input
           name="password"
@@ -36,12 +36,12 @@ export function LoginForm() {
           autoComplete="current-password"
           required
           defaultValue="admin12345"
-          className="h-11 rounded-[10px] border border-trellis-line-strong bg-white px-3 text-[15px] outline-none focus:border-trellis-blue focus:outline focus:outline-2 focus:outline-trellis-blue-ring"
+          className="h-11 rounded-[10px] border border-gitter-line-strong bg-white px-3 text-[15px] outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
         />
       </label>
 
       {state.error ? (
-        <div className="rounded-lg bg-trellis-danger-soft px-3 py-2.5 text-sm text-trellis-danger">
+        <div className="rounded-lg bg-gitter-danger-soft px-3 py-2.5 text-sm text-gitter-danger">
           {state.error}
         </div>
       ) : null}
@@ -49,12 +49,12 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isPending}
-        className="h-11 rounded-[10px] bg-trellis-blue text-[15px] font-medium text-white transition hover:bg-trellis-blue-hover disabled:cursor-not-allowed disabled:opacity-60"
+        className="h-11 rounded-[10px] bg-gitter-blue text-[15px] font-medium text-white transition hover:bg-gitter-blue-hover disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isPending ? "Signing in..." : "Sign in"}
       </button>
 
-      <p className="m-0 text-[13px] text-trellis-muted">
+      <p className="m-0 text-[13px] text-gitter-muted">
         Participants never need an account. They use the public survey link.
       </p>
     </form>

@@ -2,8 +2,17 @@ import type { QuestionBranching, QuestionType, SurveyDefinition } from "./branch
 import type { SurveySettings } from "./settings";
 
 export type SurveyStatus = "draft" | "open" | "closed";
-export type PresentationMode = "all" | "single";
+export type PresentationMode = "all" | "single" | "section";
 export type { SurveySettings };
+
+export const PRESENTATION_MODES: PresentationMode[] = ["all", "single", "section"];
+
+export function parsePresentationMode(value: unknown): PresentationMode | null {
+  if (value === "all" || value === "single" || value === "section") {
+    return value;
+  }
+  return null;
+}
 
 type QuestionBase = {
   id: string;
@@ -47,6 +56,8 @@ export type TextQuestion = QuestionBase & {
   type: "short_text" | "long_text";
   minLength?: number;
   maxLength?: number;
+  /** Format check for short_text answers (long_text ignores this). */
+  textFormat?: "plain" | "email";
 };
 
 export type LikertQuestion = QuestionBase & {
