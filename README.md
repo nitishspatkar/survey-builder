@@ -70,13 +70,17 @@ The project prioritizes:
 
 - Target hosting: Docker on a dedicated VM (`docker compose`).
 - Production image uses Next.js `output: "standalone"`.
-- App state (`APP_STORAGE_PROVIDER=file`) persists under `./data` (bind-mounted).
+- Caddy terminates HTTPS (Let’s Encrypt) and reverse-proxies to the app.
+- Domain: `gittersurvey.in` / `www.gittersurvey.in` (see `Caddyfile`).
+- App state (`APP_STORAGE_PROVIDER=file`) persists under a bind-mounted `data/` directory.
 - Responses should use `RESPONSE_STORAGE_PROVIDER=google_sheets` in production.
+- Set `AUTH_COOKIE_SECURE=true` when serving over HTTPS.
 - Copy `.env.example` to `.env` on the host, set secrets, then:
 
 ```bash
-mkdir -p data && sudo chown -R 1001:1001 data
-docker compose up -d --build
+# VM layout /opt/survey-builder/{app,data,backups}
+mkdir -p ../data && sudo chown -R 1001:1001 ../data
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
 ## Documentation

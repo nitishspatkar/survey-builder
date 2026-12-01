@@ -1,0 +1,4 @@
+gittersurvey.in, www.gittersurvey.in {
+	encode gzip
+	reverse_proxy app:3000
+}

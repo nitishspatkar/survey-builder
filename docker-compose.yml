@@ -2,8 +2,8 @@ services:
   app:
     build: .
     container_name: survey-builder
-    ports:
-      - "80:3000"
+    expose:
+      - "3000"
     env_file:
       - .env
     environment:
@@ -13,6 +13,24 @@ services:
       APP_STORAGE_PROVIDER: file
     volumes:
       # Host bind mount so surveys/collaborators survive recreate and are easy to back up.
-      # On the VM: mkdir -p data && sudo chown -R 1001:1001 data
+      # On the VM use docker-compose.prod.yml so data lives in /opt/survey-builder/data.
       - ./data:/app/data
     restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: survey-builder-caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
