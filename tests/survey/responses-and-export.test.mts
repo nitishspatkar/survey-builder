@@ -32,11 +32,23 @@ test("response store creates and lists responses", async () => {
 
   assert.ok(created.id);
   assert.equal(created.surveyId, surveyId);
+  assert.equal(created.pilot, false);
   assert.equal((await getSurveyResponseCount(surveyId)) >= 1, true);
 
   const listed = await listSurveyResponses(surveyId);
   assert.ok(listed.some((item) => item.id === created.id));
   assert.ok(await getSurveyResponseById(surveyId, created.id));
+
+  const pilot = await createSurveyResponse({
+    surveyId,
+    mode: "single",
+    pilot: true,
+    answers: {
+      q1_role: "Student",
+      q4_confidence: 3,
+    },
+  });
+  assert.equal(pilot.pilot, true);
 });
 
 test("CSV export includes stable metadata and question columns", async () => {
@@ -49,6 +61,7 @@ test("CSV export includes stable metadata and question columns", async () => {
   const csv = buildCsvExport(survey, responses);
   assert.ok(csv.includes("response_id"));
   assert.ok(csv.includes("survey_id"));
+  assert.ok(csv.includes("Pilot"));
   assert.ok(csv.includes("q1_role"));
   assert.ok(csv.includes("What best describes your role?"));
 });

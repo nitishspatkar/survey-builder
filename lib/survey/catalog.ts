@@ -1,7 +1,7 @@
 import type { QuestionBranching, QuestionType, SurveyDefinition } from "./branching";
 import type { SurveySettings } from "./settings";
 
-export type SurveyStatus = "draft" | "open" | "closed";
+export type SurveyStatus = "draft" | "pilot" | "open" | "closed";
 export type PresentationMode = "all" | "single" | "section";
 export type { SurveySettings };
 

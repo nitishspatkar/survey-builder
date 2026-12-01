@@ -8,6 +8,8 @@ export type SurveyResponseRecord = {
   answers: SurveyAnswers;
   mode: PresentationMode;
   excluded: boolean;
+  /** True when the survey was in pilot status at submit time. */
+  pilot: boolean;
 };
 
 export type CreateSurveyResponseInput = {
@@ -15,6 +17,7 @@ export type CreateSurveyResponseInput = {
   answers: SurveyAnswers;
   mode: PresentationMode;
   questionIds: string[];
+  pilot?: boolean;
 };
 
 export type ResponseStorageProvider = {

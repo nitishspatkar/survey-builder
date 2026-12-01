@@ -85,6 +85,7 @@ export function evaluateSurveyAccess(input: {
       message: "This survey is closed and is no longer accepting responses.",
     };
   }
+  // "pilot" and "open" both accept responses (with date/limit checks below).
   if (input.settings.openDate && input.settings.openDate > today) {
     return {
       accepting: false,

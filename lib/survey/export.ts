@@ -61,6 +61,11 @@ function buildColumns(
       label: "Mode",
       get: (response) => response.mode,
     },
+    {
+      id: "pilot",
+      label: "Pilot",
+      get: (response) => (response.pilot ? "1" : "0"),
+    },
   ];
 
   for (const question of survey.questions) {

@@ -48,10 +48,13 @@ export default async function ResearcherDashboardPage({
   );
 
   const published = surveys.filter((survey) => survey.status === "open").length;
+  const piloting = surveys.filter((survey) => survey.status === "pilot").length;
   const summary =
     surveys.length === 0
       ? "Create your first survey to get started."
-      : `${surveys.length} survey${surveys.length === 1 ? "" : "s"} · ${published} published`;
+      : `${surveys.length} survey${surveys.length === 1 ? "" : "s"} · ${published} published${
+          piloting > 0 ? ` · ${piloting} pilot` : ""
+        }`;
 
   return (
     <div className="min-h-screen bg-gitter-canvas">

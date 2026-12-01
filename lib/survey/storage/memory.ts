@@ -30,6 +30,7 @@ export function createMemoryResponseStorage(): ResponseStorageProvider {
         answers: input.answers,
         mode: input.mode,
         excluded: false,
+        pilot: Boolean(input.pilot),
       };
       const store = getStore();
       const existing = store.get(input.surveyId) ?? [];

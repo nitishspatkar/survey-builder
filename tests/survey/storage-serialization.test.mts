@@ -28,6 +28,7 @@ test("row serialization preserves response metadata and answers", () => {
     submittedAt: "2026-01-01T00:00:00.000Z",
     mode: "all" as const,
     excluded: false,
+    pilot: true,
     answers: {
       q1_role: "Researcher",
       q2_experience_years: 4,

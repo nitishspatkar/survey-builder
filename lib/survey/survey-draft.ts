@@ -97,7 +97,7 @@ export function validateSurveyDraft(draft: SurveyDraftInput): {
       message: "At least one presentation mode is required.",
     });
   }
-  if (!["draft", "open", "closed"].includes(draft.status)) {
+  if (!["draft", "pilot", "open", "closed"].includes(draft.status)) {
     issues.push({ severity: "error", message: "Invalid survey status." });
   }
   if (!Array.isArray(draft.questions) || draft.questions.length === 0) {

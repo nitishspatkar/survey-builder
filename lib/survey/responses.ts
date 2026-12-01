@@ -11,12 +11,14 @@ export async function createSurveyResponse(input: {
   surveyId: string;
   answers: CreateSurveyResponseInput["answers"];
   mode: CreateSurveyResponseInput["mode"];
+  pilot?: boolean;
 }): Promise<SurveyResponseRecord> {
   const survey = getSurveyRecordById(input.surveyId);
   const questionIds = survey?.questions.map((question) => question.id) ?? [];
   return getResponseStorageProvider().create({
     ...input,
     questionIds,
+    pilot: Boolean(input.pilot ?? survey?.status === "pilot"),
   });
 }
 

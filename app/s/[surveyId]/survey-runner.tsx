@@ -835,9 +835,15 @@ export function SurveyRunner({
 
               {step === "welcome" ? (
                 <div className="flex flex-col gap-7">
+                  {survey.status === "pilot" && !preview ? (
+                    <div className="rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3.5 text-[14.5px] leading-6 text-gitter-blue-hover">
+                      This is a <strong>pilot</strong> run. Your answers help the research team
+                      check that the survey works as expected.
+                    </div>
+                  ) : null}
                   <div className="flex flex-col gap-3.5">
                     <div className="text-[13px] font-medium uppercase tracking-[0.04em] text-gitter-blue">
-                      Research study
+                      {survey.status === "pilot" ? "Pilot study" : "Research study"}
                     </div>
                     <h1 className="m-0 text-[34px] font-semibold tracking-[-0.025em] leading-[1.15]">
                       {survey.title}
@@ -887,6 +893,11 @@ export function SurveyRunner({
 
               {step === "questions" ? (
                 <div className="flex flex-1 flex-col gap-8">
+                  {survey.status === "pilot" && !preview ? (
+                    <div className="rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-3.5 py-2.5 text-[13px] font-medium text-gitter-blue-hover">
+                      Pilot — responses are for testing
+                    </div>
+                  ) : null}
                   {survey.settings.showProgress ? (
                     <div className="flex flex-col gap-2">
                       <div className="flex justify-between text-[13px] text-gitter-muted">

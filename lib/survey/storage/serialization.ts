@@ -7,6 +7,7 @@ export const META_HEADERS = [
   "submitted_at",
   "mode",
   "excluded",
+  "pilot",
 ] as const;
 
 export function sanitizeSheetTitle(surveyId: string): string {
@@ -53,6 +54,7 @@ export function responseToRow(
     record.submittedAt,
     record.mode,
     record.excluded ? "1" : "0",
+    record.pilot ? "1" : "0",
     ...questionIds.map((id) => answerToSheetCell(record.answers[id])),
   ];
 }
@@ -78,6 +80,8 @@ export function rowToResponse(
     modeRaw === "single" || modeRaw === "section" ? modeRaw : "all";
   const excludedRaw = indexed.get("excluded")?.trim() ?? "0";
   const excluded = excludedRaw === "1" || excludedRaw.toLowerCase() === "true";
+  const pilotRaw = indexed.get("pilot")?.trim() ?? "0";
+  const pilot = pilotRaw === "1" || pilotRaw.toLowerCase() === "true";
   const answers: SurveyAnswers = {};
   for (const [header, value] of indexed.entries()) {
     if ((META_HEADERS as readonly string[]).includes(header)) {
@@ -92,6 +96,7 @@ export function rowToResponse(
     submittedAt,
     mode,
     excluded,
+    pilot,
     answers,
   };
 }

@@ -33,6 +33,9 @@ export function statusLabel(status: string): string {
   if (status === "open") {
     return "Published";
   }
+  if (status === "pilot") {
+    return "Pilot";
+  }
   if (status === "draft") {
     return "Draft";
   }
@@ -52,6 +55,13 @@ export function statusTone(status: string): {
       bg: "bg-gitter-ok-soft",
       fg: "text-gitter-ok",
       dot: "bg-gitter-ok",
+    };
+  }
+  if (status === "pilot") {
+    return {
+      bg: "bg-gitter-blue-soft",
+      fg: "text-gitter-blue-hover",
+      dot: "bg-gitter-blue",
     };
   }
   if (status === "draft") {

@@ -1557,36 +1557,74 @@ export function SurveyBuilder({
 
   const structureLocked = status === "open";
   const publishLive = status === "open" && publishAccess.accepting;
+  const pilotLive = status === "pilot" && publishAccess.accepting;
   const publishHeadline =
     status === "draft"
       ? "Draft"
-      : status === "closed"
-        ? "Closed"
-        : publishLive
-          ? "Accepting responses"
-          : "Published, not accepting responses right now";
+      : status === "pilot"
+        ? pilotLive
+          ? "Pilot running"
+          : "Pilot, not accepting responses right now"
+        : status === "closed"
+          ? "Closed"
+          : publishLive
+            ? "Accepting responses"
+            : "Published, not accepting responses right now";
   const publishSub =
     status === "draft"
-      ? "Not visible to participants. Publish to start collecting responses."
-      : status === "closed"
-        ? "The public link shows a “survey closed” message. Existing responses are kept."
-        : publishLive
-          ? `Open until ${settings.closeDate || "closed manually"}${
+      ? "Not visible to participants. Start a pilot to gather trial responses, or publish when ready."
+      : status === "pilot"
+        ? pilotLive
+          ? `Share the public link for a trial run. You can still edit the survey. Responses are tagged as pilot.${
               settings.responseLimit
                 ? ` · ${responseCount} of ${settings.responseLimit} responses`
                 : ""
-            }.`
-          : publishAccess.message || "This survey is not accepting responses right now.";
+            }`
+          : publishAccess.message || "This pilot is not accepting responses right now."
+        : status === "closed"
+          ? "The public link shows a “survey closed” message. Existing responses are kept."
+          : publishLive
+            ? `Open until ${settings.closeDate || "closed manually"}${
+                settings.responseLimit
+                  ? ` · ${responseCount} of ${settings.responseLimit} responses`
+                  : ""
+              }.`
+            : publishAccess.message || "This survey is not accepting responses right now.";
   const publishBannerClass = publishLive
     ? "bg-gitter-ok-soft"
-    : status === "draft" || (status === "open" && !publishLive)
-      ? "bg-gitter-warn-soft"
-      : "bg-[#eef1f5]";
+    : pilotLive
+      ? "bg-gitter-blue-soft"
+      : status === "draft" || (status === "open" && !publishLive) || (status === "pilot" && !pilotLive)
+        ? "bg-gitter-warn-soft"
+        : "bg-[#eef1f5]";
   const publishTextClass = publishLive
     ? "text-gitter-ok"
-    : status === "draft" || (status === "open" && !publishLive)
-      ? "text-gitter-warn"
-      : "text-gitter-muted-2";
+    : pilotLive
+      ? "text-gitter-blue-hover"
+      : status === "draft" || (status === "open" && !publishLive) || (status === "pilot" && !pilotLive)
+        ? "text-gitter-warn"
+        : "text-gitter-muted-2";
+
+  const assertReadyToCollect = (next: SurveyStatus): boolean => {
+    if (
+      (next === "pilot" || next === "open") &&
+      branchingIssues.some((issue) => issue.severity === "error")
+    ) {
+      setMessage(
+        next === "pilot"
+          ? "Fix logic errors before starting a pilot."
+          : "Fix logic errors before publishing.",
+      );
+      setTab("map");
+      return false;
+    }
+    if ((next === "pilot" || next === "open") && questions.length === 0) {
+      setMessage("Add at least one question before collecting responses.");
+      setTab("edit");
+      return false;
+    }
+    return true;
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -1668,7 +1706,7 @@ export function SurveyBuilder({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d7e3ff] bg-[#f3f7ff] px-5 py-2.5 text-sm text-gitter-blue-hover">
           <span>
             This survey is published. Structure is locked — close it on the Publish tab to edit
-            questions or logic.
+            questions or logic. (Pilot mode stays editable.)
           </span>
           <button
             type="button"
@@ -2278,27 +2316,97 @@ export function SurveyBuilder({
                 </div>
                 <div className={`mt-1 text-sm leading-5 ${publishTextClass}`}>{publishSub}</div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const next =
-                    status === "draft" ? "open" : status === "open" ? "closed" : "open";
-                  if (next === "open" && branchingIssues.some((issue) => issue.severity === "error")) {
-                    setMessage("Fix logic errors before publishing.");
-                    setTab("map");
-                    return;
-                  }
-                  setStatus(next);
-                  void saveSurvey({ status: next });
-                }}
-                className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
-              >
-                {status === "draft"
-                  ? "Publish survey"
-                  : status === "open"
-                    ? "Close survey"
-                    : "Reopen survey"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {status === "draft" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!assertReadyToCollect("pilot")) return;
+                        setStatus("pilot");
+                        void saveSurvey({ status: "pilot" });
+                      }}
+                      className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover"
+                    >
+                      Start pilot
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!assertReadyToCollect("open")) return;
+                        setStatus("open");
+                        void saveSurvey({ status: "open" });
+                      }}
+                      className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
+                    >
+                      Publish live
+                    </button>
+                  </>
+                ) : null}
+                {status === "pilot" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!assertReadyToCollect("open")) return;
+                        setStatus("open");
+                        void saveSurvey({ status: "open" });
+                      }}
+                      className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
+                    >
+                      Promote to published
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatus("closed");
+                        void saveSurvey({ status: "closed" });
+                      }}
+                      className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-5 text-[14.5px] font-medium text-gitter-ink-soft hover:bg-[#f1f5f9]"
+                    >
+                      End pilot
+                    </button>
+                  </>
+                ) : null}
+                {status === "open" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatus("closed");
+                      void saveSurvey({ status: "closed" });
+                    }}
+                    className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
+                  >
+                    Close survey
+                  </button>
+                ) : null}
+                {status === "closed" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!assertReadyToCollect("pilot")) return;
+                        setStatus("pilot");
+                        void saveSurvey({ status: "pilot" });
+                      }}
+                      className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover"
+                    >
+                      Restart as pilot
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!assertReadyToCollect("open")) return;
+                        setStatus("open");
+                        void saveSurvey({ status: "open" });
+                      }}
+                      className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
+                    >
+                      Reopen live
+                    </button>
+                  </>
+                ) : null}
+              </div>
             </div>
 
             <div className="rounded-[14px] border border-gitter-line bg-white p-6">
@@ -2316,7 +2424,8 @@ export function SurveyBuilder({
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1500);
                   }}
-                  className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm hover:bg-[#f1f5f9]"
+                  disabled={status === "draft"}
+                  className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm hover:bg-[#f1f5f9] disabled:opacity-40"
                 >
                   {copied ? "Copied" : "Copy link"}
                 </button>
@@ -2328,8 +2437,11 @@ export function SurveyBuilder({
                 </Link>
               </div>
               <p className="mt-3 text-[13px] text-gitter-muted">
-                Anyone with the link can respond when the survey is published. Responses are never
-                shown publicly.
+                {status === "pilot"
+                  ? "Anyone with the link can take the pilot. Responses are stored and tagged as pilot."
+                  : status === "open"
+                    ? "Anyone with the link can respond while published. Responses are never shown publicly."
+                    : "The link works for participants once the survey is in pilot or published."}
               </p>
             </div>
 

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { SurveyStatus } from "@/lib/survey/catalog";
 
 type SurveyRowActionsProps = {
   surveyId: string;
   title: string;
-  status: "draft" | "open" | "closed";
+  status: SurveyStatus;
   responseCount: number;
 };
 
@@ -93,7 +94,7 @@ export function SurveyRowActions({
         >
           Responses
         </Link>
-        {status === "open" ? (
+        {status === "open" || status === "pilot" ? (
           <Link
             href={`/s/${surveyId}?mode=all`}
             className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"

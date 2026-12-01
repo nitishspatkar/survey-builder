@@ -153,10 +153,11 @@ export function ResponsesWorkspace({
         </div>
 
         <section className="overflow-hidden rounded-[14px] border border-gitter-line bg-white">
-          <div className="grid grid-cols-[100px_1fr_140px_120px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-gitter-muted">
+          <div className="grid grid-cols-[100px_1fr_120px_100px_120px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-gitter-muted">
             <span>ID</span>
             <span>Submitted</span>
-            <span>Questions answered</span>
+            <span>Answered</span>
+            <span>Run</span>
             <span>Status</span>
           </div>
           {responses.length === 0 ? (
@@ -172,7 +173,7 @@ export function ResponsesWorkspace({
                   key={response.id}
                   type="button"
                   onClick={() => setSelectedId(response.id)}
-                  className={`grid w-full grid-cols-[100px_1fr_140px_120px] gap-3 border-t border-gitter-line-soft px-6 py-4 text-left text-sm text-gitter-ink hover:bg-[#f4f7fc] ${
+                  className={`grid w-full grid-cols-[100px_1fr_120px_100px_120px] gap-3 border-t border-gitter-line-soft px-6 py-4 text-left text-sm text-gitter-ink hover:bg-[#f4f7fc] ${
                     active ? "bg-[#eef3ff]" : "bg-white"
                   }`}
                 >
@@ -182,6 +183,9 @@ export function ResponsesWorkspace({
                   <span>{new Date(response.submittedAt).toLocaleString()}</span>
                   <span>
                     {answered}/{survey.questions.length}
+                  </span>
+                  <span className={response.pilot ? "text-gitter-blue-hover" : "text-gitter-muted"}>
+                    {response.pilot ? "Pilot" : "Live"}
                   </span>
                   <span className={response.excluded ? "text-gitter-warn" : "text-gitter-ok"}>
                     {response.excluded ? "Excluded" : "Included"}
@@ -207,6 +211,7 @@ export function ResponsesWorkspace({
                 <div className="font-mono text-sm text-gitter-blue">{selected.id}</div>
                 <div className="mt-1 text-[13.5px] text-gitter-muted">
                   Submitted {new Date(selected.submittedAt).toLocaleString()}
+                  {selected.pilot ? " · Pilot response" : ""}
                 </div>
               </div>
               <button

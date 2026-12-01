@@ -183,6 +183,7 @@ export function createGoogleSheetsResponseStorage(
         answers: input.answers,
         mode: input.mode,
         excluded: false,
+        pilot: Boolean(input.pilot),
       };
       const { api, titleFor } = await getApi();
       const title = await titleFor(input.surveyId, input.questionIds);

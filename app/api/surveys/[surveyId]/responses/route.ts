@@ -101,6 +101,7 @@ export async function POST(
           surveyId: survey.id,
           answers: payload.answers,
           mode,
+          pilot: survey.status === "pilot",
         })
       : null;
     const responseId = persisted?.id ?? randomUUID();
