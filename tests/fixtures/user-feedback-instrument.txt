@@ -1,0 +1,312 @@
+Goal: To establish a baseline of (1) how software developers currently encounter and act on user feedback, and (2) to anchor requirements for the envisioned solution.
+
+RQ: How do software developers currently engage with user reviews, and what are their perceptions toward having reviews surfaced as requirements inside the IDE?
+
+Target respondents: Developers who (ideally) have agentic AI IDE experience (intentionally excluding other SE roles as the solution is very targeted for now - we can follow up in another study) 
+
+
+Survey Guidelines:
+
+	•	DA Dillman Internet, phone, mail, and mixed-mode surveys: The tailored design method
+	•	R Tourangeau The psychology of survey response
+	•	RF DeVellis Scale development: Theory and applications
+	•	Kitchenham & Pfleeger:  guidelines for personal opinion surveys in software engineering
+	•	SIGSOFT Empirical Standards: Questionnaire Survey standard
+
+
+
+Title: Survey on Integrating User Feedback into the Developer Workflow
+ 
+
+Section 1: Introduction 
+
+This survey is a part of a research project where we are investigating how software developers encounter, interpret, and act on user feedback, and how AI-assisted tooling in development environments might better support this process.
+This project is a joint collaboration between the University of Bern (UniBE), the University of Applied Sciences and Arts, Northwestern Switzerland (FHNW), and the Italian Institute for Artificial Intelligence for Industrial Impact (AI4I).
+We are interested in knowing your current practices and gathering your reactions to new tool concepts.
+Our target respondents are developers who have some experience with AI-assisted development environments and are familiar with user feedback in the form of user reviews.
+Please answer based on your typical work situation. If your work varies across projects or roles, answer what is most representative of your recent experience.
+This survey is for research purposes only; it is not an evaluation of your team, employer, or the tools you use. There are no right or wrong answers.
+Definitions:
+	•	User feedback/Reviews: any feedback written by end users about software they use — including app store reviews, forum posts, or in-app feedback forms.
+	•	AI-assisted development environment: a development environment enhanced with AI support that responds to explicit, bounded requests — such as generating a function, explaining code, or fixing a bug. The scope of each action is defined by your prompt and the AI acts within that scope (e.g. GitHub Copilot in VS Code, JetBrains AI Assistant).
+	•	Agentic AI development environment: a development environment where AI can decompose a high-level goal into multiple steps, take sequences of actions across files or tools, and make intermediate decisions without prompting at each step — for example, reading your codebase, identifying relevant files, and proposing changes across multiple locations from a single instruction (e.g. Cursor in agent mode, Copilot Workspace, Windsurf).
+	•	Requirements: any user-reported need, problem, or expectation that could inform a development decision, including bug reports and feature requests.
+Time required: ~25-30 minutes.
+The survey will be open between 3 July and 31 August 2026.
+Data protection and consent:
+Participation in this survey is voluntary. The survey does not ask for your name or any identifying information. It only asks for your email in case you like to participate in a follow-up study. Responses are used exclusively for academic research and will be reported only in aggregate. You may stop at any time without consequence.
+
+
+Section 2: Confirmation of consent
+Your consent is required to proceed with the survey.
+	•	Do you confirm that you consent to participate in this study?* (single-select)
+	•	Yes → continue to Section 3
+	•	No → continue to Section 14
+
+
+
+Section 3: Are you the right kind of Participant?
+It is important to make sure that you are the right audience for this survey. 
+
+	•	Have you used AI-assisted or agentic development environments within last 12 months?
+	•	Yes → continue to Section 4
+	•	No (end) → continue to Section 15
+
+
+Section 4: Are you the right kind of Participant?
+It is important to make sure that you are the right audience for this survey. 
+
+	•	In your work, do/did you ever encounter user feedback/reviews about software you build or maintain?
+	•	Yes → continue to Section 5
+	•	No (end) → continue to Section 15
+
+
+
+Section 5: Current Practices of Working With User Feedback
+In this section, we would like to know how do you currently work with user feedback in the form of user reviews. 
+
+	•	How frequently do you personally deal with user reviews or feedback about the software solutions you work on?* (single select) 
+	•	Never 
+	•	Rarely (a few times per year) 
+	•	Occasionally (monthly) 
+	•	Regularly (weekly) 
+	•	Very frequently (daily or near-daily)
+
+	•	How experienced do you consider yourself in evaluating and acting on user reviews?* (single select) 
+	•	1 - No experience at all
+	•	2 - Little experience
+	•	3 - Some experience
+	•	4 - Considerable experience
+	•	5 - Highly experienced
+
+	•	How do user reviews or feedback typically reach you as actionable input?* (select all that apply) 
+	•	I read app store reviews directly 
+	•	A colleague, PM, or manager summarizes them for me 
+	•	They appear in our issue tracker (imported/linked) 
+	•	Informal mentions in Slack or team chat 
+	•	I am unaware of the fact that a requirement I work on was derived from feedback or a user review
+	•	Other: 
+
+
+	•	When you do encounter a user review that seems relevant to your work, what do you typically do?* (Select all that apply) 
+	•	Mentally note it, but take no formal action 
+	•	Discuss it with a colleague or PM
+	•	Create an issue in our issue management system manually
+	•	Search the codebase to see if the issue still applies 
+	•	Link the review to an existing ticket 
+	•	Discard it — I don't find reviews actionable 
+	•	Other: 
+
+	•	Briefly describe the last time you acted on (or decided not to act on) a user review — what made you decide either way?
+
+
+	•	What signals do you personally use to judge whether a user review is worth acting on?* (Select all that apply) 
+	•	Recency of the review 
+	•	The app version the reviewer was using 
+	•	Number of similar reviews (volume) 
+	•	Star rating of the review 
+	•	Specificity/detail of the description 
+	•	Whether the issue is already in our tracker 
+	•	Other:
+
+	•	How likely are you to act on a review that relates to a part of the codebase you did not develop or are unfamiliar with?* (Likert)
+	•	1 — Very unlikely
+	•	2 — Unlikely
+	•	3 — Neither likely nor unlikely
+	•	4 — Likely
+	•	5 — Very likely
+
+
+	•	How difficult is it to determine whether a user review refers to an issue that is still present in the current codebase?* (Likert)
+	•	1 Very Easy
+	•	2 Easy
+	•	3 Neither Easy nor difficult
+	•	4 Difficult
+	•	5 Very Difficult
+
+
+
+Section 6: Current Practices of Working With AI-assisted Development Environments
+In this section, we would like to explore your current experience with AI-assisted development environments.
+
+	•	How would you describe your current use of AI-assisted development environments (e.g., Cursor, Copilot Workspace, Windsurf)?* (single select) 
+	•	Barely use it (tried once or twice)
+	•	Use it a few times per month
+	•	Use it weekly
+	•	Use it daily or near-daily
+
+	•	How long have you been using AI-assisted development or agentic development environments?* (single select) 
+	•	Less than 3 months
+	•	3-12 months
+	•	1-2 years
+	•	More than 2 years
+
+	•	For which of the following tasks do you use AI-assisted development environments?* (select all that apply) 
+	•	Code generation/autocompletion 
+	•	Refactoring or debugging 
+	•	Understanding unfamiliar code 
+	•	Writing test cases
+	•	Writing code comments
+	•	Specifying or managing requirements (e.g. writing prompts that describe system behaviour, uploading requirements documents) 
+	•	Navigating large codebases 
+	•	Other:
+
+	•	How would you rate your expertise with AI-assisted or agentic development environments?* (single select) 
+	•	No expertise at all
+	•	Beginner - I know the basics but use them in limited ways
+	•	Intermediate - I use them regularly and am comfortable with most features
+	•	Advanced - I use them extensively and explore their capabilities actively
+	•	Expert - I have deep knowledge and can contribute to or configure these environments
+
+
+
+
+Section 7: Reviews as a Requirements Source in the Development Environment
+
+Imagine a system integrated into your development environment that works as follows: it fetches user reviews from app stores or similar channels, classifies them by type (bug report, feature request, usability issue, etc.), links each one to a relevant part of your codebase, and generates a proposed priority order. Classified reviews would appear inside your development environment as a list you can review, edit, or dismiss. Perhaps, even support you in fixing the issue.
+
+	•	Compared to how you currently encounter user reviews (as described earlier), how valuable would it be to have reviews automatically pulled into your development environment as they come in — without you or a colleague having to seek them out?* (single select) 
+	•	1 (No value at all) 
+	•	2 (Little value)
+	•	3 (Moderate value)
+	•	4 (Considerable value)
+	•	5 (Extremely valuable)
+
+	•	How valuable would it be to have reviews automatically classified?* (single select) 
+	•	1 (No value at all) 
+	•	2 (Little value)
+	•	3 (Moderate value)
+	•	4 (Considerable value)
+	•	5 (Extremely valuable)
+
+	•	How valuable would it be to have classified reviews linked to relevant part of the source code?* (single select) 
+	•	1 (No value at all) 
+	•	2 (Little value)
+	•	3 (Moderate value)
+	•	4 (Considerable value)
+	•	5 (Extremely valuable)
+
+	•	How much time do you think this would save you compared to your current process?* (single select) 
+	•	1 (Hardly any time saving) 
+	•	2 (Little time saving)
+	•	3 (Moderate time saving)
+	•	4 (Considerable time saving)
+	•	5 (A lot of time saving)
+
+	•	How likely would you be to use such a solution as part of your regular workflow?* (Likert)
+	•	1 — Very unlikely
+	•	2 — Unlikely
+	•	3 — Neither likely nor unlikely
+	•	4 — Likely
+	•	5 — Very likely
+
+	•	Which of the following types of information about a review would matter most to you when deciding whether to act on it? (select at least 3)* 
+	•	The type of requirement (bug, feature request, usability issue, etc.) 
+	•	Whether multiple users reported the same thing 
+	•	The software/app version the reviewer was using 
+	•	A link to the relevant code area in the repository 
+	•	Recency of the review 
+	•	Severity or urgency estimate (e.g.,broken functionality)
+	•	Confidence score of the classification
+	•	Other:
+
+	•	How should such a system handle prioritization across a large volume of reviews?* (single select) 
+	•	I want to see every review myself and decide what's worth acting on
+	•	I want to see most reviews, with only the clearly irrelevant ones filtered out for me
+	•	I want the system to suggest a short list of top priorities, which I then approve or adjust
+	•	I want the system to fully decide priority, and only show me the top few items
+	•	Other: 
+
+	•	How much would you trust the system to judge, on its own, whether a review's issue is already fixed?* (single select) 
+	•	I want the system to decide and hide it if it looks resolved — I don't need to see it
+	•	I want the system to flag it as possibly resolved, but still show it so I can confirm
+	•	I don't want the system judging this at all — show me every review and I'll decide myself
+	•	Other: 
+
+Section 8: Trust in the proposed solution
+Imagine a system integrated into your development environment that works as follows: it fetches user reviews from app stores or similar channels, classifies them by type (bug report, feature request, usability issue, etc.), links each one to a relevant part of your codebase, and generates a proposed priority order. Classified reviews would appear inside your development environment as a list you can review, edit, or dismiss. Perhaps, even support you in fixing the issue.
+
+	•	Thinking about the review-classification system described above: are there any conditions under which you would trust its output enough to act on it?* (single select) 
+	•	Yes — certain conditions would increase my trust in this system's output → continue to Section 9
+	•	No — I would not trust this system's output regardless of any conditions→ continue to Section 10
+
+Section 9: Follow-up Important Trust Factors
+	•	What would most increase your trust in a review surfaced by such a system?* (select up to 3) 
+	•	The classification is confirmed or adjusted by a human before I see it
+	•	Multiple independent reviews pointing to the same issue
+	•	The review can be linked to a specific version of the software 
+	•	A visible confidence score on the classification
+	•	The ability to give feedback that improves future classifications
+
+→ continue to Section 11
+
+Section 10: Follow-up missing trust factors
+	•	You indicated you would not trust reviews classified by this kind of system, regardless of conditions. Is there anything — a change in how it works, or in your own situation — that would change that? If so, what?*
+	
+→ continue to Section 11
+
+Section 11: Reviews as a Requirements Source in the Development Environment - Continue
+Imagine a system integrated into your development environment that works as follows: it fetches user reviews from app stores or similar channels, classifies them by type (bug report, feature request, usability issue, etc.), links each one to a relevant part of your codebase, and generates a proposed priority order. Classified reviews would appear inside your development environment as a list you can review, edit, or dismiss. Perhaps, even support you in fixing the issue.
+	•	What would most likely cause you to dismiss or ignore a specific requirement/bug/feature request/etc. surfaced this way?*
+
+	•	What would most likely cause you to dismiss or ignore a specific requirement/bug/feature request/etc. surfaced this way?*
+	
+
+
+
+Section 12: Demographics
+Almost done! In this last section, we will collect some additional information about you.
+
+	•	How many years of professional software development experience do you have?* (single select) 
+	•	Less than 1 year 
+	•	1–3 years 
+	•	4–7 years
+	•	8–15 years 
+	•	More than 15 years
+
+	•	Which best describes your primary responsibility in your current role?*
+	•	Implementing assigned tasks and features
+	•	Implementing and contributing to technical decisions
+	•	Leading technical direction and decisions for the team
+	•	Defining architecture and system-wide technical strategy
+	•	Other: 
+
+	•	What best describes the type of your organization?* (single-select)
+	•	Software company / IT services provider
+	•	IT department within a non-IT organization
+	•	Startup (software-focused)
+	•	Public sector organization
+	•	Research or education
+	•	Other (please specify): 
+
+	•	What is the size of your company or organization?* (single-select)
+	•	Micro (1–9 employees)
+	•	Small (10–49 employees)
+	•	Medium (50–249 employees)
+	•	Large (250 or more employees)
+
+	•	What are the primary domain(s) of the software you worked on in the past 12 months?* (select up to 3) 
+	•	Mobile applications (iOS/Android) 
+	•	Web applications (frontend/backend/full-stack) 
+	•	Desktop / embedded / systems software 
+	•	Developer tooling/infrastructure / DevOps 
+	•	Data / ML / AI systems 
+	•	Other:
+
+
+Section 12: Follow-up
+	•	Would you be willing to participate in a follow-up field study? The field study involves trying our solution that enables developers to explore and act on user reviews inside an AI-assisted development environment. This will be followed by a short exit survey.* (single-select)
+	•	Yes → go to Section 13
+	•	No → go to Section 16
+Section 13: Contact Email
+Kindly leave your email address *: 
+
+Section 14: Kindly Provide Your Consent 
+Thank you for your time. Since we require consent to record any responses, we won't be collecting your answers. We appreciate you considering the study. 
+
+Section 15: End for the Wrong Kind of Respondent.
+Without prior experience with AI-assisted coding environments and dealing with user review as a source of actionable information, you may not be able to answer questions in a meaningful manner. Thanks for considering!
+
+Section 16: End of the Survey - Thanks!
+Thank you very much for participating in this survey.
+
