@@ -12,8 +12,6 @@ import { getConfiguredStorageProviderName } from "@/lib/survey/storage";
 import { validateSurveyAnswers, type SurveyAnswers } from "@/lib/survey/runtime";
 import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
 import { surveyUploadExists } from "@/lib/survey/uploads/storage";
-import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
-import { surveyUploadExists } from "@/lib/survey/uploads/storage";
 
 type SubmissionPayload = {
   answers: SurveyAnswers;
