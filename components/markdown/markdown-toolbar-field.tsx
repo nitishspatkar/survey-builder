@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import {
-  insertMarkdownLink,
-  prefixMarkdownLines,
-  wrapMarkdownSelection,
-} from "@/lib/survey/markdown";
-import { MarkdownContent } from "./markdown-content";
+import Link from "@tiptap/extension-link";
+import Placeholder from "@tiptap/extension-placeholder";
+import { EditorContent, useEditor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import { useEffect, type ReactNode } from "react";
+import { Markdown } from "tiptap-markdown";
 
 type MarkdownToolbarFieldProps = {
   value: string;
@@ -16,6 +15,7 @@ type MarkdownToolbarFieldProps = {
   rows?: number;
   disabled?: boolean;
   className?: string;
+  /** Kept for call-site compatibility; TipTap uses min-height from rows. */
   textareaClassName?: string;
 };
 
@@ -24,73 +24,124 @@ function ToolbarButton({
   title,
   onClick,
   disabled,
+  active,
 }: {
   label: ReactNode;
   title: string;
   onClick: () => void;
   disabled?: boolean;
+  active?: boolean;
 }) {
   return (
     <button
       type="button"
       title={title}
       aria-label={title}
+      aria-pressed={active}
       disabled={disabled}
-      onMouseDown={(event) => {
-        // Keep textarea focus / selection for the following click handler.
-        event.preventDefault();
-      }}
+      onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-[13px] font-semibold text-gitter-ink-soft hover:bg-[#e8edf4] disabled:cursor-not-allowed disabled:opacity-50"
+      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-md px-2 text-[13px] font-semibold hover:bg-[#e8edf4] disabled:cursor-not-allowed disabled:opacity-50 ${
+        active ? "bg-[#e8edf4] text-gitter-blue-hover" : "text-gitter-ink-soft"
+      }`}
     >
       {label}
     </button>
   );
 }
 
+function normalizeMarkdown(value: string): string {
+  return value.replace(/\r\n/g, "\n").trimEnd();
+}
+
+function getEditorMarkdown(editor: {
+  storage: Record<string, unknown>;
+}): string {
+  const markdown = editor.storage.markdown as
+    | { getMarkdown?: () => string }
+    | undefined;
+  return normalizeMarkdown(markdown?.getMarkdown?.() ?? "");
+}
+
 export function MarkdownToolbarField({
   value,
   onChange,
   ariaLabel,
-  placeholder,
+  placeholder = "Write here…",
   rows = 4,
   disabled = false,
   className,
-  textareaClassName,
 }: MarkdownToolbarFieldProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [preview, setPreview] = useState(false);
-  const previewId = useId();
-  const pendingSelection = useRef<{ start: number; end: number } | null>(null);
+  const minHeight = Math.max(rows * 28, 88);
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    editable: !disabled,
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+      }),
+      Link.configure({
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: {
+          rel: "noopener noreferrer",
+          target: "_blank",
+        },
+      }),
+      Placeholder.configure({
+        placeholder,
+      }),
+      Markdown.configure({
+        html: false,
+        transformPastedText: true,
+        transformCopiedText: true,
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        "aria-label": ariaLabel,
+        class:
+          "max-w-none outline-none [&_p]:m-0 [&_p+p]:mt-2.5 [&_ul]:my-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:text-gitter-blue [&_a]:underline [&_strong]:font-semibold [&_em]:italic",
+      },
+    },
+    content: value || "",
+    onUpdate: ({ editor: current }) => {
+      const markdown = getEditorMarkdown(
+        current as unknown as { storage: Record<string, unknown> },
+      );
+      if (markdown !== normalizeMarkdown(value)) {
+        onChange(markdown);
+      }
+    },
+  });
 
   useEffect(() => {
-    const pending = pendingSelection.current;
-    const el = textareaRef.current;
-    if (!pending || !el) return;
-    el.focus();
-    el.setSelectionRange(pending.start, pending.end);
-    pendingSelection.current = null;
-  }, [value]);
+    if (!editor) return;
+    editor.setEditable(!disabled);
+  }, [editor, disabled]);
 
-  const applyEdit = (edit: { value: string; selection: { start: number; end: number } }) => {
-    pendingSelection.current = edit.selection;
-    onChange(edit.value);
-  };
-
-  const withSelection = (
-    mutate: (
-      value: string,
-      selection: { start: number; end: number },
-    ) => { value: string; selection: { start: number; end: number } },
-  ) => {
-    const el = textareaRef.current;
-    if (!el || disabled) return;
-    applyEdit(
-      mutate(value, {
-        start: el.selectionStart,
-        end: el.selectionEnd,
-      }),
+  useEffect(() => {
+    if (!editor) return;
+    const current = getEditorMarkdown(
+      editor as unknown as { storage: Record<string, unknown> },
     );
+    const incoming = normalizeMarkdown(value);
+    if (current === incoming) return;
+    editor.commands.setContent(value || "", { emitUpdate: false });
+  }, [editor, value]);
+
+  const setLink = () => {
+    if (!editor || disabled) return;
+    const previous = editor.getAttributes("link").href as string | undefined;
+    const next = window.prompt("Link URL", previous || "https://");
+    if (next === null) return;
+    const trimmed = next.trim();
+    if (trimmed === "") {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
   };
 
   return (
@@ -99,90 +150,51 @@ export function MarkdownToolbarField({
         <ToolbarButton
           label={<span className="font-bold">B</span>}
           title="Bold"
-          disabled={disabled || preview}
-          onClick={() =>
-            withSelection((text, selection) =>
-              wrapMarkdownSelection(text, selection, "**", "**", "bold text"),
-            )
-          }
+          disabled={disabled || !editor}
+          active={editor?.isActive("bold")}
+          onClick={() => editor?.chain().focus().toggleBold().run()}
         />
         <ToolbarButton
           label={<span className="italic">I</span>}
           title="Italic"
-          disabled={disabled || preview}
-          onClick={() =>
-            withSelection((text, selection) =>
-              wrapMarkdownSelection(text, selection, "*", "*", "italic text"),
-            )
-          }
+          disabled={disabled || !editor}
+          active={editor?.isActive("italic")}
+          onClick={() => editor?.chain().focus().toggleItalic().run()}
         />
         <span className="mx-1 h-5 w-px bg-[#d7e3f4]" aria-hidden />
         <ToolbarButton
           label="• List"
           title="Bullet list"
-          disabled={disabled || preview}
-          onClick={() =>
-            withSelection((text, selection) =>
-              prefixMarkdownLines(text, selection, "- "),
-            )
-          }
+          disabled={disabled || !editor}
+          active={editor?.isActive("bulletList")}
+          onClick={() => editor?.chain().focus().toggleBulletList().run()}
         />
         <ToolbarButton
           label="1. List"
           title="Numbered list"
-          disabled={disabled || preview}
-          onClick={() =>
-            withSelection((text, selection) =>
-              prefixMarkdownLines(text, selection, "1. "),
-            )
-          }
+          disabled={disabled || !editor}
+          active={editor?.isActive("orderedList")}
+          onClick={() => editor?.chain().focus().toggleOrderedList().run()}
         />
         <ToolbarButton
           label="Link"
           title="Insert link"
-          disabled={disabled || preview}
-          onClick={() =>
-            withSelection((text, selection) => insertMarkdownLink(text, selection))
-          }
-        />
-        <span className="mx-1 h-5 w-px bg-[#d7e3f4]" aria-hidden />
-        <ToolbarButton
-          label={preview ? "Edit" : "Preview"}
-          title={preview ? "Back to editing" : "Preview formatted text"}
-          disabled={disabled}
-          onClick={() => setPreview((prev) => !prev)}
+          disabled={disabled || !editor}
+          active={editor?.isActive("link")}
+          onClick={setLink}
         />
       </div>
 
-      {preview ? (
-        <div
-          id={previewId}
-          className="min-h-[5.5rem] rounded-[10px] border border-[#e2e8f0] bg-white px-3 py-2 text-[15px] leading-6 text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-3"
-          aria-label={`${ariaLabel} preview`}
-        >
-          {value.trim() ? (
-            <MarkdownContent value={value} />
-          ) : (
-            <span className="text-gitter-muted">Nothing to preview yet.</span>
-          )}
-        </div>
-      ) : (
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          rows={rows}
-          aria-label={ariaLabel}
-          placeholder={placeholder}
-          disabled={disabled}
-          className={
-            textareaClassName ??
-            "w-full resize-y rounded-[10px] border border-[#e2e8f0] bg-white px-3 py-2 text-[15px] leading-6 text-gitter-muted-2 outline-none focus:border-gitter-blue disabled:bg-transparent disabled:opacity-80"
-          }
-        />
-      )}
+      <div
+        className={`rounded-[10px] border border-[#e2e8f0] bg-white px-3 py-2 text-[15px] leading-6 text-gitter-muted-2 focus-within:border-gitter-blue ${
+          disabled ? "opacity-80" : ""
+        }`}
+        style={{ minHeight }}
+      >
+        <EditorContent editor={editor} />
+      </div>
       <p className="mt-1.5 mb-0 text-[12px] text-gitter-muted">
-        Markdown supported: **bold**, *italic*, lists, and links.
+        Formatted text is saved as Markdown for participants.
       </p>
     </div>
   );

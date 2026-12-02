@@ -650,7 +650,7 @@ export function EditCanvas({
                       ) : null}
                     </div>
                     {!collapsed ? (
-                      <div className="mt-2">
+                      <div className="mt-2 flex flex-col gap-2">
                         <MarkdownToolbarField
                           value={section?.description ?? ""}
                           onChange={(next) =>
@@ -671,6 +671,36 @@ export function EditCanvas({
                           rows={3}
                           textareaClassName="w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
                         />
+                        <label className="flex flex-wrap items-center gap-2 text-[12.5px] text-gitter-muted">
+                          <span className="font-medium text-gitter-ink-soft">Question reveal</span>
+                          <select
+                            value={section?.reveal ?? "inherit"}
+                            disabled={readOnly}
+                            onChange={(event) =>
+                              onSectionsChange(
+                                sections.map((entry) =>
+                                  entry.id === item.id
+                                    ? {
+                                        ...entry,
+                                        reveal: event.target.value as
+                                          | "inherit"
+                                          | "all"
+                                          | "progressive",
+                                      }
+                                    : entry,
+                                ),
+                              )
+                            }
+                            className="rounded-lg border border-[#d7e3f4] bg-white px-2 py-1.5 text-[12.5px] text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
+                            aria-label="Section question reveal"
+                          >
+                            <option value="inherit">Use survey default</option>
+                            <option value="progressive">
+                              Progressive (one after another)
+                            </option>
+                            <option value="all">Show all at once</option>
+                          </select>
+                        </label>
                       </div>
                     ) : null}
                     {collapsed ? (

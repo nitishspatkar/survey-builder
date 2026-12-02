@@ -17,6 +17,7 @@ test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
   assert.equal(settings.consent, "Custom consent");
   assert.equal(settings.defaultMode, "all");
   assert.equal(settings.showProgress, true);
+  assert.equal(settings.progressiveWithinSection, true);
 });
 
 test("evaluateSurveyAccess blocks draft, closed, dates, and limits", () => {

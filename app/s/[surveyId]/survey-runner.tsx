@@ -25,6 +25,10 @@ import {
   type UploadedFileRef,
 } from "@/lib/survey/uploads/constants";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
+import {
+  applyProgressiveReveal,
+  resolveSectionRevealMode,
+} from "@/lib/survey/progressive-reveal";
 
 type SurveyRunnerProps = {
   survey: SurveyRecord;
@@ -578,11 +582,37 @@ export function SurveyRunner({
     () => survey.questions.filter((question) => visibleIds.includes(question.id)),
     [survey.questions, visibleIds],
   );
-  const sectionGroups = useMemo(
+  const pathSectionGroups = useMemo(
     () => groupQuestionsBySection(visibleQuestions, survey.sections),
     [visibleQuestions, survey.sections],
   );
+  const sectionGroups = useMemo(() => {
+    if (activeMode === "single") {
+      return pathSectionGroups;
+    }
+    return pathSectionGroups.map((group) => {
+      const section = group.key.startsWith("q:")
+        ? undefined
+        : survey.sections?.find((item) => item.id === group.key);
+      const reveal = resolveSectionRevealMode(section, survey.settings);
+      return {
+        ...group,
+        questions: applyProgressiveReveal(
+          group.questions,
+          answers,
+          reveal === "progressive",
+        ),
+      };
+    });
+  }, [
+    activeMode,
+    pathSectionGroups,
+    survey.sections,
+    survey.settings,
+    answers,
+  ]);
   const currentSection = sectionGroups[sectionIndex] ?? null;
+  const pathCurrentSection = pathSectionGroups[sectionIndex] ?? null;
 
   const currentQuestion =
     survey.questions.find((question) => question.id === currentId) ?? null;
@@ -612,8 +642,8 @@ export function SurveyRunner({
         ? Math.round(((singlePathIndex + 1) / visibleQuestions.length) * 100)
         : activeMode === "section"
           ? Math.round(
-              ((Math.min(sectionIndex, Math.max(sectionGroups.length - 1, 0)) + 1) /
-                Math.max(sectionGroups.length, 1)) *
+              ((Math.min(sectionIndex, Math.max(pathSectionGroups.length - 1, 0)) + 1) /
+                Math.max(pathSectionGroups.length, 1)) *
                 100,
             )
           : Math.round((answeredCount / visibleQuestions.length) * 100);
@@ -704,16 +734,18 @@ export function SurveyRunner({
   };
 
   const handleNextSection = () => {
-    if (!currentSection) {
+    if (!currentSection || !pathCurrentSection) {
       return;
     }
-    const ids = currentSection.questions.map((question) => question.id);
-    if (!ensureRankingConfirmed(ids)) {
+    const shownIds = currentSection.questions.map((question) => question.id);
+    if (!ensureRankingConfirmed(shownIds)) {
       return;
     }
-    const validation = validateSurveyAnswers(survey, answers, "section");
+    const validation = validateSurveyAnswers(survey, answers, "section", {
+      onlyQuestionIds: shownIds,
+    });
     const sectionErrors: Record<string, string> = {};
-    for (const id of ids) {
+    for (const id of shownIds) {
       if (validation.errors[id]) {
         sectionErrors[id] = validation.errors[id];
       }
@@ -722,7 +754,11 @@ export function SurveyRunner({
       setErrors((prev) => ({ ...prev, ...sectionErrors }));
       return;
     }
-    if (sectionIndex >= sectionGroups.length - 1) {
+    // Progressive: more questions remain in this section on the branch path.
+    if (currentSection.questions.length < pathCurrentSection.questions.length) {
+      return;
+    }
+    if (sectionIndex >= pathSectionGroups.length - 1) {
       setStep("review");
       return;
     }
@@ -1321,7 +1357,7 @@ export function SurveyRunner({
                             return peek.endSurvey || !peek.nextQuestionId ? "Review" : "Next";
                           })()
                         : activeMode === "section"
-                          ? sectionIndex >= sectionGroups.length - 1
+                          ? sectionIndex >= pathSectionGroups.length - 1
                             ? "Review"
                             : "Next section"
                           : "Review & submit"}

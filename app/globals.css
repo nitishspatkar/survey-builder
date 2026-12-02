@@ -70,3 +70,12 @@ a:hover {
 ::selection {
   background: var(--gitter-blue-ring);
 }
+
+/* TipTap Markdown editor */
+.tiptap p.is-editor-empty:first-child::before {
+  color: var(--gitter-muted);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

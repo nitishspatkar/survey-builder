@@ -213,13 +213,19 @@ export function validateSurveyAnswers(
   survey: SurveyRecord,
   answers: SurveyAnswers,
   _mode: PresentationMode,
+  options?: { onlyQuestionIds?: Iterable<string> },
 ): { ok: boolean; errors: Record<string, string> } {
   const errors: Record<string, string> = {};
   // Always validate the branched path only — never require answers for skipped arms.
   const visibleIds = new Set(computeVisibleQuestionIds(survey, answers));
+  const onlyIds =
+    options?.onlyQuestionIds != null ? new Set(options.onlyQuestionIds) : null;
 
   for (const question of survey.questions) {
     if (!visibleIds.has(question.id)) {
+      continue;
+    }
+    if (onlyIds && !onlyIds.has(question.id)) {
       continue;
     }
     const verdict = isValidQuestionAnswer(question, answers[question.id]);

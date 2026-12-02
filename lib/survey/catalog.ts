@@ -42,6 +42,11 @@ export type SurveySection = {
   title: string;
   /** Optional intro shown to participants at the start of this section. */
   description?: string;
+  /**
+   * How questions appear inside this section in all/section modes.
+   * inherit = use survey setting progressiveWithinSection.
+   */
+  reveal?: "inherit" | "all" | "progressive";
 };
 
 export type SurveyLayoutItem =

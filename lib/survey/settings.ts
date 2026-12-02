@@ -6,6 +6,8 @@ export type SurveySettings = {
   anonymous: boolean;
   showProgress: boolean;
   spamProtection: boolean;
+  /** In all/section modes, reveal the next question only after the previous is answered. */
+  progressiveWithinSection: boolean;
   openDate: string;
   closeDate: string;
   responseLimit: string;
@@ -21,6 +23,7 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   anonymous: true,
   showProgress: true,
   spamProtection: true,
+  progressiveWithinSection: true,
   openDate: "",
   closeDate: "",
   responseLimit: "",

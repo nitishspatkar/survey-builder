@@ -191,6 +191,7 @@ export function simplifyFormsStyleSections(survey: SurveyRecord): {
               description:
                 section.description ||
                 "Confirm consent and eligibility before continuing.",
+              reveal: "progressive" as const,
             }
           : section,
       );

@@ -99,15 +99,17 @@ Thank you for your time.
   assert.equal(survey.questions.length, 3);
   assert.ok(survey.sections);
   assert.ok(survey.sections.length <= 3);
-  assert.ok(survey.sections.some((section) => /screening/i.test(section.title)));
+  const screening = survey.sections.find((section) =>
+    /screening/i.test(section.title),
+  );
+  assert.ok(screening);
+  assert.equal(screening?.reveal, "progressive");
   assert.ok(!survey.sections.some((section) => /introduction/i.test(section.title)));
   assert.ok(!survey.sections.some((section) => /thanks/i.test(section.title)));
   assert.ok(/welcome to the study/i.test(survey.description));
 
   const screeningQuestions = survey.questions.filter(
-    (question) =>
-      question.sectionId ===
-      survey.sections?.find((section) => /screening/i.test(section.title))?.id,
+    (question) => question.sectionId === screening?.id,
   );
   assert.equal(screeningQuestions.length, 2);
 

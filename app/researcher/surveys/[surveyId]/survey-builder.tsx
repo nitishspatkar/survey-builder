@@ -2300,6 +2300,11 @@ export function SurveyBuilder({
                     title: "Spam protection",
                     desc: "Hidden honeypot field and per-device rate limiting. No CAPTCHA.",
                   },
+                  {
+                    key: "progressiveWithinSection" as const,
+                    title: "Progressive reveal in sections",
+                    desc: "In all/section modes, show the next question only after the previous one is answered. Override per section in the editor.",
+                  },
                 ] as const
               ).map((toggle, index) => (
                 <label
