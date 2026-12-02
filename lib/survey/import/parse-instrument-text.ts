@@ -455,9 +455,11 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
       sectionNumberToId.set(section.number, id);
       sectionNumberHasQuestions.set(section.number, section.questions.length > 0);
     }
+    const description = section.introLines.join("\n\n").trim();
     surveySections.push({
       id,
       title: section.title,
+      description: description || undefined,
     });
   }
 

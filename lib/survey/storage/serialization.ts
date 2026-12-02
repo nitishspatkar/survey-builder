@@ -5,6 +5,8 @@ import type { SurveyResponseRecord } from "./types";
 export const META_HEADERS = [
   "response_id",
   "submitted_at",
+  "started_at",
+  "duration_ms",
   "mode",
   "excluded",
   "pilot",
@@ -52,6 +54,8 @@ export function responseToRow(
   return [
     record.id,
     record.submittedAt,
+    record.startedAt ?? "",
+    record.durationMs != null ? String(record.durationMs) : "",
     record.mode,
     record.excluded ? "1" : "0",
     record.pilot ? "1" : "0",
@@ -82,6 +86,11 @@ export function rowToResponse(
   const excluded = excludedRaw === "1" || excludedRaw.toLowerCase() === "true";
   const pilotRaw = indexed.get("pilot")?.trim() ?? "0";
   const pilot = pilotRaw === "1" || pilotRaw.toLowerCase() === "true";
+  const startedAt = indexed.get("started_at")?.trim() || undefined;
+  const durationRaw = indexed.get("duration_ms")?.trim() ?? "";
+  const durationParsed = durationRaw === "" ? undefined : Number(durationRaw);
+  const durationMs =
+    durationParsed != null && Number.isFinite(durationParsed) ? durationParsed : undefined;
   const answers: SurveyAnswers = {};
   for (const [header, value] of indexed.entries()) {
     if ((META_HEADERS as readonly string[]).includes(header)) {
@@ -94,6 +103,8 @@ export function rowToResponse(
     id,
     surveyId,
     submittedAt,
+    startedAt,
+    durationMs,
     mode,
     excluded,
     pilot,

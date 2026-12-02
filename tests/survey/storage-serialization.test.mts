@@ -25,7 +25,9 @@ test("row serialization preserves response metadata and answers", () => {
   const record = {
     id: "resp-1",
     surveyId: "demo-survey",
-    submittedAt: "2026-01-01T00:00:00.000Z",
+    submittedAt: "2026-01-01T00:10:00.000Z",
+    startedAt: "2026-01-01T00:00:00.000Z",
+    durationMs: 600_000,
     mode: "all" as const,
     excluded: false,
     pilot: true,

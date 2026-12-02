@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { GoogleAuth, JWT } from "google-auth-library";
+import { computeDurationMs } from "../timing";
 import {
   buildHeaderRow,
   responseToRow,
@@ -176,10 +177,14 @@ export function createGoogleSheetsResponseStorage(
   return {
     name: "google_sheets",
     async create(input: CreateSurveyResponseInput): Promise<SurveyResponseRecord> {
+      const submittedAt = new Date().toISOString();
+      const startedAt = input.startedAt?.trim() || undefined;
       const record: SurveyResponseRecord = {
         id: randomUUID(),
         surveyId: input.surveyId,
-        submittedAt: new Date().toISOString(),
+        submittedAt,
+        startedAt,
+        durationMs: computeDurationMs(startedAt, submittedAt),
         answers: input.answers,
         mode: input.mode,
         excluded: false,

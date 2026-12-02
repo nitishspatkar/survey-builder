@@ -40,6 +40,7 @@ type Step = "gate" | "closed" | "welcome" | "questions" | "review" | "done";
 type SectionGroup = {
   key: string;
   title?: string;
+  description?: string;
   questions: SurveyQuestion[];
 };
 
@@ -55,10 +56,15 @@ function groupQuestionsBySection(
       last.questions.push(question);
       continue;
     }
-    const title = question.sectionId
-      ? sections?.find((section) => section.id === question.sectionId)?.title
+    const section = question.sectionId
+      ? sections?.find((item) => item.id === question.sectionId)
       : undefined;
-    groups.push({ key, title, questions: [question] });
+    groups.push({
+      key,
+      title: section?.title,
+      description: section?.description,
+      questions: [question],
+    });
   }
   return groups;
 }
@@ -555,6 +561,7 @@ export function SurveyRunner({
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [activeMode, setActiveMode] = useState<PresentationMode>(mode);
   const [honeypot, setHoneypot] = useState("");
+  const [startedAt, setStartedAt] = useState<string | null>(null);
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
 
   const branchingSurvey: SurveyDefinition = useMemo(
@@ -658,6 +665,7 @@ export function SurveyRunner({
     if (!agreed) {
       return;
     }
+    setStartedAt((prev) => prev ?? new Date().toISOString());
     setStep("questions");
     if (activeMode === "single") {
       setCurrentId(survey.questions[0]?.id ?? null);
@@ -777,6 +785,7 @@ export function SurveyRunner({
           mode: activeMode,
           preview,
           website: honeypot,
+          startedAt: startedAt ?? undefined,
         }),
       });
       const payload = (await response.json()) as { ok?: boolean; message?: string };
@@ -854,6 +863,7 @@ export function SurveyRunner({
               setErrors({});
               setAgreed(false);
               setRankingConfirmed({});
+              setStartedAt(null);
               setStep(needsPassword && !preview ? "gate" : "welcome");
               setCurrentId(null);
               setHistory([]);
@@ -1098,14 +1108,23 @@ export function SurveyRunner({
                           key={group.key}
                           className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6"
                         >
-                          {group.title ? (
+                          {group.title || group.description ? (
                             <div className="border-b border-[#d7e3f4] pb-3">
-                              <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
-                                Section
-                              </div>
-                              <h2 className="m-0 mt-1 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink">
-                                {group.title}
-                              </h2>
+                              {group.title ? (
+                                <>
+                                  <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                                    Section
+                                  </div>
+                                  <h2 className="m-0 mt-1 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink">
+                                    {group.title}
+                                  </h2>
+                                </>
+                              ) : null}
+                              {group.description ? (
+                                <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-6 text-gitter-muted-2">
+                                  {group.description}
+                                </p>
+                              ) : null}
                             </div>
                           ) : null}
                           {group.questions.map((question) => {
@@ -1151,14 +1170,23 @@ export function SurveyRunner({
                     </div>
                   ) : activeMode === "section" && currentSection ? (
                     <section className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6">
-                      {currentSection.title ? (
+                      {currentSection.title || currentSection.description ? (
                         <div className="border-b border-[#d7e3f4] pb-3">
-                          <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
-                            Section
-                          </div>
-                          <h2 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.02em] text-gitter-ink">
-                            {currentSection.title}
-                          </h2>
+                          {currentSection.title ? (
+                            <>
+                              <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                                Section
+                              </div>
+                              <h2 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.02em] text-gitter-ink">
+                                {currentSection.title}
+                              </h2>
+                            </>
+                          ) : null}
+                          {currentSection.description ? (
+                            <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-6 text-gitter-muted-2">
+                              {currentSection.description}
+                            </p>
+                          ) : null}
                         </div>
                       ) : null}
                       {currentSection.questions.map((question) => {

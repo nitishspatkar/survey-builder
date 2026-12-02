@@ -40,6 +40,8 @@ export type MultipleChoiceQuestion = QuestionBase & {
 export type SurveySection = {
   id: string;
   title: string;
+  /** Optional intro shown to participants at the start of this section. */
+  description?: string;
 };
 
 export type SurveyLayoutItem =

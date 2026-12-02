@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { computeDurationMs } from "../timing";
 import type {
   CreateSurveyResponseInput,
   ResponseStorageProvider,
@@ -23,10 +24,14 @@ export function createMemoryResponseStorage(): ResponseStorageProvider {
   return {
     name: "memory",
     async create(input: CreateSurveyResponseInput): Promise<SurveyResponseRecord> {
+      const submittedAt = new Date().toISOString();
+      const startedAt = input.startedAt?.trim() || undefined;
       const record: SurveyResponseRecord = {
         id: randomUUID(),
         surveyId: input.surveyId,
-        submittedAt: new Date().toISOString(),
+        submittedAt,
+        startedAt,
+        durationMs: computeDurationMs(startedAt, submittedAt),
         answers: input.answers,
         mode: input.mode,
         excluded: false,

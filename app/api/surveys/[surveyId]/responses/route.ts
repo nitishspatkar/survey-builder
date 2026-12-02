@@ -18,6 +18,7 @@ type SubmissionPayload = {
   mode?: PresentationMode;
   preview?: boolean;
   website?: string;
+  startedAt?: string;
 };
 
 export async function POST(
@@ -129,6 +130,7 @@ export async function POST(
           answers: payload.answers,
           mode,
           pilot: survey.status === "pilot",
+          startedAt: payload.startedAt,
         })
       : null;
     const responseId = persisted?.id ?? randomUUID();

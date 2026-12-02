@@ -12,6 +12,7 @@ export async function createSurveyResponse(input: {
   answers: CreateSurveyResponseInput["answers"];
   mode: CreateSurveyResponseInput["mode"];
   pilot?: boolean;
+  startedAt?: string;
 }): Promise<SurveyResponseRecord> {
   const survey = getSurveyRecordById(input.surveyId);
   const questionIds = survey?.questions.map((question) => question.id) ?? [];
@@ -19,6 +20,7 @@ export async function createSurveyResponse(input: {
     ...input,
     questionIds,
     pilot: Boolean(input.pilot ?? survey?.status === "pilot"),
+    startedAt: input.startedAt,
   });
 }
 

@@ -510,6 +510,26 @@ export function EditCanvas({
                         </>
                       ) : null}
                     </div>
+                    <textarea
+                      value={section?.description ?? ""}
+                      onChange={(event) =>
+                        onSectionsChange(
+                          sections.map((entry) =>
+                            entry.id === item.id
+                              ? {
+                                  ...entry,
+                                  description: event.target.value || undefined,
+                                }
+                              : entry,
+                          ),
+                        )
+                      }
+                      aria-label="Section description"
+                      placeholder="Optional description — what this section is about"
+                      disabled={readOnly}
+                      rows={2}
+                      className="mt-2 w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
+                    />
                     {childIds.length === 0 ? (
                       <div
                         onDragOver={(event) => {

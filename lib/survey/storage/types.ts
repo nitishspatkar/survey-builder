@@ -5,6 +5,10 @@ export type SurveyResponseRecord = {
   id: string;
   surveyId: string;
   submittedAt: string;
+  /** ISO timestamp when the participant left the welcome screen and started answering. */
+  startedAt?: string;
+  /** Elapsed milliseconds from startedAt to submittedAt (server-computed). */
+  durationMs?: number;
   answers: SurveyAnswers;
   mode: PresentationMode;
   excluded: boolean;
@@ -18,6 +22,7 @@ export type CreateSurveyResponseInput = {
   mode: PresentationMode;
   questionIds: string[];
   pilot?: boolean;
+  startedAt?: string;
 };
 
 export type ResponseStorageProvider = {

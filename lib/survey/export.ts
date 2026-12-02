@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import type { SurveyQuestion, SurveyRecord } from "./catalog";
 import type { SurveyResponseRecord } from "./responses";
+import { formatDurationMinutes } from "./timing";
 import { isFileUploadAnswer } from "./uploads/constants";
 
 export type ExportOptions = {
@@ -56,6 +57,22 @@ function buildColumns(
       id: "submitted_at",
       label: "Submitted at",
       get: (response) => response.submittedAt,
+    },
+    {
+      id: "started_at",
+      label: "Started at",
+      get: (response) => response.startedAt ?? "",
+    },
+    {
+      id: "duration_ms",
+      label: "Duration (ms)",
+      get: (response) =>
+        response.durationMs != null ? String(response.durationMs) : "",
+    },
+    {
+      id: "duration_label",
+      label: "Duration",
+      get: (response) => formatDurationMinutes(response.durationMs),
     },
     {
       id: "mode",
