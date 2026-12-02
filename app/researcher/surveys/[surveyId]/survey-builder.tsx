@@ -2285,6 +2285,222 @@ export function SurveyBuilder({
               </div>
             </div>
 
+            <div className="flex flex-col gap-4 rounded-[14px] border border-gitter-line bg-white p-6">
+              <div>
+                <div className="text-[15px] font-semibold">Branding</div>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                  Institution logos and a single accent color for participants. Gitter stays
+                  as a small “Powered by” mark.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="text-[13px] font-medium text-gitter-muted-2">
+                  Logos ({settings.branding.logos.length}/4)
+                </div>
+                {settings.branding.logos.length > 0 ? (
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                    {settings.branding.logos.map((logo, index) => (
+                      <li
+                        key={logo.fileId}
+                        className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[#e8edf4] bg-[#f8fafc] px-3 py-2.5"
+                      >
+                        <img
+                          src={`/api/surveys/${initialSurvey.id}/branding/logo/${logo.fileId}`}
+                          alt=""
+                          className="h-9 w-auto max-w-[96px] object-contain"
+                        />
+                        <input
+                          type="text"
+                          value={logo.alt ?? ""}
+                          placeholder="Alt text (e.g. University name)"
+                          onChange={(event) =>
+                            setSettings((prev) => ({
+                              ...prev,
+                              branding: {
+                                ...prev.branding,
+                                logos: prev.branding.logos.map((item, itemIndex) =>
+                                  itemIndex === index
+                                    ? {
+                                        ...item,
+                                        alt: event.target.value || undefined,
+                                      }
+                                    : item,
+                                ),
+                              },
+                            }))
+                          }
+                          className="min-w-[160px] flex-1 rounded-lg border border-gitter-line-strong bg-white px-2.5 py-1.5 text-[13px] outline-none focus:border-gitter-blue"
+                        />
+                        <div className="flex gap-1">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() =>
+                              setSettings((prev) => {
+                                const logos = [...prev.branding.logos];
+                                const swap = logos[index - 1]!;
+                                logos[index - 1] = logos[index]!;
+                                logos[index] = swap;
+                                return {
+                                  ...prev,
+                                  branding: { ...prev.branding, logos },
+                                };
+                              })
+                            }
+                            className="h-8 rounded-lg px-2 text-[12.5px] text-gitter-muted hover:bg-white disabled:opacity-40"
+                          >
+                            Up
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index >= settings.branding.logos.length - 1}
+                            onClick={() =>
+                              setSettings((prev) => {
+                                const logos = [...prev.branding.logos];
+                                const swap = logos[index + 1]!;
+                                logos[index + 1] = logos[index]!;
+                                logos[index] = swap;
+                                return {
+                                  ...prev,
+                                  branding: { ...prev.branding, logos },
+                                };
+                              })
+                            }
+                            className="h-8 rounded-lg px-2 text-[12.5px] text-gitter-muted hover:bg-white disabled:opacity-40"
+                          >
+                            Down
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSettings((prev) => ({
+                                ...prev,
+                                branding: {
+                                  ...prev.branding,
+                                  logos: prev.branding.logos.filter(
+                                    (_, itemIndex) => itemIndex !== index,
+                                  ),
+                                },
+                              }))
+                            }
+                            className="h-8 rounded-lg px-2 text-[12.5px] text-[#b4281f] hover:bg-white"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="m-0 text-[13.5px] text-gitter-muted">
+                    No logos yet. Add partner university marks for joint studies.
+                  </p>
+                )}
+                {settings.branding.logos.length < 4 ? (
+                  <label className="inline-flex h-10 w-fit cursor-pointer items-center rounded-[10px] border border-dashed border-[#9fb4e8] bg-gitter-blue-soft/40 px-3.5 text-[13.5px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft">
+                    + Upload logo
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/gif,image/webp"
+                      className="sr-only"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (!file) return;
+                        const body = new FormData();
+                        body.append("file", file);
+                        try {
+                          const response = await fetch(
+                            `/api/surveys/${initialSurvey.id}/branding/logo`,
+                            { method: "POST", body },
+                          );
+                          const payload = (await response.json()) as {
+                            ok?: boolean;
+                            message?: string;
+                            logo?: {
+                              fileId: string;
+                              originalName: string;
+                              mimeType: string;
+                            };
+                          };
+                          if (!response.ok || !payload.ok || !payload.logo) {
+                            setMessage(payload.message || "Logo upload failed.");
+                            return;
+                          }
+                          setSettings((prev) => ({
+                            ...prev,
+                            branding: {
+                              ...prev.branding,
+                              logos: [...prev.branding.logos, payload.logo!].slice(0, 4),
+                            },
+                          }));
+                          setMessage("Logo uploaded. Save the survey to publish branding.");
+                        } catch {
+                          setMessage("Logo upload failed.");
+                        }
+                      }}
+                    />
+                  </label>
+                ) : null}
+              </div>
+
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Accent color
+                <span className="flex items-center gap-3">
+                  <input
+                    type="color"
+                    value={settings.branding.accentColor}
+                    onChange={(event) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        branding: {
+                          ...prev.branding,
+                          accentColor: event.target.value,
+                        },
+                      }))
+                    }
+                    className="h-10 w-14 cursor-pointer rounded-lg border border-gitter-line-strong bg-white p-1"
+                    aria-label="Accent color"
+                  />
+                  <input
+                    type="text"
+                    value={settings.branding.accentColor}
+                    onChange={(event) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        branding: {
+                          ...prev.branding,
+                          accentColor: event.target.value,
+                        },
+                      }))
+                    }
+                    className="h-10 w-[120px] rounded-[10px] border border-gitter-line-strong px-3 font-mono text-sm outline-none focus:border-gitter-blue"
+                  />
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Conducted by
+                <input
+                  type="text"
+                  value={settings.branding.conductedBy}
+                  onChange={(event) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      branding: {
+                        ...prev.branding,
+                        conductedBy: event.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="e.g. A joint study by University of Bern and FHNW"
+                  maxLength={240}
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm outline-none focus:border-gitter-blue"
+                />
+              </label>
+            </div>
+
             <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Consent text

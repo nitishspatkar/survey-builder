@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import {
   resolveNextQuestion,
   type AnswerValue,
@@ -25,6 +25,11 @@ import {
   type UploadedFileRef,
 } from "@/lib/survey/uploads/constants";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
+import {
+  PoweredByGitter,
+  SurveyLogoRow,
+} from "@/components/survey/branding-chrome";
+import { darkenAccent, normalizeSurveyBranding } from "@/lib/survey/branding";
 import {
   applyProgressiveReveal,
   resolveSectionRevealMode,
@@ -912,10 +917,19 @@ export function SurveyRunner({
   };
 
   const shellWidth = device === "mobile" ? "max-w-[390px]" : "max-w-[920px]";
+  const branding = normalizeSurveyBranding(survey.settings.branding);
+  const accent = branding.accentColor;
+  const accentHover = darkenAccent(accent);
 
   return (
     <div
-      className={`flex h-screen flex-col ${preview ? "bg-[#e9eef5]" : "bg-[#fbfcfe]"}`}
+      className={`survey-branded flex h-screen flex-col ${preview ? "bg-[#e9eef5]" : "bg-[#fbfcfe]"}`}
+      style={
+        {
+          "--survey-accent": accent,
+          "--survey-accent-hover": accentHover,
+        } as CSSProperties
+      }
     >
       {preview ? (
         <div className="flex h-[52px] shrink-0 flex-wrap items-center gap-3.5 bg-gitter-ink px-5 text-[#e2e8f0]">
@@ -1062,6 +1076,7 @@ export function SurveyRunner({
 
               {step === "welcome" ? (
                 <div className="flex flex-col gap-7">
+                  <SurveyLogoRow surveyId={survey.id} branding={branding} />
                   {survey.status === "pilot" && !preview ? (
                     <div className="rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3.5 text-[14.5px] leading-6 text-gitter-blue-hover">
                       This is a <strong>pilot</strong> run. Your answers help the research team
@@ -1155,6 +1170,7 @@ export function SurveyRunner({
                   >
                     Start survey
                   </button>
+                  <PoweredByGitter className="m-0 mt-1 flex items-center justify-center gap-2 text-[12.5px] text-gitter-muted" />
                 </div>
               ) : null}
 
@@ -1475,6 +1491,7 @@ export function SurveyRunner({
 
               {step === "done" ? (
                 <div className="my-auto flex flex-col gap-4">
+                  <SurveyLogoRow surveyId={survey.id} branding={branding} />
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gitter-ok-soft text-[26px] text-[#0f8a5f]">
                     ✓
                   </div>
@@ -1485,6 +1502,7 @@ export function SurveyRunner({
                       : "Your responses have been submitted."}
                   </p>
                   <p className="m-0 text-sm text-gitter-muted">You can close this page.</p>
+                  <PoweredByGitter />
                 </div>
               ) : null}
             </div>

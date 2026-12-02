@@ -1,4 +1,11 @@
 import type { PresentationMode, SurveyRecord, SurveyStatus } from "./catalog";
+import {
+  DEFAULT_SURVEY_BRANDING,
+  normalizeSurveyBranding,
+  type SurveyBranding,
+} from "./branding";
+
+export type { SurveyBranding, SurveyBrandLogo } from "./branding";
 
 export type SurveySettings = {
   consent: string;
@@ -13,6 +20,7 @@ export type SurveySettings = {
   responseLimit: string;
   accessPassword: string;
   defaultMode: PresentationMode;
+  branding: SurveyBranding;
 };
 
 export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
@@ -29,6 +37,7 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   responseLimit: "",
   accessPassword: "",
   defaultMode: "all",
+  branding: DEFAULT_SURVEY_BRANDING,
 };
 
 export type SurveyRecordWithSettings = SurveyRecord & {
@@ -46,7 +55,11 @@ export function normalizeSurveySettings(
   const defaultMode = supportedModes.includes(merged.defaultMode)
     ? merged.defaultMode
     : (supportedModes[0] ?? "all");
-  return { ...merged, defaultMode };
+  return {
+    ...merged,
+    defaultMode,
+    branding: normalizeSurveyBranding(settings?.branding ?? merged.branding),
+  };
 }
 
 export function withSurveySettings(survey: SurveyRecord): SurveyRecordWithSettings {

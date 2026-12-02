@@ -79,3 +79,34 @@ a:hover {
   height: 0;
   pointer-events: none;
 }
+
+/* Survey-level branding accent (participant runner) */
+.survey-branded {
+  --survey-accent: var(--gitter-blue);
+  --survey-accent-hover: var(--gitter-blue-hover);
+}
+
+.survey-branded .bg-gitter-blue {
+  background-color: var(--survey-accent) !important;
+}
+
+.survey-branded .hover\:bg-gitter-blue-hover:hover {
+  background-color: var(--survey-accent-hover) !important;
+}
+
+.survey-branded .text-gitter-blue,
+.survey-branded .text-gitter-blue-hover {
+  color: var(--survey-accent) !important;
+}
+
+.survey-branded .border-gitter-blue {
+  border-color: var(--survey-accent) !important;
+}
+
+.survey-branded .accent-gitter-blue {
+  accent-color: var(--survey-accent) !important;
+}
+
+.survey-branded .bg-gitter-blue-soft {
+  background-color: color-mix(in srgb, var(--survey-accent) 14%, white) !important;
+}

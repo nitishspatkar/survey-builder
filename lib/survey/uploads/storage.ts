@@ -43,11 +43,15 @@ export function storeSurveyUpload(input: {
   originalName: string;
   declaredMime?: string;
   preview?: boolean;
+  imagesOnly?: boolean;
+  maxBytes?: number;
 }): UploadedFileRef {
   const validation = validateUploadBuffer({
     buffer: input.buffer,
     originalName: input.originalName,
     declaredMime: input.declaredMime,
+    imagesOnly: input.imagesOnly,
+    maxBytes: input.maxBytes,
   });
   if (!validation.ok) {
     throw new Error(validation.message);

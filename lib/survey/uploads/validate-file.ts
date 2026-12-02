@@ -90,6 +90,8 @@ export function validateUploadBuffer(input: {
   originalName: string;
   declaredMime?: string;
   maxBytes?: number;
+  /** When true, reject PDFs (used for branding logos). */
+  imagesOnly?: boolean;
 }): FileValidationResult {
   const maxBytes = input.maxBytes ?? UPLOAD_MAX_BYTES;
   if (input.buffer.length === 0) {
@@ -106,7 +108,15 @@ export function validateUploadBuffer(input: {
   if (!sniffed) {
     return {
       ok: false,
-      message: "Only PNG, JPEG, GIF, WebP, or PDF files are allowed.",
+      message: input.imagesOnly
+        ? "Only PNG, JPEG, GIF, or WebP images are allowed."
+        : "Only PNG, JPEG, GIF, WebP, or PDF files are allowed.",
+    };
+  }
+  if (input.imagesOnly && sniffed === "application/pdf") {
+    return {
+      ok: false,
+      message: "Only PNG, JPEG, GIF, or WebP images are allowed for logos.",
     };
   }
 
