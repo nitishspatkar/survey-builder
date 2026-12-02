@@ -147,11 +147,84 @@ export function EditCanvas({
   const [dragging, setDragging] = useState<DragPayload | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [collapsedSectionIds, setCollapsedSectionIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const dragRef = useRef<DragPayload | null>(null);
+  const collapseInitRef = useRef(false);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const questionsRef = useRef(questions);
   questionsRef.current = questions;
+
+  const sectionIdsInLayout = useMemo(
+    () =>
+      layout
+        .filter((item) => item.type === "section")
+        .map((item) => item.id),
+    [layout],
+  );
+
+  useEffect(() => {
+    setCollapsedSectionIds((prev) => {
+      if (sectionIdsInLayout.length === 0) {
+        return prev.size === 0 ? prev : new Set();
+      }
+      const next = new Set<string>();
+      if (!collapseInitRef.current) {
+        collapseInitRef.current = true;
+        sectionIdsInLayout.forEach((id, index) => {
+          if (index > 0) next.add(id);
+        });
+        return next;
+      }
+      for (const id of sectionIdsInLayout) {
+        if (prev.has(id)) {
+          next.add(id);
+        } else {
+          // Newly added sections start collapsed.
+          next.add(id);
+        }
+      }
+      return next;
+    });
+  }, [sectionIdsInLayout]);
+
+  useEffect(() => {
+    if (!openQuestionId) return;
+    let activeSection: string | null = null;
+    for (const item of layout) {
+      if (item.type === "section") {
+        activeSection = item.id;
+        continue;
+      }
+      if (item.id !== openQuestionId || !activeSection) continue;
+      setCollapsedSectionIds((prev) => {
+        if (!prev.has(activeSection!)) return prev;
+        const next = new Set(prev);
+        next.delete(activeSection!);
+        return next;
+      });
+      break;
+    }
+  }, [openQuestionId, layout]);
+
+  const toggleSectionCollapsed = (sectionId: string) => {
+    setCollapsedSectionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  };
+
+  const collapseAllSections = () => {
+    setCollapsedSectionIds(new Set(sectionIdsInLayout));
+  };
+
+  const expandAllSections = () => {
+    setCollapsedSectionIds(new Set());
+  };
 
   const questionIndex = useMemo(() => {
     const map = new Map<string, number>();
@@ -358,44 +431,88 @@ export function EditCanvas({
             Add a section or question to start building.
           </p>
         ) : null}
-        {layout.map((item) =>
-          item.type === "section" ? (
-            <div
-              key={`outline-${item.id}`}
-              className="px-2.5 py-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-gitter-muted-2"
-            >
-              {sectionById.get(item.id)?.title || "Untitled section"}
-            </div>
-          ) : (
-            <button
-              key={`outline-q-${item.id}`}
-              type="button"
-              onClick={() => onOpenQuestionIdChange(item.id)}
-              className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-gitter-ink-soft hover:bg-[#f1f5f9] ${
-                openQuestionId === item.id ? "bg-[#f1f5f9]" : "bg-transparent"
-              }`}
-            >
-              <span className="min-w-7 font-mono text-xs text-gitter-blue">{item.id}</span>
-              <span className="flex-1 truncate">
-                {questions.find((question) => question.id === item.id)?.prompt ??
-                  "Question"}
-              </span>
-              {issueQuestionIds.has(item.id) ? (
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full bg-[#c0352b]"
-                  title="Needs attention"
-                />
-              ) : null}
-            </button>
-          ),
-        )}
+        {(() => {
+          let outlineSection: string | null = null;
+          return layout.map((item) => {
+            if (item.type === "section") {
+              outlineSection = item.id;
+              const collapsed = collapsedSectionIds.has(item.id);
+              const count = questionsInSection(item.id).length;
+              return (
+                <button
+                  key={`outline-${item.id}`}
+                  type="button"
+                  onClick={() => toggleSectionCollapsed(item.id)}
+                  className="flex w-full items-center gap-1.5 px-2.5 py-2 text-left text-[12px] font-semibold uppercase tracking-[0.04em] text-gitter-muted-2 hover:bg-[#f1f5f9]"
+                  aria-expanded={!collapsed}
+                >
+                  <span className="inline-block w-3 text-[10px] text-gitter-muted" aria-hidden>
+                    {collapsed ? "▸" : "▾"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {sectionById.get(item.id)?.title || "Untitled section"}
+                  </span>
+                  <span className="font-mono text-[10px] font-normal normal-case tracking-normal text-gitter-muted">
+                    {count}
+                  </span>
+                </button>
+              );
+            }
+            if (outlineSection && collapsedSectionIds.has(outlineSection)) {
+              return null;
+            }
+            return (
+              <button
+                key={`outline-q-${item.id}`}
+                type="button"
+                onClick={() => onOpenQuestionIdChange(item.id)}
+                className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-gitter-ink-soft hover:bg-[#f1f5f9] ${
+                  openQuestionId === item.id ? "bg-[#f1f5f9]" : "bg-transparent"
+                }`}
+              >
+                <span className="min-w-7 font-mono text-xs text-gitter-blue">{item.id}</span>
+                <span className="flex-1 truncate">
+                  {questions.find((question) => question.id === item.id)?.prompt ??
+                    "Question"}
+                </span>
+                {issueQuestionIds.has(item.id) ? (
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full bg-[#c0352b]"
+                    title="Needs attention"
+                  />
+                ) : null}
+              </button>
+            );
+          });
+        })()}
       </aside>
 
       <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40">
         <div className="mx-auto flex max-w-[760px] flex-col gap-2">
-          <div className="mb-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
-            Tip: create a section, then drag questions under its header — or use{" "}
-            <b>Add question here</b> on the section.
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
+            <span>
+              Tip: create a section, then drag questions under its header — or use{" "}
+              <b>Add question here</b> on the section. Collapse sections to keep long
+              instruments manageable.
+            </span>
+            {sectionIdsInLayout.length > 0 ? (
+              <span className="flex shrink-0 gap-1">
+                <button
+                  type="button"
+                  onClick={collapseAllSections}
+                  className="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-gitter-blue-hover hover:bg-white/70"
+                >
+                  Collapse all
+                </button>
+                <button
+                  type="button"
+                  onClick={expandAllSections}
+                  className="h-8 rounded-lg px-2.5 text-[12.5px] font-medium text-gitter-blue-hover hover:bg-white/70"
+                >
+                  Expand all
+                </button>
+              </span>
+            ) : null}
           </div>
 
           <div className="mb-2 flex flex-col gap-3 rounded-[14px] border border-gitter-line bg-white p-8">
@@ -440,10 +557,14 @@ export function EditCanvas({
             onDrop={() => handleDropAt(0)}
           />
 
-          {layout.map((item, index) => {
+          {(() => {
+            let activeSectionId: string | null = null;
+            return layout.map((item, index) => {
             if (item.type === "section") {
+              activeSectionId = item.id;
               const section = sectionById.get(item.id);
               const childIds = questionsInSection(item.id);
+              const collapsed = collapsedSectionIds.has(item.id);
               return (
                 <div key={`section-${item.id}`} className="flex flex-col gap-2">
                   <div
@@ -454,6 +575,17 @@ export function EditCanvas({
                     }`}
                   >
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => toggleSectionCollapsed(item.id)}
+                        aria-expanded={!collapsed}
+                        aria-label={collapsed ? "Expand section" : "Collapse section"}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gitter-muted hover:bg-white/70"
+                      >
+                        <span aria-hidden className="text-[12px]">
+                          {collapsed ? "▸" : "▾"}
+                        </span>
+                      </button>
                       {!readOnly ? (
                         <span
                           draggable
@@ -493,6 +625,12 @@ export function EditCanvas({
                           <button
                             type="button"
                             onClick={() => {
+                              setCollapsedSectionIds((prev) => {
+                                if (!prev.has(item.id)) return prev;
+                                const next = new Set(prev);
+                                next.delete(item.id);
+                                return next;
+                              });
                               setAddTargetSectionId(item.id);
                               setAddOpen(true);
                             }}
@@ -510,27 +648,38 @@ export function EditCanvas({
                         </>
                       ) : null}
                     </div>
-                    <textarea
-                      value={section?.description ?? ""}
-                      onChange={(event) =>
-                        onSectionsChange(
-                          sections.map((entry) =>
-                            entry.id === item.id
-                              ? {
-                                  ...entry,
-                                  description: event.target.value || undefined,
-                                }
-                              : entry,
-                          ),
-                        )
-                      }
-                      aria-label="Section description"
-                      placeholder="Optional description — what this section is about"
-                      disabled={readOnly}
-                      rows={2}
-                      className="mt-2 w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
-                    />
-                    {childIds.length === 0 ? (
+                    {!collapsed ? (
+                      <textarea
+                        value={section?.description ?? ""}
+                        onChange={(event) =>
+                          onSectionsChange(
+                            sections.map((entry) =>
+                              entry.id === item.id
+                                ? {
+                                    ...entry,
+                                    description: event.target.value || undefined,
+                                  }
+                                : entry,
+                            ),
+                          )
+                        }
+                        aria-label="Section description"
+                        placeholder="Optional description — what this section is about"
+                        disabled={readOnly}
+                        rows={2}
+                        className="mt-2 w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
+                      />
+                    ) : null}
+                    {collapsed ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSectionCollapsed(item.id)}
+                        className="mt-2 text-left text-[12.5px] text-gitter-muted hover:text-gitter-blue-hover"
+                      >
+                        {childIds.length} question{childIds.length === 1 ? "" : "s"} ·
+                        click to expand
+                      </button>
+                    ) : childIds.length === 0 ? (
                       <div
                         onDragOver={(event) => {
                           event.preventDefault();
@@ -562,6 +711,10 @@ export function EditCanvas({
                   />
                 </div>
               );
+            }
+
+            if (activeSectionId && collapsedSectionIds.has(activeSectionId)) {
+              return null;
             }
 
             const qIndex = questionIndex.get(item.id) ?? -1;
@@ -611,7 +764,8 @@ export function EditCanvas({
                 ) : null}
               </div>
             );
-          })}
+          });
+          })()}
 
           {!readOnly ? (
             <div className="mt-4 flex flex-wrap gap-2.5">

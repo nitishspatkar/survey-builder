@@ -8,6 +8,7 @@ import {
   parseInstrumentText,
   type InstrumentImportWarning,
 } from "./parse-instrument-text";
+import { simplifyFormsStyleSections } from "./simplify-forms-sections";
 
 export type CreateSurveyFromInstrumentResult = {
   survey: SurveyRecord;
@@ -83,20 +84,36 @@ export function createSurveyFromInstrumentText(input: {
   const title = (input.titleOverride?.trim() || parsed.title).trim() || "Imported survey";
   const id = allocateSurveyId(input.id?.trim() || title);
 
-  const draftBase = {
+  const simplified = simplifyFormsStyleSections({
     id,
     title,
     description: parsed.description,
-    status: "draft" as const,
-    supportedModes: ["all", "single", "section"] as const,
+    status: "draft",
+    supportedModes: ["all", "single", "section"],
     questions: parsed.questions,
     sections: parsed.sections,
     layout: parsed.layout,
+    branching: parsed.branching,
     settings: normalizeSurveySettings(parsed.settings, ["all", "single", "section"]),
+  });
+
+  const draftBase = {
+    id,
+    title,
+    description: simplified.survey.description,
+    status: "draft" as const,
+    supportedModes: ["all", "single", "section"] as const,
+    questions: simplified.survey.questions,
+    sections: simplified.survey.sections,
+    layout: simplified.survey.layout,
+    settings: normalizeSurveySettings(
+      simplified.survey.settings,
+      ["all", "single", "section"],
+    ),
   };
 
-  const warnings = [...parsed.warnings];
-  let branching = parsed.branching;
+  const warnings = [...parsed.warnings, ...simplified.warnings];
+  let branching = simplified.survey.branching;
   const pruned = pruneBranching({
     ...draftBase,
     supportedModes: [...draftBase.supportedModes],

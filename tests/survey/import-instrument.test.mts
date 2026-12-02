@@ -50,12 +50,73 @@ test("parseInstrumentText detects title, sections, and choice questions", () => 
 test("createSurveyFromInstrumentText persists a draft survey", () => {
   resetSurveyCatalogStoreForTests();
   const text = readFileSync(fixturePath, "utf8");
+  const parsed = parseInstrumentText(text);
   const { survey, warnings } = createSurveyFromInstrumentText({ text });
 
   assert.equal(survey.status, "draft");
   assert.ok(survey.questions.length >= 20);
-  assert.ok(survey.sections && survey.sections.length >= 10);
-  assert.ok(warnings.length >= 1);
+  assert.ok(survey.sections && survey.sections.length >= 1);
+  // Forms-style empty intro/end + consecutive Yes/No gates are collapsed.
+  assert.ok((survey.sections?.length ?? 0) < parsed.sections.length);
+  assert.ok(
+    survey.sections?.some((section) => /screening/i.test(section.title)),
+  );
+  assert.ok(
+    warnings.some((warning) => /collapsed|merged/i.test(warning.message)),
+  );
+  assert.ok(/research project/i.test(survey.description));
+});
+
+test("createSurveyFromInstrumentText collapses Forms-style scaffolding", () => {
+  resetSurveyCatalogStoreForTests();
+  const { survey, warnings } = createSurveyFromInstrumentText({
+    text: `
+Title: Forms Collapse
+
+Section 1: Introduction
+Welcome to the study. Please answer honestly.
+
+Section 2: Confirmation of consent
+Do you consent to participate?* (single select)
+Yes → continue to Section 3
+No → continue to Section 5
+
+Section 3: Are you the right kind of Participant?
+Have you used an AI-assisted IDE in the last 12 months?* (single select)
+Yes → continue to Section 4
+No → continue to Section 5
+
+Section 4: Main
+How often do you ship?* (single select)
+Weekly
+Monthly
+
+Section 5: Thanks
+Thank you for your time.
+`,
+  });
+
+  assert.equal(survey.questions.length, 3);
+  assert.ok(survey.sections);
+  assert.ok(survey.sections.length <= 3);
+  assert.ok(survey.sections.some((section) => /screening/i.test(section.title)));
+  assert.ok(!survey.sections.some((section) => /introduction/i.test(section.title)));
+  assert.ok(!survey.sections.some((section) => /thanks/i.test(section.title)));
+  assert.ok(/welcome to the study/i.test(survey.description));
+
+  const screeningQuestions = survey.questions.filter(
+    (question) =>
+      question.sectionId ===
+      survey.sections?.find((section) => /screening/i.test(section.title))?.id,
+  );
+  assert.equal(screeningQuestions.length, 2);
+
+  const noRule = survey.branching
+    .flatMap((entry) => entry.rules)
+    .find((rule) => rule.when.conditions[0]?.value === "No");
+  assert.ok(noRule);
+  assert.equal(noRule?.destination.kind, "end");
+  assert.ok(warnings.some((warning) => /collapsed|merged/i.test(warning.message)));
 });
 
 test("parseInstrumentText handles a minimal pasted instrument", () => {
