@@ -24,6 +24,7 @@ import {
   isFileUploadAnswer,
   type UploadedFileRef,
 } from "@/lib/survey/uploads/constants";
+import { MarkdownContent } from "@/components/markdown/markdown-content";
 
 type SurveyRunnerProps = {
   survey: SurveyRecord;
@@ -965,9 +966,10 @@ export function SurveyRunner({
                     <h1 className="m-0 text-[34px] font-semibold tracking-[-0.025em] leading-[1.15]">
                       {survey.title}
                     </h1>
-                    <p className="m-0 whitespace-pre-line text-[17px] leading-[1.65] text-gitter-muted-2">
-                      {survey.description}
-                    </p>
+                    <MarkdownContent
+                      value={survey.description}
+                      className="text-[17px] leading-[1.65] text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-3"
+                    />
                   </div>
                   <div className="flex flex-wrap gap-5 text-sm text-gitter-muted">
                     <span>About {minutes} minutes</span>
@@ -1121,9 +1123,10 @@ export function SurveyRunner({
                                 </>
                               ) : null}
                               {group.description ? (
-                                <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-6 text-gitter-muted-2">
-                                  {group.description}
-                                </p>
+                                <MarkdownContent
+                                  value={group.description}
+                                  className="mt-2 text-[15px] leading-6 text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-2.5"
+                                />
                               ) : null}
                             </div>
                           ) : null}
@@ -1183,9 +1186,10 @@ export function SurveyRunner({
                             </>
                           ) : null}
                           {currentSection.description ? (
-                            <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-6 text-gitter-muted-2">
-                              {currentSection.description}
-                            </p>
+                            <MarkdownContent
+                              value={currentSection.description}
+                              className="mt-2 text-[15px] leading-6 text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-2.5"
+                            />
                           ) : null}
                         </div>
                       ) : null}

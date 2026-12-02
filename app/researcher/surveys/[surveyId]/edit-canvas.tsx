@@ -20,6 +20,7 @@ import {
   moveLayoutItem,
 } from "@/lib/survey/layout";
 import { createEmptyQuestion } from "@/lib/survey/survey-draft";
+import { MarkdownToolbarField } from "@/components/markdown/markdown-toolbar-field";
 
 type EditCanvasProps = {
   title: string;
@@ -523,14 +524,14 @@ export function EditCanvas({
               disabled={readOnly}
               className="w-full border-0 p-1 text-[28px] font-semibold tracking-[-0.02em] text-gitter-ink outline-none disabled:bg-transparent"
             />
-            <textarea
+            <MarkdownToolbarField
               value={description}
-              onChange={(event) => onDescriptionChange(event.target.value)}
-              rows={3}
-              aria-label="Introduction"
+              onChange={onDescriptionChange}
+              rows={5}
+              ariaLabel="Introduction"
               placeholder="Introduction shown to participants"
               disabled={readOnly}
-              className="w-full resize-y border-0 text-[15px] leading-6 text-gitter-muted-2 outline-none disabled:bg-transparent"
+              textareaClassName="w-full resize-y border-0 bg-transparent px-1 py-1 text-[15px] leading-6 text-gitter-muted-2 outline-none disabled:bg-transparent"
             />
           </div>
 
@@ -649,26 +650,28 @@ export function EditCanvas({
                       ) : null}
                     </div>
                     {!collapsed ? (
-                      <textarea
-                        value={section?.description ?? ""}
-                        onChange={(event) =>
-                          onSectionsChange(
-                            sections.map((entry) =>
-                              entry.id === item.id
-                                ? {
-                                    ...entry,
-                                    description: event.target.value || undefined,
-                                  }
-                                : entry,
-                            ),
-                          )
-                        }
-                        aria-label="Section description"
-                        placeholder="Optional description — what this section is about"
-                        disabled={readOnly}
-                        rows={2}
-                        className="mt-2 w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
-                      />
+                      <div className="mt-2">
+                        <MarkdownToolbarField
+                          value={section?.description ?? ""}
+                          onChange={(next) =>
+                            onSectionsChange(
+                              sections.map((entry) =>
+                                entry.id === item.id
+                                  ? {
+                                      ...entry,
+                                      description: next || undefined,
+                                    }
+                                  : entry,
+                              ),
+                            )
+                          }
+                          ariaLabel="Section description"
+                          placeholder="Optional description — what this section is about"
+                          disabled={readOnly}
+                          rows={3}
+                          textareaClassName="w-full resize-y rounded-[10px] border border-[#d7e3f4] bg-white/80 px-3 py-2 text-[13.5px] leading-5 text-gitter-ink-soft outline-none focus:border-gitter-blue disabled:opacity-80"
+                        />
+                      </div>
                     ) : null}
                     {collapsed ? (
                       <button
