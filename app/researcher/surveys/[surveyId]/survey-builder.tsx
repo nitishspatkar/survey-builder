@@ -474,11 +474,39 @@ function QuestionCard({
             </label>
           ) : null}
 
+          {question.type === "single_choice" ? (
+            <label className="inline-flex items-center gap-2.5 text-sm">
+              <input
+                type="checkbox"
+                checked={question.display === "toggle"}
+                onChange={(event) => {
+                  if (event.target.checked) {
+                    const options =
+                      question.options.filter((option) => option.trim()).length === 2
+                        ? question.options.map((option) => option.trim()).filter(Boolean)
+                        : ["No", "Yes"];
+                    onChange({
+                      ...question,
+                      display: "toggle",
+                      allowOther: false,
+                      options,
+                    });
+                    return;
+                  }
+                  onChange({ ...question, display: "list" });
+                }}
+                className="h-4 w-4 accent-gitter-blue"
+              />
+              Show as toggle (exactly two options, e.g. No / Yes)
+            </label>
+          ) : null}
+
           {question.type === "single_choice" || question.type === "multiple_choice" ? (
             <label className="inline-flex items-center gap-2.5 text-sm">
               <input
                 type="checkbox"
                 checked={Boolean(question.allowOther)}
+                disabled={question.type === "single_choice" && question.display === "toggle"}
                 onChange={(event) =>
                   onChange({ ...question, allowOther: event.target.checked })
                 }

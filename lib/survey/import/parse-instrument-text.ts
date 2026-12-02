@@ -6,6 +6,7 @@ import type {
 } from "@/lib/survey/catalog";
 import { DEFAULT_SURVEY_SETTINGS, type SurveySettings } from "@/lib/survey/settings";
 import { deriveLayout } from "@/lib/survey/layout";
+import { looksLikeBinaryYesNo } from "@/lib/survey/toggle-choice";
 
 export type InstrumentImportWarning = {
   severity: "info" | "warning";
@@ -588,13 +589,17 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
           maxSelections: parsed.maxSelections,
         };
       } else if (parsed.type === "single_choice") {
+        const options =
+          parsed.options.length > 0
+            ? parsed.options.map((o) => parseBranchFromOption(o).optionValue)
+            : ["Yes", "No"];
         question = {
           id,
           type: "single_choice",
           prompt: parsed.prompt,
           required: parsed.required,
           sectionId,
-          options: parsed.options.length > 0 ? parsed.options.map((o) => parseBranchFromOption(o).optionValue) : ["Yes", "No"],
+          options,
           allowOther: parsed.allowOther,
         };
       } else if (parsed.type === "short_text") {
@@ -632,6 +637,13 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
         }
         if (parsed.allowOther) {
           question.allowOther = true;
+        }
+        if (
+          question.type === "single_choice" &&
+          !question.allowOther &&
+          looksLikeBinaryYesNo(question.options)
+        ) {
+          question.display = "toggle";
         }
       }
 

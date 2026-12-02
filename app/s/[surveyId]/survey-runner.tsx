@@ -29,6 +29,10 @@ import {
   applyProgressiveReveal,
   resolveSectionRevealMode,
 } from "@/lib/survey/progressive-reveal";
+import {
+  isToggleSingleChoice,
+  resolveToggleOptions,
+} from "@/lib/survey/toggle-choice";
 
 type SurveyRunnerProps = {
   survey: SurveyRecord;
@@ -165,7 +169,76 @@ function QuestionField({
         </div>
       </legend>
 
-      {question.type === "single_choice" ? (
+      {question.type === "single_choice" && isToggleSingleChoice(question) ? (
+        (() => {
+          const toggle = resolveToggleOptions(question.options)!;
+          const selected =
+            typeof value === "string" && (value === toggle.on || value === toggle.off)
+              ? value
+              : null;
+          const switchedOn = selected === toggle.on;
+          return (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => onChange(toggle.off)}
+                  className={`min-h-11 rounded-lg px-2 text-[15px] font-medium ${
+                    selected === toggle.off
+                      ? "text-gitter-ink"
+                      : "text-gitter-muted hover:text-gitter-ink-soft"
+                  }`}
+                >
+                  {toggle.off}
+                </button>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={switchedOn}
+                  aria-label={question.prompt}
+                  onClick={() =>
+                    onChange(
+                      selected == null
+                        ? toggle.on
+                        : switchedOn
+                          ? toggle.off
+                          : toggle.on,
+                    )
+                  }
+                  className={`relative h-10 w-[58px] shrink-0 rounded-full transition-colors ${
+                    switchedOn ? "bg-gitter-blue" : "bg-[#cbd5e1]"
+                  } ${selected == null ? "ring-2 ring-gitter-blue-ring" : ""}`}
+                >
+                  <span
+                    aria-hidden
+                    className={`absolute top-1 left-1 h-8 w-8 rounded-full bg-white shadow transition-transform ${
+                      switchedOn ? "translate-x-[22px]" : "translate-x-0"
+                    }`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange(toggle.on)}
+                  className={`min-h-11 rounded-lg px-2 text-[15px] font-medium ${
+                    selected === toggle.on
+                      ? "text-gitter-blue-hover"
+                      : "text-gitter-muted hover:text-gitter-ink-soft"
+                  }`}
+                >
+                  {toggle.on}
+                </button>
+              </div>
+              {selected == null ? (
+                <p className="m-0 text-[13.5px] text-gitter-muted">
+                  Switch on for “{toggle.on}”, or choose “{toggle.off}”.
+                </p>
+              ) : null}
+            </div>
+          );
+        })()
+      ) : null}
+
+      {question.type === "single_choice" && !isToggleSingleChoice(question) ? (
         <div className="flex flex-col gap-2.5">
           {choiceOptions.map((option) => {
             const on = value === option;

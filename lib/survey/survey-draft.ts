@@ -247,3 +247,14 @@ export function createEmptyQuestion(
       };
   }
 }
+
+export function createToggleQuestion(id: string): SurveyQuestion {
+  return {
+    id,
+    type: "single_choice",
+    prompt: "Would you be willing to continue?",
+    required: true,
+    options: ["No", "Yes"],
+    display: "toggle",
+  };
+}

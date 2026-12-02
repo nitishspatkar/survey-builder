@@ -27,6 +27,11 @@ export type SingleChoiceQuestion = QuestionBase & {
   type: "single_choice";
   options: string[];
   allowOther?: boolean;
+  /**
+   * "toggle" renders a two-option Yes/No-style control instead of a radio list.
+   * Requires exactly two options (Other is ignored while toggle is active).
+   */
+  display?: "list" | "toggle";
 };
 
 export type MultipleChoiceQuestion = QuestionBase & {

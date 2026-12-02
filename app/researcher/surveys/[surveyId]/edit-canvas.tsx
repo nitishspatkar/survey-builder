@@ -19,8 +19,9 @@ import {
   applyLayoutToQuestions,
   moveLayoutItem,
 } from "@/lib/survey/layout";
-import { createEmptyQuestion } from "@/lib/survey/survey-draft";
+import { createEmptyQuestion, createToggleQuestion } from "@/lib/survey/survey-draft";
 import { MarkdownToolbarField } from "@/components/markdown/markdown-toolbar-field";
+import type { SurveyQuestion as EditableSurveyQuestion } from "@/lib/survey/catalog";
 
 type EditCanvasProps = {
   title: string;
@@ -282,8 +283,10 @@ export function EditCanvas({
     commitLayout(next);
   };
 
-  const addQuestion = (type: QuestionType, sectionId?: string) => {
-    const created = createEmptyQuestion(type, nextQuestionId);
+  const insertQuestion = (
+    created: EditableSurveyQuestion,
+    sectionId?: string,
+  ) => {
     const withSection = sectionId ? { ...created, sectionId } : created;
     const item: SurveyLayoutItem = { type: "question", id: created.id };
     const nextQuestions = [...questions, withSection];
@@ -311,6 +314,14 @@ export function EditCanvas({
     onOpenQuestionIdChange(created.id);
     closeAddPicker();
     showToast("Question added — edit it, then click Done.");
+  };
+
+  const addQuestion = (type: QuestionType, sectionId?: string) => {
+    insertQuestion(createEmptyQuestion(type, nextQuestionId), sectionId);
+  };
+
+  const addToggleQuestion = (sectionId?: string) => {
+    insertQuestion(createToggleQuestion(nextQuestionId), sectionId);
   };
 
   const addSection = () => {
@@ -864,6 +875,13 @@ export function EditCanvas({
               </button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => addToggleQuestion(addTargetSectionId ?? undefined)}
+                className="rounded-[10px] border border-[#cddcff] bg-gitter-blue-soft/50 px-3 py-3 text-left text-sm font-medium text-gitter-blue-hover hover:border-gitter-blue hover:bg-gitter-blue-soft"
+              >
+                Toggle (Yes/No)
+              </button>
               {QUESTION_TYPES.map((type) => (
                 <button
                   key={type.value}
