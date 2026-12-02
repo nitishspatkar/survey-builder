@@ -88,6 +88,62 @@ function isLikelyQuestionPrompt(text: string): boolean {
   return false;
 }
 
+/** Option / branch lines that Word/Google often emit without bullets. */
+function looksLikeOptionLine(text: string, question?: ParsedQuestion | null): boolean {
+  const trimmed = text.trim();
+  if (!trimmed || SECTION_RE.test(trimmed) || TITLE_RE.test(trimmed)) {
+    return false;
+  }
+  if (STANDALONE_BRANCH_RE.test(trimmed) || BRANCH_RE.test(trimmed)) {
+    return true;
+  }
+  if (OTHER_OPTION_RE.test(trimmed)) {
+    return true;
+  }
+  if (LIKERT_OPTION_RE.test(trimmed)) {
+    return true;
+  }
+  if (/^(yes|no)\b/i.test(trimmed) && trimmed.length < 80) {
+    return true;
+  }
+  // Don't steal real follow-up prompts as options.
+  if (isLikelyQuestionPrompt(trimmed)) {
+    return false;
+  }
+  const choiceContext =
+    !question ||
+    question.type === "single_choice" ||
+    question.type === "multiple_choice" ||
+    question.type === "likert" ||
+    question.options.length > 0;
+  // Short answer-like lines without question marks, after a choice prompt.
+  if (
+    choiceContext &&
+    trimmed.length <= 140 &&
+    !trimmed.includes("?") &&
+    !TYPE_ANNOTATION_RE.test(trimmed) &&
+    !/^(in this section|imagine|please|this survey|participation|definitions?)\b/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function appendOption(question: ParsedQuestion, raw: string): void {
+  const { optionValue, hint } = parseBranchFromOption(raw);
+  if (OTHER_OPTION_RE.test(optionValue)) {
+    question.allowOther = true;
+  } else if (optionValue) {
+    // Store cleaned label (branch arrows stripped) so prompts stay clean.
+    question.options.push(optionValue);
+  }
+  if (hint) {
+    question.branchHints.push(hint);
+  }
+}
+
 function startQuestionFromText(
   text: string,
 ): ParsedQuestion {
@@ -204,21 +260,31 @@ function looksLikeLikertOptions(options: string[]): {
 
 function finalizeQuestion(draft: ParsedQuestion): ParsedQuestion {
   const cleanedOptions: string[] = [];
+  // Hints were collected while parsing options; avoid re-duplicating from option text.
   const branchHints: BranchHint[] = [...draft.branchHints];
   let allowOther = draft.allowOther;
 
   for (const option of draft.options) {
-    const { optionValue, hint } = parseBranchFromOption(option);
+    const { optionValue } = parseBranchFromOption(option);
     if (OTHER_OPTION_RE.test(optionValue)) {
       allowOther = true;
       continue;
     }
-    if (hint) {
-      branchHints.push(hint);
-    }
-    if (optionValue) {
+    if (optionValue && !cleanedOptions.includes(optionValue)) {
       cleanedOptions.push(optionValue);
     }
+  }
+
+  // Deduplicate branch hints (same option → same target).
+  const uniqueHints: BranchHint[] = [];
+  const seenHints = new Set<string>();
+  for (const hint of branchHints) {
+    const key = `${hint.optionValue}::${hint.target.kind}:${
+      hint.target.kind === "section" ? hint.target.number : "end"
+    }`;
+    if (seenHints.has(key)) continue;
+    seenHints.add(key);
+    uniqueHints.push(hint);
   }
 
   let type = draft.type;
@@ -253,7 +319,7 @@ function finalizeQuestion(draft: ParsedQuestion): ParsedQuestion {
     type,
     options: type === "likert" ? [] : cleanedOptions,
     allowOther,
-    branchHints,
+    branchHints: uniqueHints,
     scaleMin,
     scaleMax,
     minLabel,
@@ -377,21 +443,31 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
 
       // Option under current question
       if (currentQuestion) {
-        const { optionValue, hint } = parseBranchFromOption(bullet);
-        if (OTHER_OPTION_RE.test(optionValue)) {
-          currentQuestion.allowOther = true;
-        } else {
-          currentQuestion.options.push(bullet);
-        }
-        if (hint) {
-          currentQuestion.branchHints.push(hint);
-        }
+        appendOption(currentQuestion, bullet);
         collectingIntro = false;
         continue;
       }
 
       // Orphan bullet after questions — treat as soft note on section intro.
       activeSection.introLines.push(bullet);
+      continue;
+    }
+
+    // Plain option / branch lines after a question (Word/Google often drop bullets).
+    if (currentQuestion && looksLikeOptionLine(line, currentQuestion)) {
+      const standalone = line.match(STANDALONE_BRANCH_RE);
+      if (standalone) {
+        const target = standalone[2]
+          ? ({ kind: "end" } as const)
+          : ({ kind: "section", number: Number(standalone[1]) } as const);
+        currentQuestion.branchHints.push({
+          optionValue: currentQuestion.options[currentQuestion.options.length - 1] ?? "Yes",
+          target,
+        });
+      } else {
+        appendOption(currentQuestion, line);
+      }
+      collectingIntro = false;
       continue;
     }
 
@@ -403,10 +479,17 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
       continue;
     }
 
-    // Non-bullet prose
-    if (currentQuestion && currentQuestion.options.length === 0) {
-      // Could be multi-line prompt continuation — append sparingly
-      if (line.length < 160 && !SECTION_RE.test(line)) {
+    // Multi-line prompt continuation only before options start.
+    if (
+      currentQuestion &&
+      currentQuestion.options.length === 0 &&
+      currentQuestion.branchHints.length === 0
+    ) {
+      if (
+        line.length < 160 &&
+        !SECTION_RE.test(line) &&
+        !looksLikeOptionLine(line, currentQuestion)
+      ) {
         currentQuestion.prompt = `${currentQuestion.prompt} ${line}`.trim();
         continue;
       }

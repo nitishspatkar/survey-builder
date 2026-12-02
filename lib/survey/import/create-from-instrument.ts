@@ -1,3 +1,4 @@
+import type { QuestionBranching } from "@/lib/survey/branching";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import { upsertSurveyRecord } from "@/lib/survey/catalog-store";
 import { allocateSurveyId } from "@/lib/survey/create-survey";
@@ -13,6 +14,66 @@ export type CreateSurveyFromInstrumentResult = {
   warnings: InstrumentImportWarning[];
 };
 
+function pruneBranching(survey: SurveyRecord): {
+  branching: QuestionBranching[];
+  changed: boolean;
+} {
+  const questionIds = new Set(survey.questions.map((question) => question.id));
+  const sectionIds = new Set((survey.sections ?? []).map((section) => section.id));
+  let changed = false;
+  const branching: QuestionBranching[] = [];
+
+  for (const entry of survey.branching) {
+    if (!questionIds.has(entry.questionId)) {
+      changed = true;
+      continue;
+    }
+    const rules = [];
+    for (const rule of entry.rules) {
+      const dest = rule.destination;
+      if (dest.kind === "question") {
+        if (!questionIds.has(dest.questionId)) {
+          changed = true;
+          continue;
+        }
+        rules.push(rule);
+        continue;
+      }
+      if (dest.kind === "section") {
+        const known =
+          sectionIds.has(dest.sectionId) ||
+          survey.questions.some((question) => question.sectionId === dest.sectionId);
+        if (!known) {
+          changed = true;
+          continue;
+        }
+        const hasQuestions = survey.questions.some(
+          (question) => question.sectionId === dest.sectionId,
+        );
+        if (!hasQuestions) {
+          // Thank-you / end screens often have no questions — treat as survey end.
+          changed = true;
+          rules.push({
+            ...rule,
+            destination: { kind: "end" as const },
+          });
+          continue;
+        }
+        rules.push(rule);
+        continue;
+      }
+      rules.push(rule);
+    }
+    if (rules.length === 0 && !entry.defaultDestination) {
+      changed = true;
+      continue;
+    }
+    branching.push({ ...entry, rules });
+  }
+
+  return { branching, changed };
+}
+
 export function createSurveyFromInstrumentText(input: {
   text: string;
   titleOverride?: string;
@@ -22,69 +83,87 @@ export function createSurveyFromInstrumentText(input: {
   const title = (input.titleOverride?.trim() || parsed.title).trim() || "Imported survey";
   const id = allocateSurveyId(input.id?.trim() || title);
 
-  const draft = {
+  const draftBase = {
     id,
     title,
     description: parsed.description,
     status: "draft" as const,
     supportedModes: ["all", "single", "section"] as const,
     questions: parsed.questions,
-    branching: parsed.branching,
     sections: parsed.sections,
     layout: parsed.layout,
     settings: normalizeSurveySettings(parsed.settings, ["all", "single", "section"]),
   };
 
+  const warnings = [...parsed.warnings];
+  let branching = parsed.branching;
+  const pruned = pruneBranching({
+    ...draftBase,
+    supportedModes: [...draftBase.supportedModes],
+    branching,
+  });
+  branching = pruned.branching;
+  if (pruned.changed) {
+    warnings.push({
+      severity: "info",
+      message:
+        "Adjusted some imported branch targets (unknown/empty sections were mapped to end or removed).",
+    });
+  }
+
   const validation = validateSurveyDraft({
-    ...draft,
-    supportedModes: [...draft.supportedModes],
+    ...draftBase,
+    supportedModes: [...draftBase.supportedModes],
+    branching,
   });
 
-  const warnings = [...parsed.warnings];
-  if (!validation.ok || !validation.survey) {
-    for (const issue of validation.issues) {
-      warnings.push({
-        severity: issue.severity === "error" ? "warning" : "info",
-        message: `Import cleanup: ${issue.message}`,
-      });
-    }
-    // Persist a best-effort draft even if branching validation warns/errors —
-    // strip invalid branching so the researcher can open and fix in the builder.
-    const safeSurvey: SurveyRecord = {
-      id,
-      title,
-      description: parsed.description,
-      status: "draft",
-      supportedModes: ["all", "single", "section"],
-      questions: parsed.questions,
-      branching: [],
-      sections: parsed.sections,
-      layout: parsed.layout,
-      settings: draft.settings,
+  if (validation.ok && validation.survey) {
+    return {
+      survey: upsertSurveyRecord(validation.survey),
+      warnings,
     };
-    const retry = validateSurveyDraft({
-      ...safeSurvey,
-      settings: draft.settings,
+  }
+
+  for (const issue of validation.issues) {
+    warnings.push({
+      severity: issue.severity === "error" ? "warning" : "info",
+      message: `Import cleanup: ${issue.message}`,
     });
-    if (!retry.ok || !retry.survey) {
-      throw new Error(
-        retry.issues.find((issue) => issue.severity === "error")?.message ??
-          "Imported document could not be turned into a survey.",
-      );
-    }
+  }
+
+  // Keep as many rules as possible: drop only branching that still fails validation.
+  const branchingErrors = validation.issues.filter(
+    (issue) =>
+      issue.severity === "error" &&
+      /branch|rule|destination|unreachable|loop/i.test(issue.message),
+  );
+  const safeSurvey: SurveyRecord = {
+    ...draftBase,
+    supportedModes: ["all", "single", "section"],
+    branching: branchingErrors.length > 0 ? [] : branching,
+    settings: draftBase.settings,
+  };
+  if (branchingErrors.length > 0) {
     warnings.push({
       severity: "warning",
       message:
         "Some branching rules were cleared because they did not validate. Re-add them in the Logic map if needed.",
     });
-    return {
-      survey: upsertSurveyRecord(retry.survey),
-      warnings,
-    };
+  }
+
+  const retry = validateSurveyDraft({
+    ...safeSurvey,
+    settings: draftBase.settings,
+  });
+  if (!retry.ok || !retry.survey) {
+    throw new Error(
+      retry.issues.find((issue) => issue.severity === "error")?.message ??
+        "Imported document could not be turned into a survey.",
+    );
   }
 
   return {
-    survey: upsertSurveyRecord(validation.survey),
+    survey: upsertSurveyRecord(retry.survey),
     warnings,
   };
 }

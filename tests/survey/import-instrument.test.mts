@@ -86,3 +86,98 @@ Intro text for the main block.
   assert.equal(parsed.questions[2]?.type, "long_text");
   assert.ok(parsed.branching.some((item) => item.questionId === parsed.questions[0]?.id));
 });
+
+test("parseInstrumentText recovers options and branching without bullets", () => {
+  const parsed = parseInstrumentText(`
+Title: Demo Import
+
+Section 1: Screener
+Do you consent to participate?* (single-select)
+Yes → continue to Section 2
+No → end
+
+Section 2: Practices
+How frequently do you deal with reviews?* (single select)
+Never
+Rarely (a few times per year)
+Occasionally (monthly)
+Regularly (weekly)
+
+Which channels apply?* (select all that apply)
+App store
+Issue tracker
+Other:
+
+Section 3: Thanks
+`);
+
+  assert.equal(parsed.questions.length, 3);
+  const consent = parsed.questions[0];
+  assert.equal(consent?.type, "single_choice");
+  assert.ok(!/continue to section/i.test(consent?.prompt ?? ""));
+  if (consent?.type === "single_choice") {
+    assert.deepEqual(consent.options, ["Yes", "No"]);
+  }
+
+  const frequency = parsed.questions[1];
+  assert.equal(frequency?.type, "single_choice");
+  if (frequency?.type === "single_choice") {
+    assert.equal(frequency.options.length, 4);
+    assert.ok(frequency.options.includes("Never"));
+  }
+
+  const channels = parsed.questions[2];
+  assert.equal(channels?.type, "multiple_choice");
+  if (channels?.type === "multiple_choice") {
+    assert.equal(channels.allowOther, true);
+    assert.ok(channels.options.includes("App store"));
+  }
+
+  const consentBranch = parsed.branching.find((item) => item.questionId === consent?.id);
+  assert.ok(consentBranch);
+  assert.ok(
+    consentBranch?.rules.some(
+      (rule) =>
+        rule.when.conditions[0]?.value === "Yes" && rule.destination.kind === "section",
+    ),
+  );
+  assert.ok(
+    consentBranch?.rules.some(
+      (rule) =>
+        rule.when.conditions[0]?.value === "No" && rule.destination.kind === "end",
+    ),
+  );
+});
+
+test("createSurveyFromInstrumentText keeps repaired branching for empty end sections", () => {
+  resetSurveyCatalogStoreForTests();
+  const { survey } = createSurveyFromInstrumentText({
+    text: `
+Title: Branch Keep
+
+Section 1: Gate
+Do you consent?* (single select)
+Yes → continue to Section 2
+No → continue to Section 3
+
+Section 2: Main
+How are you?* (single select)
+Fine
+Okay
+
+Section 3: End screen
+Thank you.
+`,
+  });
+
+  assert.ok(survey.branching.length >= 1);
+  const gate = survey.questions.find((question) => /consent/i.test(question.prompt));
+  const gateBranch = survey.branching.find((item) => item.questionId === gate?.id);
+  assert.ok(gateBranch);
+  assert.ok(
+    gateBranch?.rules.some(
+      (rule) =>
+        rule.when.conditions[0]?.value === "No" && rule.destination.kind === "end",
+    ),
+  );
+});
