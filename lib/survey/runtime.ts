@@ -14,7 +14,6 @@ import {
   UPLOAD_MAX_FILES_PER_QUESTION,
   isFileUploadAnswer,
 } from "./uploads/constants";
-import { surveyUploadExists } from "./uploads/storage";
 
 export type SurveyAnswers = Record<string, AnswerValue>;
 
@@ -227,22 +226,6 @@ export function validateSurveyAnswers(
     if (!verdict.ok) {
       errors[question.id] = verdict.message ?? "Invalid answer.";
       continue;
-    }
-
-    if (question.type === "file_upload") {
-      const files = answers[question.id];
-      if (isFileUploadAnswer(files)) {
-        for (const file of files.files) {
-          if (!surveyUploadExists(survey.id, file.fileId)) {
-            errors[question.id] =
-              "One or more uploaded files could not be found. Please upload again.";
-            break;
-          }
-        }
-        if (errors[question.id]) {
-          continue;
-        }
-      }
     }
 
     if (question.type === "single_choice" || question.type === "multiple_choice") {

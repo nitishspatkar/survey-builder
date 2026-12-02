@@ -10,6 +10,8 @@ import {
 } from "@/lib/survey/spam-guard";
 import { getConfiguredStorageProviderName } from "@/lib/survey/storage";
 import { validateSurveyAnswers, type SurveyAnswers } from "@/lib/survey/runtime";
+import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
+import { surveyUploadExists } from "@/lib/survey/uploads/storage";
 
 type SubmissionPayload = {
   answers: SurveyAnswers;
@@ -90,6 +92,31 @@ export async function POST(
         ok: false,
         message: "Validation failed.",
         errors: validation.errors,
+      },
+      { status: 400 },
+    );
+  }
+
+  const answers = payload.answers ?? {};
+  const fileErrors: Record<string, string> = {};
+  for (const question of survey.questions) {
+    if (question.type !== "file_upload") continue;
+    const value = answers[question.id];
+    if (!isFileUploadAnswer(value)) continue;
+    for (const file of value.files) {
+      if (!surveyUploadExists(survey.id, file.fileId)) {
+        fileErrors[question.id] =
+          "One or more uploaded files could not be found. Please upload again.";
+        break;
+      }
+    }
+  }
+  if (Object.keys(fileErrors).length > 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Validation failed.",
+        errors: fileErrors,
       },
       { status: 400 },
     );
