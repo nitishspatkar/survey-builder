@@ -9,6 +9,12 @@ import {
   type SurveyRecord,
   toBranchingSurveyDefinition,
 } from "./catalog";
+import {
+  UPLOAD_MAX_BYTES,
+  UPLOAD_MAX_FILES_PER_QUESTION,
+  isFileUploadAnswer,
+} from "./uploads/constants";
+import { surveyUploadExists } from "./uploads/storage";
 
 export type SurveyAnswers = Record<string, AnswerValue>;
 
@@ -111,6 +117,24 @@ function isValidQuestionAnswer(
       }
       return { ok: true };
     }
+    case "file_upload": {
+      if (!isFileUploadAnswer(value)) {
+        return { ok: false, message: "Invalid file upload answer." };
+      }
+      const maxFiles = Math.min(
+        Math.max(question.maxFiles || UPLOAD_MAX_FILES_PER_QUESTION, 1),
+        UPLOAD_MAX_FILES_PER_QUESTION,
+      );
+      if (value.files.length > maxFiles) {
+        return { ok: false, message: `You can upload at most ${maxFiles} files.` };
+      }
+      for (const file of value.files) {
+        if (file.sizeBytes <= 0 || file.sizeBytes > UPLOAD_MAX_BYTES) {
+          return { ok: false, message: "One of the uploaded files has an invalid size." };
+        }
+      }
+      return { ok: true };
+    }
     case "ranking": {
       if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
         return { ok: false, message: "Ranking answer must be an ordered list." };
@@ -203,6 +227,22 @@ export function validateSurveyAnswers(
     if (!verdict.ok) {
       errors[question.id] = verdict.message ?? "Invalid answer.";
       continue;
+    }
+
+    if (question.type === "file_upload") {
+      const files = answers[question.id];
+      if (isFileUploadAnswer(files)) {
+        for (const file of files.files) {
+          if (!surveyUploadExists(survey.id, file.fileId)) {
+            errors[question.id] =
+              "One or more uploaded files could not be found. Please upload again.";
+            break;
+          }
+        }
+        if (errors[question.id]) {
+          continue;
+        }
+      }
     }
 
     if (question.type === "single_choice" || question.type === "multiple_choice") {

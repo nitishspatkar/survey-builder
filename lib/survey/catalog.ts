@@ -80,6 +80,12 @@ export type MatrixQuestion = QuestionBase & {
   selectionMode?: "single" | "multiple";
 };
 
+export type FileUploadQuestion = QuestionBase & {
+  type: "file_upload";
+  /** Max files a participant may attach (1–3). */
+  maxFiles: number;
+};
+
 export type SurveyQuestion =
   | SingleChoiceQuestion
   | MultipleChoiceQuestion
@@ -87,7 +93,8 @@ export type SurveyQuestion =
   | TextQuestion
   | LikertQuestion
   | RankingQuestion
-  | MatrixQuestion;
+  | MatrixQuestion
+  | FileUploadQuestion;
 
 export type SurveyRecord = {
   id: string;

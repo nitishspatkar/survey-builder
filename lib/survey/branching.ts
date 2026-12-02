@@ -1,3 +1,5 @@
+import type { FileUploadAnswer } from "./uploads/constants";
+
 export type QuestionType =
   | "single_choice"
   | "multiple_choice"
@@ -6,12 +8,14 @@ export type QuestionType =
   | "long_text"
   | "numeric"
   | "ranking"
-  | "matrix";
+  | "matrix"
+  | "file_upload";
 
 export type AnswerValue =
   | string
   | number
   | string[]
+  | FileUploadAnswer
   | Record<string, string | number | string[]>
   | null
   | undefined;
@@ -118,6 +122,9 @@ function isAnswered(value: AnswerValue): boolean {
     return value.length > 0;
   }
   if (typeof value === "object") {
+    if ("files" in value && Array.isArray(value.files)) {
+      return value.files.length > 0;
+    }
     return Object.keys(value).length > 0;
   }
   return true;

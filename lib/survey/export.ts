@@ -1,6 +1,7 @@
 import * as XLSX from "xlsx";
 import type { SurveyQuestion, SurveyRecord } from "./catalog";
 import type { SurveyResponseRecord } from "./responses";
+import { isFileUploadAnswer } from "./uploads/constants";
 
 export type ExportOptions = {
   format: "csv" | "xlsx";
@@ -190,6 +191,24 @@ function columnsForQuestion(
         return cell == null ? "" : String(cell);
       },
     }));
+  }
+
+  if (question.type === "file_upload") {
+    return [
+      {
+        id: question.id,
+        label: question.prompt,
+        get: (response) => {
+          const value = response.answers[question.id];
+          if (!isFileUploadAnswer(value)) {
+            return "";
+          }
+          return value.files
+            .map((file) => `${file.originalName} (${file.fileId})`)
+            .join(" | ");
+        },
+      },
+    ];
   }
 
   return [

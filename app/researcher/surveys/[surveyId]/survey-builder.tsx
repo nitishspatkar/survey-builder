@@ -53,6 +53,7 @@ const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
   { value: "long_text", label: "Long text" },
   { value: "ranking", label: "Ranking" },
   { value: "matrix", label: "Matrix" },
+  { value: "file_upload", label: "File upload" },
 ];
 
 const OPERATOR_LABELS: Record<BranchOperator, string> = {
@@ -120,6 +121,8 @@ function operatorsFor(question: SurveyQuestion | undefined): BranchOperator[] {
         "is_answered",
         "is_not_answered",
       ];
+    case "file_upload":
+      return ["is_answered", "is_not_answered"];
     default:
       return ["equals", "not_equals", "is_answered", "is_not_answered"];
   }
@@ -655,6 +658,30 @@ function QuestionCard({
                   className="rounded-[10px] border border-gitter-line-strong px-3 py-2 text-sm"
                 />
               </label>
+            </div>
+          ) : null}
+
+          {question.type === "file_upload" ? (
+            <div className="flex flex-col gap-2">
+              <label className="flex max-w-[200px] flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
+                Max files (1–3)
+                <input
+                  type="number"
+                  min={1}
+                  max={3}
+                  value={question.maxFiles}
+                  onChange={(event) =>
+                    onChange({
+                      ...question,
+                      maxFiles: Math.min(3, Math.max(1, Number(event.target.value) || 1)),
+                    })
+                  }
+                  className="h-10 rounded-[10px] border border-gitter-line-strong px-3 text-sm"
+                />
+              </label>
+              <p className="m-0 text-[12.5px] leading-5 text-gitter-muted">
+                Participants may upload PNG, JPEG, GIF, WebP, or PDF files up to 5 MB each.
+              </p>
             </div>
           ) : null}
 

@@ -50,4 +50,9 @@ test("createEmptyQuestion covers advanced types", () => {
   assert.equal(createEmptyQuestion("likert", "q_likert").type, "likert");
   assert.equal(createEmptyQuestion("ranking", "q_rank").type, "ranking");
   assert.equal(createEmptyQuestion("matrix", "q_matrix").type, "matrix");
+  const fileQuestion = createEmptyQuestion("file_upload", "q_file");
+  assert.equal(fileQuestion.type, "file_upload");
+  if (fileQuestion.type === "file_upload") {
+    assert.equal(fileQuestion.maxFiles, 3);
+  }
 });

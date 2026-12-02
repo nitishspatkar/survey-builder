@@ -7,6 +7,7 @@ import { statusLabel, statusTone } from "@/components/gitter/brand";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import type { SurveyResponseRecord } from "@/lib/survey/responses";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
+import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
 import { ExportDialog } from "./export-dialog";
 
 type ResponsesWorkspaceProps = {
@@ -18,6 +19,9 @@ type ResponsesWorkspaceProps = {
 function formatAnswer(value: unknown): string | null {
   if (value == null || value === "") {
     return null;
+  }
+  if (isFileUploadAnswer(value)) {
+    return value.files.map((file) => file.originalName).join("\n");
   }
   if (Array.isArray(value)) {
     return value.map(String).join("\n");
@@ -226,7 +230,8 @@ export function ResponsesWorkspace({
             <div className="flex-1 overflow-auto px-7 py-2">
               {survey.questions.map((question) => {
                 const shown = visible.has(question.id);
-                const answer = formatAnswer(selected.answers[question.id]);
+                const rawAnswer = selected.answers[question.id];
+                const answer = formatAnswer(rawAnswer);
                 const other = formatAnswer(selected.answers[`${question.id}__other`]);
                 let display = answer;
                 let muted = false;
@@ -239,6 +244,10 @@ export function ResponsesWorkspace({
                 } else if (other) {
                   display = `${answer}\n(${other})`;
                 }
+                const files =
+                  question.type === "file_upload" && shown && isFileUploadAnswer(rawAnswer)
+                    ? rawAnswer.files
+                    : null;
                 return (
                   <div
                     key={question.id}
@@ -248,13 +257,31 @@ export function ResponsesWorkspace({
                       <span className="font-mono text-gitter-blue">{question.id}</span>{" "}
                       {question.prompt}
                     </div>
-                    <div
-                      className={`whitespace-pre-line text-[15px] leading-6 ${
-                        muted ? "text-[#94a3b8]" : "text-gitter-ink"
-                      }`}
-                    >
-                      {display}
-                    </div>
+                    {files ? (
+                      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                        {files.map((file) => (
+                          <li key={file.fileId}>
+                            <a
+                              href={`/api/surveys/${survey.id}/files/${file.fileId}`}
+                              className="text-[15px] text-gitter-blue hover:underline"
+                            >
+                              {file.originalName}
+                            </a>
+                            <span className="ml-2 text-[12.5px] text-gitter-muted">
+                              {Math.max(1, Math.round(file.sizeBytes / 1024))} KB
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div
+                        className={`whitespace-pre-line text-[15px] leading-6 ${
+                          muted ? "text-[#94a3b8]" : "text-gitter-ink"
+                        }`}
+                      >
+                        {display}
+                      </div>
+                    )}
                   </div>
                 );
               })}

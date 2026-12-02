@@ -55,6 +55,7 @@ const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
   { value: "long_text", label: "Long text" },
   { value: "ranking", label: "Ranking" },
   { value: "matrix", label: "Matrix" },
+  { value: "file_upload", label: "File upload" },
 ];
 
 const DRAG_MIME = "application/x-gitter-layout";

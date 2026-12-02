@@ -19,6 +19,11 @@ import {
   withSurveySettings,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
+import {
+  UPLOAD_MAX_FILES_PER_QUESTION,
+  isFileUploadAnswer,
+  type UploadedFileRef,
+} from "@/lib/survey/uploads/constants";
 
 type SurveyRunnerProps = {
   survey: SurveyRecord;
@@ -82,6 +87,8 @@ function QuestionField({
   indexLabel,
   sectionTitle,
   showSectionChrome = false,
+  surveyId,
+  preview,
 }: {
   question: SurveyQuestion;
   value: AnswerValue;
@@ -94,7 +101,11 @@ function QuestionField({
   indexLabel: string;
   sectionTitle?: string;
   showSectionChrome?: boolean;
+  surveyId: string;
+  preview: boolean;
 }) {
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
   const hasBuiltinOther =
     (question.type === "single_choice" || question.type === "multiple_choice") &&
     question.options.some((option) => option === "Other");
@@ -353,6 +364,93 @@ function QuestionField({
         </div>
       ) : null}
 
+      {question.type === "file_upload" ? (
+        <div className="flex flex-col gap-3">
+          <p className="m-0 text-[13.5px] leading-5 text-gitter-muted">
+            PNG, JPEG, GIF, WebP, or PDF · max{" "}
+            {Math.min(question.maxFiles || UPLOAD_MAX_FILES_PER_QUESTION, UPLOAD_MAX_FILES_PER_QUESTION)}{" "}
+            file(s) · 5 MB each
+          </p>
+          {isFileUploadAnswer(value) && value.files.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {value.files.map((file) => (
+                <li
+                  key={file.fileId}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#dbe1ea] bg-white px-4 py-3 text-[14.5px]"
+                >
+                  <span className="min-w-0 truncate">
+                    {file.originalName}{" "}
+                    <span className="text-gitter-muted">
+                      ({Math.max(1, Math.round(file.sizeBytes / 1024))} KB)
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = value.files.filter((item) => item.fileId !== file.fileId);
+                      onChange(next.length > 0 ? { files: next } : null);
+                    }}
+                    className="shrink-0 text-sm text-gitter-danger hover:underline"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {(!isFileUploadAnswer(value) ||
+            value.files.length <
+              Math.min(
+                question.maxFiles || UPLOAD_MAX_FILES_PER_QUESTION,
+                UPLOAD_MAX_FILES_PER_QUESTION,
+              )) && (
+            <label className="inline-flex h-12 cursor-pointer items-center justify-center rounded-xl border border-dashed border-[#94a3b8] bg-[#f8fafc] px-4 text-[14.5px] font-medium text-gitter-blue-hover hover:bg-[#eef2f7]">
+              {uploading ? "Uploading…" : "Choose file"}
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,image/png,image/jpeg,image/gif,image/webp,application/pdf"
+                disabled={uploading}
+                className="sr-only"
+                onChange={async (event) => {
+                  const selected = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!selected) return;
+                  setUploadError(null);
+                  setUploading(true);
+                  try {
+                    const form = new FormData();
+                    form.set("file", selected);
+                    if (preview) form.set("preview", "true");
+                    const response = await fetch(`/api/surveys/${surveyId}/files`, {
+                      method: "POST",
+                      body: form,
+                    });
+                    const payload = (await response.json()) as {
+                      ok?: boolean;
+                      message?: string;
+                      file?: UploadedFileRef;
+                    };
+                    if (!response.ok || !payload.ok || !payload.file) {
+                      setUploadError(payload.message ?? "Upload failed.");
+                      return;
+                    }
+                    const current = isFileUploadAnswer(value) ? value.files : [];
+                    onChange({ files: [...current, payload.file] });
+                  } catch {
+                    setUploadError("Upload failed due to a network/server error.");
+                  } finally {
+                    setUploading(false);
+                  }
+                }}
+              />
+            </label>
+          )}
+          {uploadError ? (
+            <div className="text-sm text-gitter-danger">{uploadError}</div>
+          ) : null}
+        </div>
+      ) : null}
+
       {question.type === "matrix" ? (
         <div className="overflow-x-auto rounded-xl border-[1.5px] border-[#e2e8f0] bg-white">
           <table className="min-w-full border-collapse text-sm">
@@ -487,7 +585,10 @@ export function SurveyRunner({
     if (value == null) return false;
     if (typeof value === "string") return value.trim().length > 0;
     if (Array.isArray(value)) return value.length > 0;
-    if (typeof value === "object") return Object.keys(value).length > 0;
+    if (typeof value === "object") {
+      if (isFileUploadAnswer(value)) return value.files.length > 0;
+      return Object.keys(value).length > 0;
+    }
     return true;
   }).length;
   const singlePathIndex =
@@ -1040,6 +1141,8 @@ export function SurveyRunner({
                                   }));
                                 }}
                                 error={errors[question.id]}
+                                surveyId={survey.id}
+                                preview={preview}
                               />
                             );
                           })}
@@ -1091,6 +1194,8 @@ export function SurveyRunner({
                               }));
                             }}
                             error={errors[question.id]}
+                            surveyId={survey.id}
+                            preview={preview}
                           />
                         );
                       })}
@@ -1125,6 +1230,8 @@ export function SurveyRunner({
                       sectionTitle={sectionTitleFor(currentQuestion)}
                       showSectionChrome={Boolean(sectionTitleFor(currentQuestion))}
                       error={errors[currentQuestion.id]}
+                      surveyId={survey.id}
+                      preview={preview}
                     />
                   ) : null}
 

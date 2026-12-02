@@ -73,6 +73,16 @@ function validateQuestionShape(question: SurveyQuestion): string | null {
     case "short_text":
     case "long_text":
       return null;
+    case "file_upload":
+      if (
+        typeof question.maxFiles !== "number" ||
+        !Number.isInteger(question.maxFiles) ||
+        question.maxFiles < 1 ||
+        question.maxFiles > 3
+      ) {
+        return `Question ${question.id} must allow between 1 and 3 files.`;
+      }
+      return null;
     default:
       return `Question ${(question as SurveyQuestion).id} has an unsupported type.`;
   }
@@ -226,6 +236,14 @@ export function createEmptyQuestion(
         rows: ["Row 1", "Row 2"],
         columns: ["Low", "Medium", "High"],
         selectionMode: "single",
+      };
+    case "file_upload":
+      return {
+        id,
+        type,
+        prompt: "Upload a screenshot or PDF (up to 3 files, 5 MB each)",
+        required: false,
+        maxFiles: 3,
       };
   }
 }
