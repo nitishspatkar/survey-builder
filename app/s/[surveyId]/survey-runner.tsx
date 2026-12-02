@@ -137,13 +137,13 @@ function QuestionField({
 
   return (
     <fieldset
-      className={`m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0 ${
+      className={`m-0 flex min-w-0 flex-col gap-4 border-0 p-0 ${
         showSectionChrome
           ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd] px-5 py-5 sm:px-6"
           : ""
       }`}
     >
-      <legend className="mb-3.5 w-full p-0">
+      <legend className="mb-4 w-full p-0">
         <div className="flex flex-col gap-2">
           {sectionTitle ? (
             <div className="inline-flex w-fit items-center rounded-md bg-[#e8effc] px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
@@ -1140,11 +1140,11 @@ export function SurveyRunner({
                   </div>
 
                   {activeMode === "all" ? (
-                    <div className="flex flex-col gap-8">
+                    <div className="flex flex-col gap-10">
                       {sectionGroups.map((group) => (
                         <section
                           key={group.key}
-                          className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6"
+                          className="flex flex-col gap-9 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6"
                         >
                           {group.title || group.description ? (
                             <div className="border-b border-[#d7e3f4] pb-3">
@@ -1208,7 +1208,7 @@ export function SurveyRunner({
                       ))}
                     </div>
                   ) : activeMode === "section" && currentSection ? (
-                    <section className="flex flex-col gap-6 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6">
+                    <section className="flex flex-col gap-9 rounded-[18px] border border-[#d7e3f4] bg-gradient-to-b from-[#f5f8fd] to-[#eef3fa] p-5 sm:p-6">
                       {currentSection.title || currentSection.description ? (
                         <div className="border-b border-[#d7e3f4] pb-3">
                           {currentSection.title ? (

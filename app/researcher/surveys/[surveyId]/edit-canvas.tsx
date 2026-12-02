@@ -489,7 +489,7 @@ export function EditCanvas({
       </aside>
 
       <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40">
-        <div className="mx-auto flex max-w-[760px] flex-col gap-2">
+        <div className="mx-auto flex max-w-[760px] flex-col gap-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
             <span>
               Tip: create a section, then drag questions under its header — or use{" "}
