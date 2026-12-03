@@ -258,3 +258,73 @@ export function createToggleQuestion(id: string): SurveyQuestion {
     display: "toggle",
   };
 }
+
+function hasOptions(
+  question: SurveyQuestion,
+): question is SurveyQuestion & { options: string[] } {
+  return (
+    question.type === "single_choice" ||
+    question.type === "multiple_choice" ||
+    question.type === "ranking"
+  );
+}
+
+/**
+ * Change a question's type while keeping prompt/description/required/section
+ * and carrying over compatible fields (e.g. options between choice types).
+ */
+export function convertQuestionType(
+  question: SurveyQuestion,
+  nextType: SurveyQuestion["type"],
+): SurveyQuestion {
+  if (question.type === nextType) {
+    return question;
+  }
+
+  const base = createEmptyQuestion(nextType, question.id);
+  const preserved = {
+    ...base,
+    prompt: question.prompt,
+    description: question.description,
+    required: question.required,
+    sectionId: question.sectionId,
+  };
+
+  if (hasOptions(question) && hasOptions(preserved)) {
+    const options = question.options.map((option) => option.trim()).filter(Boolean);
+    if (options.length > 0) {
+      preserved.options = options;
+    }
+  }
+
+  if (
+    (question.type === "single_choice" || question.type === "multiple_choice") &&
+    (preserved.type === "single_choice" || preserved.type === "multiple_choice") &&
+    question.allowOther
+  ) {
+    preserved.allowOther = true;
+  }
+
+  if (
+    (question.type === "short_text" || question.type === "long_text") &&
+    (preserved.type === "short_text" || preserved.type === "long_text")
+  ) {
+    if (question.minLength != null) preserved.minLength = question.minLength;
+    if (question.maxLength != null) preserved.maxLength = question.maxLength;
+    if (question.type === "short_text" && preserved.type === "short_text") {
+      preserved.textFormat = question.textFormat;
+    }
+  }
+
+  if (question.type === "likert" && preserved.type === "numeric") {
+    preserved.min = question.scaleMin;
+    preserved.max = question.scaleMax;
+  }
+
+  if (question.type === "numeric" && preserved.type === "likert") {
+    preserved.scaleMin = question.min ?? 1;
+    preserved.scaleMax = question.max ?? 5;
+  }
+
+  return preserved;
+}

@@ -31,7 +31,7 @@ import {
   normalizeSurveySettings,
   type SurveySettings,
 } from "@/lib/survey/settings";
-import { createEmptyQuestion } from "@/lib/survey/survey-draft";
+import { convertQuestionType, createEmptyQuestion } from "@/lib/survey/survey-draft";
 import { statusLabel, statusTone } from "@/components/gitter/brand";
 import { EditCanvas } from "./edit-canvas";
 
@@ -474,11 +474,9 @@ function QuestionCard({
             <select
               value={question.type}
               onChange={(event) => {
-                const empty = createEmptyQuestion(
-                  event.target.value as QuestionType,
-                  question.id,
+                onChange(
+                  convertQuestionType(question, event.target.value as QuestionType),
                 );
-                onChange({ ...empty, sectionId: question.sectionId });
               }}
               className="h-10 rounded-[10px] border border-gitter-line-strong bg-white px-2.5 text-sm"
             >
@@ -1332,6 +1330,7 @@ export function SurveyBuilder({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [issues, setIssues] = useState<SaveIssue[]>([]);
+  const [issuesExpanded, setIssuesExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [logicQuestionId, setLogicQuestionId] = useState<string | null>(null);
   const [logicDraft, setLogicDraft] = useState<BranchRule[]>([]);
@@ -1592,6 +1591,7 @@ export function SurveyBuilder({
     setSaving(true);
     setMessage(null);
     setIssues([]);
+    setIssuesExpanded(false);
 
     const branchingPayload = override?.branching ?? branching;
     const statusPayload = override?.status ?? status;
@@ -1777,14 +1777,75 @@ export function SurveyBuilder({
       </header>
 
       {message || issues.length > 0 ? (
-        <div className="border-b border-gitter-line bg-white px-5 py-2 text-sm text-gitter-muted-2">
-          {message}
-          {issues.length > 0 ? (
-            <ul className="mt-1 list-disc pl-5">
+        <div className="shrink-0 border-b border-gitter-line bg-white px-5 py-2.5 text-sm text-gitter-muted-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              {message ? <span>{message}</span> : null}
+              {issues.length > 0
+                ? (() => {
+                    const errorCount = issues.filter(
+                      (issue) => issue.severity === "error",
+                    ).length;
+                    const warningCount = issues.length - errorCount;
+                    return (
+                      <span className={message ? "ml-2" : undefined}>
+                        {errorCount > 0 ? (
+                          <span className="text-gitter-danger">
+                            {errorCount} error{errorCount === 1 ? "" : "s"}
+                          </span>
+                        ) : null}
+                        {errorCount > 0 && warningCount > 0 ? " · " : null}
+                        {warningCount > 0 ? (
+                          <span className="text-gitter-warn">
+                            {warningCount} warning{warningCount === 1 ? "" : "s"}
+                          </span>
+                        ) : null}
+                      </span>
+                    );
+                  })()
+                : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {issues.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setTab("map")}
+                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+                  >
+                    Review in logic map
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIssuesExpanded((prev) => !prev)}
+                    className="rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-gitter-muted-2 hover:bg-[#eef2f7]"
+                  >
+                    {issuesExpanded ? "Hide details" : "Show details"}
+                  </button>
+                </>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage(null);
+                  setIssues([]);
+                  setIssuesExpanded(false);
+                }}
+                className="rounded-lg px-2.5 py-1.5 text-[13px] text-gitter-muted hover:bg-[#eef2f7]"
+                aria-label="Dismiss save message"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+          {issuesExpanded && issues.length > 0 ? (
+            <ul className="mt-2 max-h-40 list-disc overflow-y-auto pl-5">
               {issues.map((issue) => (
                 <li
                   key={`${issue.severity}-${issue.message}`}
-                  className={issue.severity === "error" ? "text-gitter-danger" : "text-gitter-warn"}
+                  className={
+                    issue.severity === "error" ? "text-gitter-danger" : "text-gitter-warn"
+                  }
                 >
                   {issue.severity}: {issue.message}
                 </li>

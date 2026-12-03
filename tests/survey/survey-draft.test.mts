@@ -6,6 +6,7 @@ import {
   upsertSurveyRecord,
 } from "../../lib/survey/catalog-store";
 import {
+  convertQuestionType,
   createEmptyQuestion,
   validateSurveyDraft,
 } from "../../lib/survey/survey-draft";
@@ -54,5 +55,32 @@ test("createEmptyQuestion covers advanced types", () => {
   assert.equal(fileQuestion.type, "file_upload");
   if (fileQuestion.type === "file_upload") {
     assert.equal(fileQuestion.maxFiles, 3);
+  }
+});
+
+test("convertQuestionType keeps prompt and compatible options", () => {
+  const converted = convertQuestionType(
+    {
+      id: "q1",
+      type: "single_choice",
+      prompt: "How often?",
+      description: "Be honest",
+      required: true,
+      sectionId: "s1",
+      options: ["Daily", "Weekly", "Never"],
+      allowOther: true,
+    },
+    "multiple_choice",
+  );
+
+  assert.equal(converted.type, "multiple_choice");
+  assert.equal(converted.id, "q1");
+  assert.equal(converted.prompt, "How often?");
+  assert.equal(converted.description, "Be honest");
+  assert.equal(converted.required, true);
+  assert.equal(converted.sectionId, "s1");
+  if (converted.type === "multiple_choice") {
+    assert.deepEqual(converted.options, ["Daily", "Weekly", "Never"]);
+    assert.equal(converted.allowOther, true);
   }
 });
