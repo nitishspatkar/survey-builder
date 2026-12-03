@@ -1436,20 +1436,22 @@ export function SurveyRunner({
                       {activeMode === "single"
                         ? (() => {
                             if (!currentId) {
-                              return "Review";
+                              return "Ready to submit";
                             }
                             const peek = resolveNextQuestion(
                               branchingSurvey,
                               currentId,
                               answers,
                             );
-                            return peek.endSurvey || !peek.nextQuestionId ? "Review" : "Next";
+                            return peek.endSurvey || !peek.nextQuestionId
+                              ? "Ready to submit"
+                              : "Next";
                           })()
                         : activeMode === "section"
                           ? sectionIndex >= pathSectionGroups.length - 1
-                            ? "Review"
+                            ? "Ready to submit"
                             : "Next section"
-                          : "Review & submit"}
+                          : "Ready to submit"}
                     </button>
                   </div>
                 </div>
