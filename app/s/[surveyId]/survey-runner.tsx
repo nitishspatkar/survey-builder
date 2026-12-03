@@ -695,7 +695,6 @@ export function SurveyRunner({
   const currentQuestion =
     survey.questions.find((question) => question.id === currentId) ?? null;
 
-  const minutes = Math.max(2, Math.round(survey.questions.length * 0.5));
   const answeredCount = visibleQuestions.filter((question) => {
     const value = answers[question.id];
     if (value == null) return false;
@@ -1091,14 +1090,6 @@ export function SurveyRunner({
                       value={survey.description}
                       className="text-[17px] leading-[1.65] text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-3"
                     />
-                  </div>
-                  <div className="flex flex-wrap gap-5 text-sm text-gitter-muted">
-                    <span>About {minutes} minutes</span>
-                    <span>
-                      {survey.settings.anonymous
-                        ? "Anonymous. No IP address or name is stored"
-                        : "Responses may be linked to this device"}
-                    </span>
                   </div>
                   <div className="flex flex-col gap-3.5 rounded-[14px] bg-[#f3f6fb] p-5">
                     <div className="text-[14.5px] leading-6 text-gitter-ink-soft">
