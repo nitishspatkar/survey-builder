@@ -1084,9 +1084,6 @@ export function SurveyRunner({
                     </div>
                   ) : null}
                   <div className="flex flex-col gap-3.5">
-                    <div className="text-[13px] font-medium uppercase tracking-[0.04em] text-gitter-blue">
-                      {survey.status === "pilot" ? "Pilot study" : "Research study"}
-                    </div>
                     <h1 className="m-0 text-[34px] font-semibold tracking-[-0.025em] leading-[1.15]">
                       {survey.title}
                     </h1>
