@@ -31,7 +31,11 @@ import {
   normalizeSurveySettings,
   type SurveySettings,
 } from "@/lib/survey/settings";
-import { convertQuestionType, createEmptyQuestion } from "@/lib/survey/survey-draft";
+import {
+  convertQuestionType,
+  createEmptyQuestion,
+  renumberQuestionsSequentially,
+} from "@/lib/survey/survey-draft";
 import { statusLabel, statusTone } from "@/components/gitter/brand";
 import { EditCanvas } from "./edit-canvas";
 
@@ -39,6 +43,35 @@ type SurveyBuilderProps = {
   initialSurvey: SurveyRecord;
   responseCount?: number;
 };
+
+function canRenumberQuestionIds(status: SurveyStatus): boolean {
+  return status === "draft" || status === "pilot";
+}
+
+function structureForEditor(survey: SurveyRecord): {
+  questions: SurveyQuestion[];
+  layout: SurveyLayoutItem[];
+  branching: QuestionBranching[];
+} {
+  const layout = normalizeSurveyLayout(survey);
+  if (!canRenumberQuestionIds(survey.status)) {
+    return {
+      questions: survey.questions,
+      layout,
+      branching: survey.branching,
+    };
+  }
+  const renumbered = renumberQuestionsSequentially(
+    survey.questions,
+    layout,
+    survey.branching,
+  );
+  return {
+    questions: renumbered.questions,
+    layout: renumbered.layout,
+    branching: renumbered.branching,
+  };
+}
 
 type SaveIssue = { severity: "error" | "warning"; message: string };
 type EditorTab = "edit" | "map" | "set" | "pub";
@@ -1318,14 +1351,13 @@ export function SurveyBuilder({
   const [settings, setSettings] = useState<SurveySettings>(() =>
     normalizeSurveySettings(initialSurvey.settings, initialSurvey.supportedModes),
   );
-  const [questions, setQuestions] = useState<SurveyQuestion[]>(initialSurvey.questions);
+  const [editorSeed] = useState(() => structureForEditor(initialSurvey));
+  const [questions, setQuestions] = useState<SurveyQuestion[]>(editorSeed.questions);
   const [sections, setSections] = useState<SurveySection[]>(initialSurvey.sections ?? []);
-  const [layout, setLayout] = useState<SurveyLayoutItem[]>(() =>
-    normalizeSurveyLayout(initialSurvey),
-  );
-  const [branching, setBranching] = useState<QuestionBranching[]>(initialSurvey.branching);
+  const [layout, setLayout] = useState<SurveyLayoutItem[]>(editorSeed.layout);
+  const [branching, setBranching] = useState<QuestionBranching[]>(editorSeed.branching);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(
-    initialSurvey.questions[0]?.id ?? null,
+    editorSeed.questions[0]?.id ?? null,
   );
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -1523,6 +1555,51 @@ export function SurveyBuilder({
     { id: "pub", label: "Publish" },
   ];
 
+  const commitStructure = (
+    nextQuestions: SurveyQuestion[],
+    nextLayout: SurveyLayoutItem[],
+    options?: {
+      branching?: QuestionBranching[];
+      focusQuestionId?: string | null;
+    },
+  ) => {
+    const sourceBranching = options?.branching ?? branching;
+    if (!canRenumberQuestionIds(status)) {
+      setQuestions(nextQuestions);
+      setLayout(nextLayout);
+      if (options?.branching) {
+        setBranching(options.branching);
+      }
+      if (options?.focusQuestionId !== undefined) {
+        setOpenQuestionId(options.focusQuestionId);
+      }
+      return;
+    }
+
+    const result = renumberQuestionsSequentially(
+      nextQuestions,
+      nextLayout,
+      sourceBranching,
+    );
+    setQuestions(result.questions);
+    setLayout(result.layout);
+    setBranching(result.branching);
+
+    const remap = (id: string | null) => {
+      if (!id) {
+        return id;
+      }
+      return result.idMap.get(id) ?? id;
+    };
+
+    if (options?.focusQuestionId !== undefined) {
+      setOpenQuestionId(remap(options.focusQuestionId));
+    } else {
+      setOpenQuestionId((prev) => remap(prev));
+    }
+    setLogicQuestionId((prev) => remap(prev));
+  };
+
   const updateQuestion = (index: number, next: SurveyQuestion) => {
     setQuestions((prev) => prev.map((question, i) => (i === index ? next : question)));
   };
@@ -1545,8 +1622,7 @@ export function SurveyBuilder({
     const nextLayout = [...layout];
     const [item] = nextLayout.splice(from, 1);
     nextLayout.splice(to, 0, item);
-    setLayout(nextLayout);
-    setQuestions(applyLayoutToQuestions(questions, nextLayout));
+    commitStructure(applyLayoutToQuestions(questions, nextLayout), nextLayout);
   };
 
   const openLogic = (questionId: string) => {
@@ -1627,17 +1703,24 @@ export function SurveyBuilder({
         setMessage("Survey saved.");
         setIssues(payload.issues ?? []);
         if (payload.survey) {
-          setQuestions(payload.survey.questions);
-          setBranching(payload.survey.branching);
+          const nextStructure = structureForEditor(payload.survey);
+          setQuestions(nextStructure.questions);
+          setBranching(nextStructure.branching);
           setTitle(payload.survey.title);
           setDescription(payload.survey.description);
           setStatus(payload.survey.status);
           setSupportedModes(payload.survey.supportedModes);
           setSections(payload.survey.sections ?? []);
-          setLayout(normalizeSurveyLayout(payload.survey));
+          setLayout(nextStructure.layout);
           setSettings(
             normalizeSurveySettings(payload.survey.settings, payload.survey.supportedModes),
           );
+          setOpenQuestionId((prev) => {
+            if (prev && nextStructure.questions.some((question) => question.id === prev)) {
+              return prev;
+            }
+            return nextStructure.questions[0]?.id ?? null;
+          });
         }
       }
     } catch {
@@ -1883,9 +1966,10 @@ export function SurveyBuilder({
           issueQuestionIds={issueQuestionIds}
           openQuestionId={openQuestionId}
           onOpenQuestionIdChange={setOpenQuestionId}
-          onQuestionsChange={setQuestions}
+          onStructureChange={(nextQuestions, nextLayout, options) =>
+            commitStructure(nextQuestions, nextLayout, options)
+          }
           onSectionsChange={setSections}
-          onLayoutChange={setLayout}
           onOpenLogic={openLogic}
           onReviewLogic={() => setTab("map")}
           branchingIssueCount={branchingIssues.length}
@@ -1934,34 +2018,41 @@ export function SurveyBuilder({
                 const nextQuestions = questions.map((item, itemIndex) =>
                   itemIndex === index ? next : item,
                 );
-                setLayout(nextLayout);
-                setQuestions(applyLayoutToQuestions(nextQuestions, nextLayout));
+                commitStructure(
+                  applyLayoutToQuestions(nextQuestions, nextLayout),
+                  nextLayout,
+                );
               }}
               onRemove={() => {
-                setQuestions((prev) => prev.filter((_, i) => i !== index));
-                setLayout((prev) =>
-                  prev.filter(
-                    (item) => !(item.type === "question" && item.id === question.id),
-                  ),
+                const nextQuestions = questions.filter((_, i) => i !== index);
+                const nextLayout = layout.filter(
+                  (item) => !(item.type === "question" && item.id === question.id),
                 );
+                const nextBranching = branching.filter(
+                  (entry) => entry.questionId !== question.id,
+                );
+                commitStructure(nextQuestions, nextLayout, {
+                  branching: nextBranching,
+                  focusQuestionId:
+                    openQuestionId === question.id ? null : openQuestionId,
+                });
               }}
               onMove={(direction) => moveQuestion(index, direction)}
               onDuplicate={() => {
                 const created = cloneQuestion(question, nextQuestionId);
-                setQuestions((prev) => [
-                  ...prev.slice(0, index + 1),
+                const nextQuestions = [
+                  ...questions.slice(0, index + 1),
                   created,
-                  ...prev.slice(index + 1),
-                ]);
-                setLayout((prev) => {
-                  const at = prev.findIndex(
-                    (item) => item.type === "question" && item.id === question.id,
-                  );
-                  const next = [...prev];
-                  next.splice(at + 1, 0, { type: "question", id: created.id });
-                  return next;
+                  ...questions.slice(index + 1),
+                ];
+                const at = layout.findIndex(
+                  (item) => item.type === "question" && item.id === question.id,
+                );
+                const nextLayout = [...layout];
+                nextLayout.splice(at + 1, 0, { type: "question", id: created.id });
+                commitStructure(nextQuestions, nextLayout, {
+                  focusQuestionId: created.id,
                 });
-                setOpenQuestionId(created.id);
               }}
               onOpenLogic={() => openLogic(question.id)}
               canMoveUp={index > 0}

@@ -329,15 +329,6 @@ function finalizeQuestion(draft: ParsedQuestion): ParsedQuestion {
   };
 }
 
-function slugPart(input: string, fallback: string): string {
-  const slug = input
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40);
-  return slug || fallback;
-}
-
 /**
  * Parse a research survey instrument (Word/Google Doc plain text) into a draft survey.
  * Heuristic: sections, typed question annotations, option bullets, and → branch hints.
@@ -561,7 +552,7 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
 
     for (const parsed of section.questions) {
       questionCounter += 1;
-      const id = `q${questionCounter}_${slugPart(parsed.prompt, "item")}`;
+      const id = `q${questionCounter}`;
       let question: SurveyQuestion;
 
       if (parsed.type === "likert") {
@@ -702,7 +693,7 @@ export function parseInstrumentText(rawText: string): ParsedInstrumentSurvey {
       surveySections.push(fallbackSection);
     }
     questions.push({
-      id: "q1_placeholder",
+      id: "q1",
       type: "long_text",
       prompt: "Imported document — replace this placeholder with your questions.",
       required: false,

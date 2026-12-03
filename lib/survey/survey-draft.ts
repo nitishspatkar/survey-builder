@@ -328,3 +328,127 @@ export function convertQuestionType(
 
   return preserved;
 }
+
+function remapBranchDestination(
+  destination: QuestionBranching["defaultDestination"],
+  idMap: Map<string, string>,
+): QuestionBranching["defaultDestination"] | undefined {
+  if (!destination) {
+    return undefined;
+  }
+  if (destination.kind !== "question") {
+    return destination;
+  }
+  const nextId = idMap.get(destination.questionId);
+  if (!nextId) {
+    return undefined;
+  }
+  return { kind: "question", questionId: nextId };
+}
+
+function remapBranchingEntries(
+  branching: QuestionBranching[],
+  idMap: Map<string, string>,
+): QuestionBranching[] {
+  const remapped: QuestionBranching[] = [];
+
+  for (const entry of branching) {
+    const questionId = idMap.get(entry.questionId);
+    if (!questionId) {
+      continue;
+    }
+
+    const rules = entry.rules.flatMap((rule, ruleIndex) => {
+      const conditions = rule.when.conditions.flatMap((condition) => {
+        const mapped = idMap.get(condition.questionId);
+        if (!mapped) {
+          return [];
+        }
+        return [{ ...condition, questionId: mapped }];
+      });
+      if (conditions.length === 0) {
+        return [];
+      }
+      const destination = remapBranchDestination(rule.destination, idMap);
+      if (rule.destination.kind === "question" && !destination) {
+        return [];
+      }
+      return [
+        {
+          ...rule,
+          id: `${questionId}-rule-${ruleIndex + 1}`,
+          when: { ...rule.when, conditions },
+          destination: destination ?? rule.destination,
+        },
+      ];
+    });
+
+    const defaultDestination = remapBranchDestination(entry.defaultDestination, idMap);
+    if (
+      entry.defaultDestination?.kind === "question" &&
+      entry.defaultDestination &&
+      !defaultDestination
+    ) {
+      remapped.push({ questionId, rules });
+      continue;
+    }
+
+    remapped.push({
+      questionId,
+      rules,
+      ...(defaultDestination ? { defaultDestination } : {}),
+    });
+  }
+
+  return remapped;
+}
+
+/**
+ * Assign sequential q1..qn ids in layout order and rewrite branching to match.
+ * Used while a survey is still editable (draft/pilot); freeze once published.
+ */
+export function renumberQuestionsSequentially(
+  questions: SurveyQuestion[],
+  layout: SurveyLayoutItem[],
+  branching: QuestionBranching[],
+): {
+  questions: SurveyQuestion[];
+  layout: SurveyLayoutItem[];
+  branching: QuestionBranching[];
+  idMap: Map<string, string>;
+} {
+  const ordered = applyLayoutToQuestions(questions, layout);
+  const idMap = new Map<string, string>();
+  for (let index = 0; index < ordered.length; index += 1) {
+    idMap.set(ordered[index].id, `q${index + 1}`);
+  }
+
+  const alreadySequential = ordered.every(
+    (question, index) => question.id === `q${index + 1}`,
+  );
+  if (alreadySequential) {
+    return {
+      questions: ordered,
+      layout,
+      branching,
+      idMap,
+    };
+  }
+
+  const nextQuestions = ordered.map((question, index) => ({
+    ...question,
+    id: `q${index + 1}`,
+  }));
+  const nextLayout = layout.map((item) =>
+    item.type === "question"
+      ? { ...item, id: idMap.get(item.id) ?? item.id }
+      : item,
+  );
+
+  return {
+    questions: nextQuestions,
+    layout: nextLayout,
+    branching: remapBranchingEntries(branching, idMap),
+    idMap,
+  };
+}

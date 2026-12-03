@@ -34,9 +34,12 @@ type EditCanvasProps = {
   issueQuestionIds: Set<string>;
   openQuestionId: string | null;
   onOpenQuestionIdChange: (id: string | null) => void;
-  onQuestionsChange: (questions: SurveyQuestion[]) => void;
+  onStructureChange: (
+    questions: SurveyQuestion[],
+    layout: SurveyLayoutItem[],
+    options?: { focusQuestionId?: string | null },
+  ) => void;
   onSectionsChange: (sections: SurveySection[]) => void;
-  onLayoutChange: (layout: SurveyLayoutItem[]) => void;
   onOpenLogic: (questionId: string) => void;
   onReviewLogic: () => void;
   branchingIssueCount: number;
@@ -136,9 +139,8 @@ export function EditCanvas({
   issueQuestionIds,
   openQuestionId,
   onOpenQuestionIdChange,
-  onQuestionsChange,
+  onStructureChange,
   onSectionsChange,
-  onLayoutChange,
   onReviewLogic,
   branchingIssueCount,
   readOnly = false,
@@ -271,9 +273,9 @@ export function EditCanvas({
   }, [addOpen]);
 
   const commitLayout = (nextLayout: SurveyLayoutItem[]) => {
-    onLayoutChange(nextLayout);
-    onQuestionsChange(
+    onStructureChange(
       applyLayoutToQuestions(questionsRef.current, nextLayout),
+      nextLayout,
     );
   };
 
@@ -309,9 +311,9 @@ export function EditCanvas({
       nextLayout.push(item);
     }
 
-    onLayoutChange(nextLayout);
-    onQuestionsChange(applyLayoutToQuestions(nextQuestions, nextLayout));
-    onOpenQuestionIdChange(created.id);
+    onStructureChange(applyLayoutToQuestions(nextQuestions, nextLayout), nextLayout, {
+      focusQuestionId: created.id,
+    });
     closeAddPicker();
     showToast("Question added — edit it, then click Done.");
   };

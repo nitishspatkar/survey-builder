@@ -8,6 +8,7 @@ import {
 import {
   convertQuestionType,
   createEmptyQuestion,
+  renumberQuestionsSequentially,
   validateSurveyDraft,
 } from "../../lib/survey/survey-draft";
 
@@ -83,4 +84,63 @@ test("convertQuestionType keeps prompt and compatible options", () => {
     assert.deepEqual(converted.options, ["Daily", "Weekly", "Never"]);
     assert.equal(converted.allowOther, true);
   }
+});
+
+test("renumberQuestionsSequentially rewrites ids and branching in layout order", () => {
+  const result = renumberQuestionsSequentially(
+    [
+      {
+        id: "q12_briefly-describe",
+        type: "long_text",
+        prompt: "Describe",
+        required: false,
+      },
+      {
+        id: "q3_gate",
+        type: "single_choice",
+        prompt: "Continue?",
+        required: true,
+        options: ["No", "Yes"],
+      },
+    ],
+    [
+      { type: "question", id: "q3_gate" },
+      { type: "question", id: "q12_briefly-describe" },
+    ],
+    [
+      {
+        questionId: "q3_gate",
+        rules: [
+          {
+            id: "q3_gate-rule-1",
+            when: {
+              combinator: "all",
+              conditions: [
+                { questionId: "q3_gate", operator: "equals", value: "Yes" },
+              ],
+            },
+            destination: { kind: "question", questionId: "q12_briefly-describe" },
+          },
+        ],
+      },
+    ],
+  );
+
+  assert.deepEqual(
+    result.questions.map((question) => question.id),
+    ["q1", "q2"],
+  );
+  assert.deepEqual(result.layout, [
+    { type: "question", id: "q1" },
+    { type: "question", id: "q2" },
+  ]);
+  assert.equal(result.branching[0]?.questionId, "q1");
+  assert.equal(
+    result.branching[0]?.rules[0]?.when.conditions[0]?.questionId,
+    "q1",
+  );
+  assert.deepEqual(result.branching[0]?.rules[0]?.destination, {
+    kind: "question",
+    questionId: "q2",
+  });
 });

@@ -12,6 +12,23 @@ const fixturePath = path.join(
   "../fixtures/user-feedback-instrument.txt",
 );
 
+test("parseInstrumentText uses short sequential question ids", () => {
+  const parsed = parseInstrumentText(`
+Title: Id Check
+
+Section 1: Main
+How often do you use the tool?* (single-select)
+Daily
+Weekly
+
+Briefly describe your workflow. (long-text)
+`);
+  assert.deepEqual(
+    parsed.questions.map((question) => question.id),
+    ["q1", "q2"],
+  );
+});
+
 test("parseInstrumentText detects title, sections, and choice questions", () => {
   const text = readFileSync(fixturePath, "utf8");
   const parsed = parseInstrumentText(text);
