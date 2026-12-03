@@ -297,29 +297,64 @@ function cloneQuestion(question: SurveyQuestion, id: string): SurveyQuestion {
   return { ...structuredClone(question), id };
 }
 
-function ruleChipLabel(rule: BranchRule, sections: SurveySection[] = []): string {
-  const destination = rule.destination;
-  const dest =
-    destination.kind === "end"
-      ? "End"
-      : destination.kind === "next"
-        ? "next"
-        : destination.kind === "section"
-          ? `§ ${
-              sections.find((section) => section.id === destination.sectionId)
-                ?.title || destination.sectionId
-            }`
-          : destination.questionId;
+function mapQuestionLabel(index: number): string {
+  return `Q${index + 1}`;
+}
+
+function destinationChipLabel(
+  destination: BranchDestination,
+  sections: SurveySection[],
+  questionIndexById: Map<string, number>,
+): string {
+  if (destination.kind === "end") return "End";
+  if (destination.kind === "next") return "next";
+  if (destination.kind === "section") {
+    const title =
+      sections.find((section) => section.id === destination.sectionId)?.title ||
+      destination.sectionId;
+    return `§ ${shortText(title, 28)}`;
+  }
+  const index = questionIndexById.get(destination.questionId);
+  return index != null ? mapQuestionLabel(index) : shortText(destination.questionId, 18);
+}
+
+function ruleChipLabel(
+  rule: BranchRule,
+  sections: SurveySection[] = [],
+  questionIndexById: Map<string, number> = new Map(),
+  sourceQuestionId?: string,
+): string {
+  const dest = destinationChipLabel(rule.destination, sections, questionIndexById);
   if (rule.when.conditions.length === 0) {
     return `always → ${dest}`;
   }
+
+  // Prefer compact “No” → End chips for simple same-question equals/contains rules.
+  if (rule.when.conditions.length === 1) {
+    const condition = rule.when.conditions[0]!;
+    const sameSource =
+      !sourceQuestionId || condition.questionId === sourceQuestionId;
+    if (
+      sameSource &&
+      needsValue(condition.operator) &&
+      (condition.operator === "equals" ||
+        condition.operator === "contains_option") &&
+      condition.value
+    ) {
+      return `“${shortText(String(condition.value), 24)}” → ${dest}`;
+    }
+  }
+
   const join = rule.when.combinator === "any" ? " or " : " and ";
   const parts = rule.when.conditions.map((condition) => {
     const label = OPERATOR_LABELS[condition.operator] ?? condition.operator;
+    const qIndex = questionIndexById.get(condition.questionId);
+    const qLabel =
+      qIndex != null ? mapQuestionLabel(qIndex) : shortText(condition.questionId, 14);
     if (!needsValue(condition.operator)) {
-      return `${condition.questionId} ${label}`;
+      return `${qLabel} ${label}`;
     }
-    return `${condition.questionId} ${label} “${condition.value ?? ""}”`;
+    return `${qLabel} ${label} “${shortText(String(condition.value ?? ""), 20)}”`;
   });
   return `${parts.join(join)} → ${dest}`;
 }
@@ -1392,9 +1427,13 @@ export function SurveyBuilder({
     [branchingIssues],
   );
 
+  const questionIndexById = useMemo(
+    () => new Map(questions.map((question, index) => [question.id, index])),
+    [questions],
+  );
+
   const mapMeta = useMemo(() => {
-    const nodeHeight = 96;
-    const idIndex = Object.fromEntries(questions.map((question, index) => [question.id, index]));
+    const nodeHeight = 108;
     const resolveDestIndex = (
       destination: BranchDestination,
       fromIndex: number,
@@ -1406,23 +1445,21 @@ export function SurveyBuilder({
         return fromIndex + 1;
       }
       if (destination.kind === "section") {
-        return (
-          idIndex[
-            questions.find((item) => item.sectionId === destination.sectionId)?.id ?? ""
-          ] ?? -1
-        );
+        const firstInSection = questions.find(
+          (item) => item.sectionId === destination.sectionId,
+        )?.id;
+        return firstInSection ? (questionIndexById.get(firstInSection) ?? -1) : -1;
       }
-      return idIndex[destination.questionId] ?? -1;
+      return questionIndexById.get(destination.questionId) ?? -1;
     };
     const edges: Array<{ d: string; color: string; opacity: number }> = [];
-    const skipped = new Set<number>();
     let lane = 0;
     const pushEdge = (fromIndex: number, destIndex: number, offset: number) => {
       if (destIndex < 0 || destIndex === fromIndex + 1) {
         return;
       }
-      const ys = fromIndex * nodeHeight + 20 + offset;
-      const yt = destIndex * nodeHeight + 20;
+      const ys = fromIndex * nodeHeight + 28 + offset;
+      const yt = destIndex * nodeHeight + 28;
       const lx = 18 + (lane % 8) * 20;
       lane += 1;
       edges.push({
@@ -1430,11 +1467,6 @@ export function SurveyBuilder({
         color: `oklch(0.52 0.15 ${EDGE_HUES[fromIndex % EDGE_HUES.length]})`,
         opacity: traceOn && !onPath.has(questions[fromIndex]?.id ?? "") ? 0.15 : 1,
       });
-      if (destIndex > fromIndex) {
-        for (let skippedIndex = fromIndex + 1; skippedIndex < destIndex; skippedIndex += 1) {
-          skipped.add(skippedIndex);
-        }
-      }
     };
     questions.forEach((question, index) => {
       const entry = branching.find((item) => item.questionId === question.id);
@@ -1450,8 +1482,8 @@ export function SurveyBuilder({
         pushEdge(index, resolveDestIndex(entry.defaultDestination, index), 10);
       }
     });
-    return { edges, skipped };
-  }, [questions, branching, traceOn, onPath]);
+    return { edges, nodeHeight };
+  }, [questions, branching, traceOn, onPath, questionIndexById]);
 
   const publishAccess = evaluateSurveyAccess({
     status,
@@ -1890,16 +1922,18 @@ export function SurveyBuilder({
             <div className="min-w-0 flex-1">
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Logic map</h2>
               <p className="mt-1.5 text-[14.5px] leading-6 text-gitter-muted">
-                Questions run top to bottom. Coloured arrows are jumps created by rules. Select a
-                question to edit its logic.
+                Questions run top to bottom (Q1, Q2, …). Coloured arrows are jumps. Chips show
+                answers that leave the linear path — select a question to edit its logic.
               </p>
               <div
                 className="relative mt-6"
-                style={{ height: `${(questions.length + 1) * 96}px` }}
+                style={{
+                  height: `${(questions.length + 1) * mapMeta.nodeHeight}px`,
+                }}
               >
                 <div
-                  className="absolute left-[27px] top-5 w-0.5 bg-[#d6deea]"
-                  style={{ bottom: "76px" }}
+                  className="absolute left-[22px] top-6 w-0.5 bg-[#d6deea]"
+                  style={{ bottom: "84px" }}
                 />
                 <div className="absolute bottom-0 left-0 right-[200px] top-0">
                   {questions.map((question, index) => {
@@ -1909,47 +1943,47 @@ export function SurveyBuilder({
                     const highlighted = traceOn && onPath.has(question.id);
                     const dead = unreachableIds.has(question.id);
                     const otherwise = entry?.defaultDestination;
+                    const displayId = mapQuestionLabel(index);
                     const chips = [
-                      ...rules.map((rule) => ruleChipLabel(rule, sections)),
+                      ...rules.map((rule) =>
+                        ruleChipLabel(rule, sections, questionIndexById, question.id),
+                      ),
                       ...(otherwise
                         ? [
-                            `otherwise → ${
-                              otherwise.kind === "end"
-                                ? "End"
-                                : otherwise.kind === "next"
-                                  ? "next"
-                                  : otherwise.kind === "section"
-                                    ? `§ ${
-                                        sections.find(
-                                          (section) => section.id === otherwise.sectionId,
-                                        )?.title || otherwise.sectionId
-                                      }`
-                                    : otherwise.questionId
-                            }`,
+                            `otherwise → ${destinationChipLabel(
+                              otherwise,
+                              sections,
+                              questionIndexById,
+                            )}`,
                           ]
                         : []),
                     ];
                     return (
                       <div
                         key={question.id}
-                        className="absolute left-0 right-0 flex h-[72px] items-start gap-4"
-                        style={{ top: `${index * 96}px`, opacity: dimmed ? 0.38 : 1 }}
+                        className="absolute left-0 right-0 flex items-start gap-3"
+                        style={{
+                          top: `${index * mapMeta.nodeHeight}px`,
+                          opacity: dimmed ? 0.38 : 1,
+                        }}
                       >
-                        <div className="mt-0 flex h-10 w-14 shrink-0 items-center justify-center">
+                        <div className="mt-2 flex h-9 w-11 shrink-0 items-center justify-center">
                           <span
-                            className={`min-w-11 rounded-full border-2 border-gitter-canvas px-2 py-1.5 text-center font-mono text-xs font-medium ${
+                            title={question.id}
+                            className={`rounded-full border-2 border-gitter-canvas px-2 py-1 text-center font-mono text-[11px] font-semibold tracking-tight ${
                               highlighted
                                 ? "bg-gitter-blue text-white"
                                 : "bg-white text-gitter-blue"
                             }`}
                           >
-                            {question.id}
+                            {displayId}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => openLogic(question.id)}
-                          className={`flex h-16 min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-xl border bg-white px-4 py-3 text-left hover:border-[#9fb4e8] ${
+                          title={`${displayId} · ${question.id}`}
+                          className={`flex min-h-[76px] min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-xl border bg-white px-4 py-3 text-left hover:border-[#9fb4e8] ${
                             dead
                               ? "border-[#f0b4ae]"
                               : highlighted
@@ -1961,18 +1995,18 @@ export function SurveyBuilder({
                             <span className="flex-1 truncate text-[14.5px] font-medium text-gitter-ink">
                               {question.prompt}
                             </span>
-                            {mapMeta.skipped.has(index) ? (
-                              <span className="rounded-full bg-gitter-blue-soft px-2 py-0.5 text-[11.5px] text-gitter-blue-hover">
-                                Conditional
+                            {rules.length > 0 || otherwise ? (
+                              <span className="shrink-0 rounded-full bg-gitter-blue-soft px-2 py-0.5 text-[11px] font-medium text-gitter-blue-hover">
+                                Has jumps
                               </span>
                             ) : null}
                             {dead ? (
-                              <span className="rounded-full bg-gitter-danger-soft px-2 py-0.5 text-[11.5px] text-gitter-danger">
+                              <span className="shrink-0 rounded-full bg-gitter-danger-soft px-2 py-0.5 text-[11.5px] text-gitter-danger">
                                 Unreachable
                               </span>
                             ) : null}
                           </div>
-                          <div className="flex gap-1.5 overflow-hidden whitespace-nowrap text-xs">
+                          <div className="flex flex-wrap gap-1.5 overflow-hidden text-xs">
                             {chips.length === 0 ? (
                               <span className="text-gitter-muted">
                                 {typeLabel(question.type)} · continues to next
@@ -1981,7 +2015,8 @@ export function SurveyBuilder({
                               chips.map((chip) => (
                                 <span
                                   key={chip}
-                                  className="max-w-[280px] truncate rounded-md bg-[oklch(0.96_0.03_250)] px-2 py-0.5 text-[oklch(0.52_0.15_250)]"
+                                  className="max-w-[240px] truncate rounded-md bg-[oklch(0.96_0.03_250)] px-2 py-0.5 text-[oklch(0.52_0.15_250)]"
+                                  title={chip}
                                 >
                                   {chip}
                                 </span>
@@ -1993,10 +2028,10 @@ export function SurveyBuilder({
                     );
                   })}
                   <div
-                    className="absolute left-0 flex items-center gap-4"
-                    style={{ top: `${questions.length * 96 + 6}px` }}
+                    className="absolute left-0 flex items-center gap-3"
+                    style={{ top: `${questions.length * mapMeta.nodeHeight + 8}px` }}
                   >
-                    <div className="flex w-14 justify-center">
+                    <div className="flex w-11 justify-center">
                       <span className="h-3.5 w-3.5 rounded-full border-[3px] border-gitter-canvas bg-gitter-ink" />
                     </div>
                     <span className="text-sm font-medium text-gitter-ink-soft">End of survey</span>
@@ -2004,7 +2039,7 @@ export function SurveyBuilder({
                 </div>
                 <svg
                   width="200"
-                  height={(questions.length + 1) * 96}
+                  height={(questions.length + 1) * mapMeta.nodeHeight}
                   className="pointer-events-none absolute right-0 top-0 overflow-visible"
                 >
                   <defs>
@@ -2125,14 +2160,18 @@ export function SurveyBuilder({
                         question.type === "numeric" ||
                         question.type === "short_text" ||
                         question.type === "long_text";
+                      const qIndex = questionIndexById.get(question.id) ?? 0;
                       return (
                         <label
                           key={question.id}
                           className="flex flex-col gap-1 text-[12.5px] text-gitter-muted-2"
+                          title={question.id}
                         >
                           <span>
-                            <b className="font-mono text-gitter-blue">{question.id}</b>{" "}
-                            {shortText(question.prompt, 44)}
+                            <b className="font-mono text-gitter-blue">
+                              {mapQuestionLabel(qIndex)}
+                            </b>{" "}
+                            {shortText(question.prompt, 48)}
                           </span>
                           {isNumeric && question.type === "numeric" ? (
                             <input
