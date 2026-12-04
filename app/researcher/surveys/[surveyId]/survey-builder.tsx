@@ -23,6 +23,8 @@ import type {
 import { toBranchingSurveyDefinition } from "@/lib/survey/catalog";
 import {
   applyLayoutToQuestions,
+  pruneSectionsToLayout,
+  questionSectionFromLayout,
   reconcileSurveyStructure,
 } from "@/lib/survey/layout";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
@@ -410,6 +412,7 @@ function QuestionCard({
   ruleCount,
   needsAttention,
   sections,
+  layoutSectionId,
   readOnly = false,
 }: {
   question: SurveyQuestion;
@@ -425,9 +428,18 @@ function QuestionCard({
   canMoveDown: boolean;
   ruleCount: number;
   needsAttention?: boolean;
+  /** Sections that still exist in the layout (dropdown source of truth). */
   sections: SurveySection[];
+  /** Section membership from layout order; wins over a stale question.sectionId. */
+  layoutSectionId?: string;
   readOnly?: boolean;
 }) {
+  const sectionSelectValue =
+    layoutSectionId && sections.some((section) => section.id === layoutSectionId)
+      ? layoutSectionId
+      : question.sectionId && sections.some((section) => section.id === question.sectionId)
+        ? question.sectionId
+        : "";
   return (
     <div
       className={`rounded-[14px] border bg-white ${
@@ -475,7 +487,7 @@ function QuestionCard({
           <label className="flex max-w-[320px] flex-col gap-1.5 text-[13px] font-medium text-gitter-muted-2">
             Section
             <select
-              value={question.sectionId ?? ""}
+              value={sectionSelectValue}
               onChange={(event) =>
                 onChange({
                   ...question,
@@ -1558,6 +1570,23 @@ export function SurveyBuilder({
     { id: "pub", label: "Publish" },
   ];
 
+  const layoutSections = useMemo(() => {
+    const byId = new Map(sections.map((section) => [section.id, section]));
+    const seen = new Set<string>();
+    const ordered: SurveySection[] = [];
+    for (const item of layout) {
+      if (item.type !== "section" || seen.has(item.id)) {
+        continue;
+      }
+      seen.add(item.id);
+      const section = byId.get(item.id);
+      if (section) {
+        ordered.push(section);
+      }
+    }
+    return ordered;
+  }, [layout, sections]);
+
   const commitStructure = (
     nextQuestions: SurveyQuestion[],
     nextLayout: SurveyLayoutItem[],
@@ -1568,9 +1597,11 @@ export function SurveyBuilder({
     },
   ) => {
     const sourceBranching = options?.branching ?? branching;
-    if (options?.sections) {
-      setSections(options.sections);
-    }
+    const nextSections = pruneSectionsToLayout(
+      options?.sections ?? sections,
+      nextLayout,
+    );
+    setSections(nextSections);
     if (!canRenumberQuestionIds(status)) {
       setQuestions(nextQuestions);
       setLayout(nextLayout);
@@ -2069,7 +2100,8 @@ export function SurveyBuilder({
                 0
               }
               needsAttention={needsAttention}
-              sections={sections}
+              sections={layoutSections}
+              layoutSectionId={questionSectionFromLayout(layout, question.id)}
             />
           )}
         />
