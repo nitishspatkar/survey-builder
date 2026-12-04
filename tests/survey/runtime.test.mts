@@ -11,10 +11,17 @@ test("computeVisibleQuestionIds follows branching paths", () => {
   const survey = getSurveyRecordById("demo-survey");
   assert.ok(survey);
 
+  // After q1, path jumps to q4 but stops there until q4 (also branched) is answered.
   const studentPath = computeVisibleQuestionIds(survey, {
     q1_role: "Student",
   });
-  assert.deepEqual(studentPath, [
+  assert.deepEqual(studentPath, ["q1_role", "q4_confidence"]);
+
+  const studentAfterQ4 = computeVisibleQuestionIds(survey, {
+    q1_role: "Student",
+    q4_confidence: 3,
+  });
+  assert.deepEqual(studentAfterQ4, [
     "q1_role",
     "q4_confidence",
     "q5_feedback",
@@ -22,6 +29,7 @@ test("computeVisibleQuestionIds follows branching paths", () => {
     "q7_feature_matrix",
   ]);
 
+  // Researcher arm includes unbranched q2/q3, then stops at unanswered q4.
   const researcherPath = computeVisibleQuestionIds(survey, {
     q1_role: "Researcher",
   });
@@ -30,10 +38,16 @@ test("computeVisibleQuestionIds follows branching paths", () => {
     "q2_experience_years",
     "q3_tools",
     "q4_confidence",
-    "q5_feedback",
-    "q6_priorities",
-    "q7_feature_matrix",
   ]);
+});
+
+test("computeVisibleQuestionIds stops at unanswered branching gates", () => {
+  resetSurveyCatalogStoreForTests();
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+
+  // q1_role has role-based jumps — do not reveal later questions until answered.
+  assert.deepEqual(computeVisibleQuestionIds(survey, {}), ["q1_role"]);
 });
 
 test("validateSurveyAnswers validates only visible required questions in all mode", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import {
   resolveNextQuestion,
   type AnswerValue,
@@ -675,6 +675,52 @@ export function SurveyRunner({
     () => computeVisibleQuestionIds(survey, answers),
     [survey, answers],
   );
+  const visibleIdSet = useMemo(() => new Set(visibleIds), [visibleIds]);
+
+  // Drop answers (and "Other" text) for questions that left the live path so
+  // respondents cannot keep or submit answers to skipped/conditional items.
+  useEffect(() => {
+    setAnswers((prev) => {
+      let changed = false;
+      const next: Answers = {};
+      for (const [key, value] of Object.entries(prev)) {
+        const questionId = key.endsWith("__other")
+          ? key.slice(0, -"__other".length)
+          : key;
+        if (visibleIdSet.has(questionId)) {
+          next[key] = value;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setRankingConfirmed((prev) => {
+      let changed = false;
+      const next: Record<string, boolean> = {};
+      for (const [key, value] of Object.entries(prev)) {
+        if (visibleIdSet.has(key)) {
+          next[key] = value;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setErrors((prev) => {
+      let changed = false;
+      const next: Record<string, string> = {};
+      for (const [key, value] of Object.entries(prev)) {
+        if (visibleIdSet.has(key)) {
+          next[key] = value;
+        } else {
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [visibleIdSet]);
+
   const visibleQuestions = useMemo(
     () => survey.questions.filter((question) => visibleIds.includes(question.id)),
     [survey.questions, visibleIds],

@@ -182,6 +182,24 @@ function isValidQuestionAnswer(
   }
 }
 
+function branchingDependsOnAnswers(
+  survey: SurveyRecord,
+  questionId: string,
+): boolean {
+  const entry = survey.branching.find((item) => item.questionId === questionId);
+  if (!entry) {
+    return false;
+  }
+  // Only stop for rules that inspect answers. Unconditional ("always") rules
+  // can resolve without waiting.
+  return entry.rules.some((rule) => rule.when.conditions.length > 0);
+}
+
+/**
+ * Questions on the live path given current answers.
+ * Stops at an unanswered question that has answer-dependent branching so
+ * later/conditional questions are not shown (or answerable) early.
+ */
 export function computeVisibleQuestionIds(
   survey: SurveyRecord,
   answers: SurveyAnswers,
@@ -197,6 +215,13 @@ export function computeVisibleQuestionIds(
     ids.push(currentId);
     seen.add(currentId);
     steps += 1;
+
+    if (
+      branchingDependsOnAnswers(survey, currentId) &&
+      !isAnswered(answers[currentId])
+    ) {
+      break;
+    }
 
     const next = resolveNextQuestion(definition, currentId, answers);
     currentId = next.nextQuestionId;

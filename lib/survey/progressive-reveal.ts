@@ -25,7 +25,8 @@ export function resolveSectionRevealMode(
 
 /**
  * Within a section, optionally hide questions after the first unanswered one
- * (progressive reveal). Branching still decides which questions are on the path.
+ * (progressive reveal). Callers should already pass the branching-visible path;
+ * unanswered branch gates are excluded upstream by computeVisibleQuestionIds.
  */
 export function applyProgressiveReveal(
   questions: SurveyQuestion[],
