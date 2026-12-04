@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import type { QuestionBranching, QuestionType } from "@/lib/survey/branching";
@@ -70,6 +71,30 @@ const QUESTION_TYPES: Array<{ value: QuestionType; label: string }> = [
 ];
 
 const DRAG_MIME = "application/x-gitter-layout";
+const OUTLINE_WIDTH_KEY = "gitter.edit-outline-width";
+const OUTLINE_WIDTH_DEFAULT = 268;
+const OUTLINE_WIDTH_MIN = 200;
+const OUTLINE_WIDTH_MAX = 480;
+
+function clampOutlineWidth(value: number): number {
+  return Math.min(OUTLINE_WIDTH_MAX, Math.max(OUTLINE_WIDTH_MIN, Math.round(value)));
+}
+
+function readStoredOutlineWidth(): number {
+  if (typeof window === "undefined") {
+    return OUTLINE_WIDTH_DEFAULT;
+  }
+  try {
+    const raw = window.localStorage.getItem(OUTLINE_WIDTH_KEY);
+    const parsed = raw ? Number(raw) : NaN;
+    if (Number.isFinite(parsed)) {
+      return clampOutlineWidth(parsed);
+    }
+  } catch {
+    // Ignore storage errors (private mode, blocked storage, etc.).
+  }
+  return OUTLINE_WIDTH_DEFAULT;
+}
 
 type DragPayload = {
   kind: "section" | "question";
@@ -160,12 +185,84 @@ export function EditCanvas({
   const [collapsedSectionIds, setCollapsedSectionIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [outlineWidth, setOutlineWidth] = useState(OUTLINE_WIDTH_DEFAULT);
+  const [outlineResizing, setOutlineResizing] = useState(false);
   const dragRef = useRef<DragPayload | null>(null);
   const collapseInitRef = useRef(false);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const questionsRef = useRef(questions);
   questionsRef.current = questions;
+  const outlineWidthRef = useRef(outlineWidth);
+  outlineWidthRef.current = outlineWidth;
+  const outlineResizeRef = useRef<{ startX: number; startWidth: number } | null>(
+    null,
+  );
+
+  useEffect(() => {
+    setOutlineWidth(readStoredOutlineWidth());
+  }, []);
+
+  useEffect(() => {
+    if (!outlineResizing) {
+      return;
+    }
+    const previousCursor = document.body.style.cursor;
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onPointerMove = (event: PointerEvent) => {
+      const origin = outlineResizeRef.current;
+      if (!origin) {
+        return;
+      }
+      setOutlineWidth(
+        clampOutlineWidth(origin.startWidth + (event.clientX - origin.startX)),
+      );
+    };
+    const onPointerUp = () => {
+      outlineResizeRef.current = null;
+      setOutlineResizing(false);
+      try {
+        window.localStorage.setItem(
+          OUTLINE_WIDTH_KEY,
+          String(outlineWidthRef.current),
+        );
+      } catch {
+        // Ignore storage errors.
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      document.body.style.cursor = previousCursor;
+      document.body.style.userSelect = previousUserSelect;
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [outlineResizing]);
+
+  const persistOutlineWidth = (width: number) => {
+    try {
+      window.localStorage.setItem(OUTLINE_WIDTH_KEY, String(width));
+    } catch {
+      // Ignore storage errors.
+    }
+  };
+
+  const startOutlineResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    outlineResizeRef.current = {
+      startX: event.clientX,
+      startWidth: outlineWidthRef.current,
+    };
+    setOutlineResizing(true);
+  };
 
   const sectionIdsInLayout = useMemo(
     () =>
@@ -464,7 +561,10 @@ export function EditCanvas({
 
   return (
     <div className="flex min-h-0 flex-1">
-      <aside className="flex w-[268px] shrink-0 flex-col gap-0.5 overflow-auto border-r border-gitter-line bg-white px-3 py-5">
+      <aside
+        style={{ width: outlineWidth }}
+        className="relative flex shrink-0 flex-col gap-0.5 overflow-auto border-r border-gitter-line bg-white px-3 py-5"
+      >
         <div className="px-2.5 pb-2.5 text-xs font-medium uppercase tracking-[0.04em] text-gitter-muted">
           Outline
         </div>
@@ -513,7 +613,7 @@ export function EditCanvas({
                 }`}
               >
                 <span className="min-w-7 font-mono text-xs text-gitter-blue">{item.id}</span>
-                <span className="flex-1 truncate">
+                <span className="min-w-0 flex-1 truncate">
                   {questions.find((question) => question.id === item.id)?.prompt ??
                     "Question"}
                 </span>
@@ -527,9 +627,39 @@ export function EditCanvas({
             );
           });
         })()}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize outline"
+          aria-valuemin={OUTLINE_WIDTH_MIN}
+          aria-valuemax={OUTLINE_WIDTH_MAX}
+          aria-valuenow={outlineWidth}
+          tabIndex={0}
+          onPointerDown={startOutlineResize}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              const next = clampOutlineWidth(outlineWidth - 16);
+              setOutlineWidth(next);
+              persistOutlineWidth(next);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              const next = clampOutlineWidth(outlineWidth + 16);
+              setOutlineWidth(next);
+              persistOutlineWidth(next);
+            }
+          }}
+          className={`absolute inset-y-0 right-0 z-10 w-1.5 translate-x-1/2 cursor-col-resize touch-none ${
+            outlineResizing ? "bg-gitter-blue/40" : "bg-transparent hover:bg-gitter-blue/25"
+          }`}
+        />
       </aside>
 
-      <div className="flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40">
+      <div
+        className={`flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40 ${
+          outlineResizing ? "select-none" : ""
+        }`}
+      >
         <div className="mx-auto flex max-w-[760px] flex-col gap-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
             <span>
