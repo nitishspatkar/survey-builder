@@ -87,17 +87,48 @@ export function pruneSectionsToLayout(
 }
 
 /**
+ * Collapse duplicate section ids (same id twice in sections[]).
+ * Prefers a non-"Imported content" title when both exist.
+ */
+export function dedupeSectionsById(sections: SurveySection[]): SurveySection[] {
+  const byId = new Map<string, SurveySection>();
+  const order: string[] = [];
+  for (const section of sections) {
+    const existing = byId.get(section.id);
+    if (!existing) {
+      order.push(section.id);
+      byId.set(section.id, section);
+      continue;
+    }
+    const existingImported = /^imported content$/i.test(existing.title.trim());
+    const nextImported = /^imported content$/i.test(section.title.trim());
+    if (existingImported && !nextImported) {
+      byId.set(section.id, section);
+    } else if (!existingImported && nextImported) {
+      // keep existing
+    } else {
+      byId.set(section.id, section);
+    }
+  }
+  return order.map((id) => byId.get(id)!);
+}
+
+/**
  * Sync questions/layout/sections so Preview and Edit agree.
- * Layout wins for membership; orphan section records are dropped.
+ * Layout wins for membership; orphan/duplicate section records are dropped.
  */
 export function reconcileSurveyStructure(survey: SurveyRecord): {
   questions: SurveyQuestion[];
   layout: SurveyLayoutItem[];
   sections: SurveySection[];
 } {
-  const layout = normalizeSurveyLayout(survey);
-  const questions = applyLayoutToQuestions(survey.questions, layout);
-  const sections = pruneSectionsToLayout(survey.sections ?? [], layout);
+  const dedupedSurvey: SurveyRecord = {
+    ...survey,
+    sections: dedupeSectionsById(survey.sections ?? []),
+  };
+  const layout = normalizeSurveyLayout(dedupedSurvey);
+  const questions = applyLayoutToQuestions(dedupedSurvey.questions, layout);
+  const sections = pruneSectionsToLayout(dedupedSurvey.sections ?? [], layout);
   return { questions, layout, sections };
 }
 

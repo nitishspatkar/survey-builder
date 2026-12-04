@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   applyLayoutToQuestions,
+  dedupeSectionsById,
   deriveLayout,
   moveLayoutItem,
   normalizeSurveyLayout,
@@ -134,6 +135,22 @@ test("normalizeSurveyLayout does not re-append unused orphan sections", () => {
     layout.some((item) => item.type === "section" && item.id === "s1"),
     false,
   );
+});
+
+test("dedupeSectionsById prefers Eligibility over Imported content for same id", () => {
+  const deduped = dedupeSectionsById([
+    {
+      id: "s1",
+      title: "Imported content",
+      description: "Survey Introduction\n\nDuplicate intro",
+    },
+    { id: "s1", title: "Eligibility Screening" },
+    { id: "s2", title: "Background" },
+  ]);
+  assert.equal(deduped.length, 2);
+  assert.equal(deduped[0]?.id, "s1");
+  assert.equal(deduped[0]?.title, "Eligibility Screening");
+  assert.equal(deduped[1]?.title, "Background");
 });
 
 test("reconcileSurveyStructure drops orphan sections and syncs question sectionIds", () => {
