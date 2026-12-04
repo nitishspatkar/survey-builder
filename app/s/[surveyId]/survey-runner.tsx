@@ -35,6 +35,9 @@ import {
   resolveSectionRevealMode,
 } from "@/lib/survey/progressive-reveal";
 import {
+  toggleMultipleChoiceOption,
+} from "@/lib/survey/exclusive-choice";
+import {
   isToggleSingleChoice,
   resolveToggleOptions,
 } from "@/lib/survey/toggle-choice";
@@ -280,9 +283,9 @@ function QuestionField({
                   name={question.id}
                   checked={on}
                   onChange={() => onChange(option)}
-                  className="m-0 h-5 w-5 accent-gitter-blue"
+                  className="m-0 h-5 w-5 shrink-0 accent-gitter-blue"
                 />
-                {option}
+                <span className="min-w-0 flex-1">{option}</span>
               </label>
             );
           })}
@@ -318,14 +321,17 @@ function QuestionField({
                   onChange={(event) => {
                     const current = Array.isArray(value) ? value : [];
                     onChange(
-                      event.target.checked
-                        ? [...current, option]
-                        : current.filter((item) => item !== option),
+                      toggleMultipleChoiceOption(
+                        current,
+                        option,
+                        event.target.checked,
+                        choiceOptions,
+                      ),
                     );
                   }}
-                  className="m-0 h-5 w-5 accent-gitter-blue"
+                  className="m-0 h-5 w-5 shrink-0 accent-gitter-blue"
                 />
-                {option}
+                <span className="min-w-0 flex-1">{option}</span>
               </label>
             );
           })}

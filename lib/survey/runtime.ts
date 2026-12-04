@@ -9,6 +9,7 @@ import {
   type SurveyRecord,
   toBranchingSurveyDefinition,
 } from "./catalog";
+import { looksLikeExclusiveNoneOption } from "./exclusive-choice";
 import {
   UPLOAD_MAX_BYTES,
   UPLOAD_MAX_FILES_PER_QUESTION,
@@ -60,6 +61,14 @@ function isValidQuestionAnswer(
         !value.every((v) => typeof v === "string" && allowed.includes(v))
       ) {
         return { ok: false, message: "Invalid multiple choice answer." };
+      }
+      const hasExclusive = value.some((item) => looksLikeExclusiveNoneOption(item));
+      const hasInterest = value.some((item) => !looksLikeExclusiveNoneOption(item));
+      if (hasExclusive && hasInterest) {
+        return {
+          ok: false,
+          message: "“None of the above” cannot be combined with other options.",
+        };
       }
       if (question.minSelections && value.length < question.minSelections) {
         return { ok: false, message: "Too few selected options." };
