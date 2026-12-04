@@ -188,6 +188,118 @@ export function moveLayoutItem(
   return next;
 }
 
+/**
+ * Inclusive start / exclusive end of a section marker plus the questions that
+ * currently follow it (until the next section or end of layout).
+ */
+export function sectionBlockRange(
+  layout: SurveyLayoutItem[],
+  sectionIndex: number,
+): { start: number; end: number } | null {
+  const item = layout[sectionIndex];
+  if (!item || item.type !== "section") {
+    return null;
+  }
+  let end = sectionIndex + 1;
+  while (end < layout.length && layout[end]?.type === "question") {
+    end += 1;
+  }
+  return { start: sectionIndex, end };
+}
+
+/**
+ * Valid insert indices for a whole section block: start, before any section
+ * marker, or end. Dropping mid-question-run would reassign another section's
+ * questions, so those slots are excluded.
+ */
+export function sectionBlockInsertIndices(
+  layout: SurveyLayoutItem[],
+): number[] {
+  const indices = [0];
+  for (let i = 0; i < layout.length; i += 1) {
+    if (layout[i]?.type === "section") {
+      indices.push(i);
+    }
+  }
+  indices.push(layout.length);
+  return [...new Set(indices)].sort((a, b) => a - b);
+}
+
+/** Snap a raw drop index to the nearest valid section-block boundary. */
+export function snapSectionDropIndex(
+  layout: SurveyLayoutItem[],
+  toIndex: number,
+): number {
+  const candidates = sectionBlockInsertIndices(layout);
+  if (candidates.length === 0) {
+    return 0;
+  }
+  if (candidates.includes(toIndex)) {
+    return toIndex;
+  }
+  // Inside another section's questions → place after that whole block so we
+  // never splice a header between a section and its children.
+  for (let i = 0; i < layout.length; i += 1) {
+    if (layout[i]?.type !== "section") {
+      continue;
+    }
+    const range = sectionBlockRange(layout, i);
+    if (!range) {
+      continue;
+    }
+    if (toIndex > range.start && toIndex < range.end) {
+      return range.end;
+    }
+  }
+  let best = candidates[0]!;
+  let bestDist = Math.abs(toIndex - best);
+  for (const candidate of candidates) {
+    const dist = Math.abs(toIndex - candidate);
+    if (dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
+/**
+ * Move a section marker together with the questions currently under it so the
+ * block stays intact. `toIndex` is interpreted in the original list (before
+ * removal); prefer snapping with snapSectionDropIndex first.
+ */
+export function moveLayoutSectionBlock(
+  layout: SurveyLayoutItem[],
+  fromIndex: number,
+  toIndex: number,
+): SurveyLayoutItem[] {
+  const range = sectionBlockRange(layout, fromIndex);
+  if (!range) {
+    return layout;
+  }
+  const { start, end } = range;
+  const blockLength = end - start;
+  if (
+    toIndex < 0 ||
+    toIndex > layout.length ||
+    // Already sitting in this slot (before block, or immediately after it).
+    toIndex === start ||
+    toIndex === end
+  ) {
+    return layout;
+  }
+  // Drop target lands inside the block itself.
+  if (toIndex > start && toIndex < end) {
+    return layout;
+  }
+
+  const next = [...layout];
+  const block = next.splice(start, blockLength);
+  const insertAt = toIndex > start ? toIndex - blockLength : toIndex;
+  next.splice(insertAt, 0, ...block);
+  return next;
+}
+
 export function sectionTitleMap(sections: SurveySection[]): Map<string, string> {
   return new Map(sections.map((section) => [section.id, section.title]));
 }

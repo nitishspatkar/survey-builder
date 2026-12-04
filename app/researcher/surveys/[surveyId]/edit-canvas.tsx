@@ -18,6 +18,8 @@ import {
   allocateSectionId,
   applyLayoutToQuestions,
   moveLayoutItem,
+  moveLayoutSectionBlock,
+  snapSectionDropIndex,
 } from "@/lib/survey/layout";
 import { createEmptyQuestion, createToggleQuestion } from "@/lib/survey/survey-draft";
 import { MarkdownToolbarField } from "@/components/markdown/markdown-toolbar-field";
@@ -378,6 +380,18 @@ export function EditCanvas({
     return null;
   };
 
+  const resolveDropIndex = (rawToIndex: number, kind: DragPayload["kind"]) => {
+    if (kind === "section") {
+      return snapSectionDropIndex(layoutRef.current, rawToIndex);
+    }
+    return rawToIndex;
+  };
+
+  const previewDropAt = (rawToIndex: number) => {
+    const kind = dragging?.kind ?? dragRef.current?.kind ?? "question";
+    setDropIndex(resolveDropIndex(rawToIndex, kind));
+  };
+
   const handleDropAt = (toIndex: number, event?: DragEvent) => {
     const payload = resolvePayload(event);
     if (!payload) {
@@ -392,7 +406,11 @@ export function EditCanvas({
       clearDrag();
       return;
     }
-    const nextLayout = moveLayoutItem(currentLayout, fromIndex, toIndex);
+    const targetIndex = resolveDropIndex(toIndex, payload.kind);
+    const nextLayout =
+      payload.kind === "section"
+        ? moveLayoutSectionBlock(currentLayout, fromIndex, targetIndex)
+        : moveLayoutItem(currentLayout, fromIndex, targetIndex);
     if (nextLayout !== currentLayout) {
       commitLayout(nextLayout);
       showToast(
@@ -422,7 +440,9 @@ export function EditCanvas({
     event.dataTransfer.dropEffect = "move";
     const rect = event.currentTarget.getBoundingClientRect();
     const before = event.clientY < rect.top + rect.height / 2;
-    setDropIndex(before ? index : index + 1);
+    const raw = before ? index : index + 1;
+    const kind = dragging?.kind ?? dragRef.current?.kind ?? "question";
+    setDropIndex(resolveDropIndex(raw, kind));
   };
 
   const questionsInSection = (sectionId: string): string[] => {
@@ -575,7 +595,7 @@ export function EditCanvas({
           <DropLine
             active={dropIndex === 0}
             dragging={isDragging}
-            onDragOver={() => setDropIndex(0)}
+            onDragOver={() => previewDropAt(0)}
             onDrop={() => handleDropAt(0)}
           />
 
@@ -587,6 +607,11 @@ export function EditCanvas({
               const section = sectionById.get(item.id);
               const childIds = questionsInSection(item.id);
               const collapsed = collapsedSectionIds.has(item.id);
+              // After header (insert into section) vs after whole block (collapsed /
+              // section-block moves — questions aren't rendered while collapsed).
+              const afterSectionDropIndex = collapsed
+                ? index + 1 + childIds.length
+                : index + 1;
               return (
                 <div key={`section-${item.id}`} className="flex flex-col gap-2">
                   <div
@@ -739,7 +764,7 @@ export function EditCanvas({
                           event.preventDefault();
                           event.stopPropagation();
                           event.dataTransfer.dropEffect = "move";
-                          setDropIndex(index + 1);
+                          previewDropAt(index + 1);
                         }}
                         onDrop={(event) => {
                           event.preventDefault();
@@ -758,10 +783,10 @@ export function EditCanvas({
                     )}
                   </div>
                   <DropLine
-                    active={dropIndex === index + 1}
+                    active={dropIndex === afterSectionDropIndex}
                     dragging={isDragging}
-                    onDragOver={() => setDropIndex(index + 1)}
-                    onDrop={() => handleDropAt(index + 1)}
+                    onDragOver={() => previewDropAt(afterSectionDropIndex)}
+                    onDrop={() => handleDropAt(afterSectionDropIndex)}
                   />
                 </div>
               );
@@ -812,7 +837,7 @@ export function EditCanvas({
                   <DropLine
                     active={dropIndex === index + 1}
                     dragging={isDragging}
-                    onDragOver={() => setDropIndex(index + 1)}
+                    onDragOver={() => previewDropAt(index + 1)}
                     onDrop={() => handleDropAt(index + 1)}
                   />
                 ) : null}

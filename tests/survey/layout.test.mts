@@ -5,9 +5,11 @@ import {
   dedupeSectionsById,
   deriveLayout,
   moveLayoutItem,
+  moveLayoutSectionBlock,
   normalizeSurveyLayout,
   pruneSectionsToLayout,
   reconcileSurveyStructure,
+  snapSectionDropIndex,
 } from "../../lib/survey/layout";
 import type { SurveyQuestion, SurveyRecord } from "../../lib/survey/catalog";
 
@@ -94,6 +96,77 @@ test("moveLayoutItem can move an item to the end", () => {
     { type: "question", id: "q3" },
     { type: "question", id: "q1" },
   ]);
+});
+
+test("moveLayoutSectionBlock keeps section questions together when moved to top", () => {
+  const layout = [
+    { type: "section" as const, id: "s1" },
+    { type: "question" as const, id: "q1" },
+    { type: "question" as const, id: "q2" },
+    { type: "section" as const, id: "s2" },
+    { type: "question" as const, id: "q3" },
+    { type: "question" as const, id: "q4" },
+  ];
+  const moved = moveLayoutSectionBlock(layout, 3, 0);
+  assert.deepEqual(moved, [
+    { type: "section", id: "s2" },
+    { type: "question", id: "q3" },
+    { type: "question", id: "q4" },
+    { type: "section", id: "s1" },
+    { type: "question", id: "q1" },
+    { type: "question", id: "q2" },
+  ]);
+  const questions = applyLayoutToQuestions(
+    [q("q1"), q("q2"), q("q3"), q("q4")],
+    moved,
+  );
+  assert.equal(questions.find((item) => item.id === "q1")?.sectionId, "s1");
+  assert.equal(questions.find((item) => item.id === "q3")?.sectionId, "s2");
+});
+
+test("moveLayoutSectionBlock does not steal questions when dropped under another header", () => {
+  const layout = [
+    { type: "section" as const, id: "s1" },
+    { type: "question" as const, id: "q1" },
+    { type: "question" as const, id: "q2" },
+    { type: "section" as const, id: "s2" },
+    { type: "question" as const, id: "q3" },
+    { type: "section" as const, id: "s3" },
+    { type: "question" as const, id: "q4" },
+  ];
+  // Raw drop between s1 and q1 would steal q1/q2; snap pushes to after s1's block.
+  const target = snapSectionDropIndex(layout, 1);
+  assert.equal(target, 3);
+  const moved = moveLayoutSectionBlock(layout, 5, target);
+  assert.deepEqual(moved, [
+    { type: "section", id: "s1" },
+    { type: "question", id: "q1" },
+    { type: "question", id: "q2" },
+    { type: "section", id: "s3" },
+    { type: "question", id: "q4" },
+    { type: "section", id: "s2" },
+    { type: "question", id: "q3" },
+  ]);
+  const questions = applyLayoutToQuestions(
+    [q("q1"), q("q2"), q("q3"), q("q4")],
+    moved,
+  );
+  assert.equal(questions.find((item) => item.id === "q1")?.sectionId, "s1");
+  assert.equal(questions.find((item) => item.id === "q2")?.sectionId, "s1");
+  assert.equal(questions.find((item) => item.id === "q4")?.sectionId, "s3");
+});
+
+test("snapSectionDropIndex places mid-section drops after the whole block", () => {
+  const layout = [
+    { type: "section" as const, id: "s1" },
+    { type: "question" as const, id: "q1" },
+    { type: "question" as const, id: "q2" },
+    { type: "section" as const, id: "s2" },
+    { type: "question" as const, id: "q3" },
+  ];
+  assert.equal(snapSectionDropIndex(layout, 2), 3);
+  assert.equal(snapSectionDropIndex(layout, 0), 0);
+  assert.equal(snapSectionDropIndex(layout, 5), 5);
 });
 
 test("normalizeSurveyLayout recovers missing questions", () => {
