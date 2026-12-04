@@ -5,6 +5,8 @@ import {
   deriveLayout,
   moveLayoutItem,
   normalizeSurveyLayout,
+  pruneSectionsToLayout,
+  reconcileSurveyStructure,
 } from "../../lib/survey/layout";
 import type { SurveyQuestion, SurveyRecord } from "../../lib/survey/catalog";
 
@@ -107,4 +109,62 @@ test("normalizeSurveyLayout recovers missing questions", () => {
   } as SurveyRecord;
   const layout = normalizeSurveyLayout(survey);
   assert.ok(layout.some((item) => item.type === "question" && item.id === "q2"));
+});
+
+test("normalizeSurveyLayout does not re-append unused orphan sections", () => {
+  const survey = {
+    id: "x",
+    title: "t",
+    description: "",
+    status: "draft",
+    supportedModes: ["all"],
+    questions: [q("q1", "s2")],
+    branching: [],
+    sections: [
+      { id: "s1", title: "Imported content", description: "Intro" },
+      { id: "s2", title: "Eligibility" },
+    ],
+    layout: [
+      { type: "section", id: "s2" },
+      { type: "question", id: "q1" },
+    ],
+  } as SurveyRecord;
+  const layout = normalizeSurveyLayout(survey);
+  assert.equal(
+    layout.some((item) => item.type === "section" && item.id === "s1"),
+    false,
+  );
+});
+
+test("reconcileSurveyStructure drops orphan sections and syncs question sectionIds", () => {
+  const survey = {
+    id: "x",
+    title: "t",
+    description: "Survey intro",
+    status: "draft",
+    supportedModes: ["section"],
+    questions: [q("q1", "s1"), q("q2", "s1")],
+    branching: [],
+    sections: [
+      { id: "s1", title: "Imported content", description: "Old intro" },
+      { id: "s2", title: "Eligibility Screening" },
+    ],
+    layout: [
+      { type: "section", id: "s2" },
+      { type: "question", id: "q1" },
+      { type: "question", id: "q2" },
+    ],
+  } as SurveyRecord;
+
+  const reconciled = reconcileSurveyStructure(survey);
+  assert.deepEqual(
+    reconciled.sections.map((section) => section.id),
+    ["s2"],
+  );
+  assert.equal(reconciled.questions[0]?.sectionId, "s2");
+  assert.equal(reconciled.questions[1]?.sectionId, "s2");
+  assert.equal(
+    pruneSectionsToLayout(survey.sections ?? [], reconciled.layout).length,
+    1,
+  );
 });

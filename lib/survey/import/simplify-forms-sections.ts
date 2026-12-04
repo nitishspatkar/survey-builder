@@ -101,11 +101,51 @@ export function simplifyFormsStyleSections(survey: SurveyRecord): {
     .map((item) => item.id)
     .filter((id, index, all) => all.indexOf(id) === index);
 
+  // 0) Absorb leftover "Imported content" into the next real section when one exists.
+  // Keeps questions/edits; only drops the import fallback shell and folds its intro text.
+  const importedId = sectionOrder.find((sectionId) => {
+    const section = sections.find((item) => item.id === sectionId);
+    return section != null && /^imported content$/i.test(section.title);
+  });
+  if (importedId && sections.length > 1) {
+    const imported = sections.find((section) => section.id === importedId)!;
+    const importedIndex = sectionOrder.indexOf(importedId);
+    const targetId =
+      sectionOrder.slice(importedIndex + 1).find((sectionId) => sectionId !== importedId) ??
+      sectionOrder.find((sectionId) => sectionId !== importedId);
+    if (targetId) {
+      if (imported.description?.trim()) {
+        description = [imported.description.trim(), description]
+          .filter(Boolean)
+          .join("\n\n");
+      }
+      questions = questions.map((question) =>
+        question.sectionId === importedId
+          ? { ...question, sectionId: targetId }
+          : question,
+      );
+      sections = sections.filter((section) => section.id !== importedId);
+      layout = layout.filter(
+        (item) => !(item.type === "section" && item.id === importedId),
+      );
+      warnings.push({
+        severity: "info",
+        message:
+          "Moved questions out of the import fallback section into the next real section.",
+      });
+    }
+  }
+
+  const orderedSectionIds = layout
+    .filter((item) => item.type === "section")
+    .map((item) => item.id)
+    .filter((id, index, all) => all.indexOf(id) === index);
+
   const removedEmpty = new Set<string>();
   let foldedIntro = false;
 
   // 1) Fold / remove empty sections (intro + end screens).
-  for (const sectionId of sectionOrder) {
+  for (const sectionId of orderedSectionIds) {
     const section = sections.find((item) => item.id === sectionId);
     if (!section) continue;
     const kids = questionsInSection(questions, sectionId);

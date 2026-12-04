@@ -61,17 +61,36 @@ type SectionGroup = {
 function groupQuestionsBySection(
   questions: SurveyQuestion[],
   sections: SurveyRecord["sections"],
+  layout?: SurveyRecord["layout"],
 ): SectionGroup[] {
+  const sectionIdFromLayout = (questionId: string): string | undefined => {
+    if (!layout || layout.length === 0) {
+      return undefined;
+    }
+    let current: string | undefined;
+    for (const item of layout) {
+      if (item.type === "section") {
+        current = item.id;
+        continue;
+      }
+      if (item.id === questionId) {
+        return current;
+      }
+    }
+    return undefined;
+  };
+
   const groups: SectionGroup[] = [];
   for (const question of questions) {
-    const key = question.sectionId ?? `q:${question.id}`;
+    const sectionId = sectionIdFromLayout(question.id) ?? question.sectionId;
+    const key = sectionId ?? `q:${question.id}`;
     const last = groups[groups.length - 1];
     if (last && last.key === key) {
       last.questions.push(question);
       continue;
     }
-    const section = question.sectionId
-      ? sections?.find((item) => item.id === question.sectionId)
+    const section = sectionId
+      ? sections?.find((item) => item.id === sectionId)
       : undefined;
     groups.push({
       key,
@@ -661,8 +680,8 @@ export function SurveyRunner({
     [survey.questions, visibleIds],
   );
   const pathSectionGroups = useMemo(
-    () => groupQuestionsBySection(visibleQuestions, survey.sections),
-    [visibleQuestions, survey.sections],
+    () => groupQuestionsBySection(visibleQuestions, survey.sections, survey.layout),
+    [visibleQuestions, survey.sections, survey.layout],
   );
   const sectionGroups = useMemo(() => {
     if (activeMode === "single") {
@@ -726,10 +745,24 @@ export function SurveyRunner({
           : Math.round((answeredCount / visibleQuestions.length) * 100);
 
   const sectionTitleFor = (question: SurveyQuestion): string | undefined => {
-    if (!question.sectionId) {
+    let sectionId = question.sectionId;
+    if (survey.layout && survey.layout.length > 0) {
+      let current: string | undefined;
+      for (const item of survey.layout) {
+        if (item.type === "section") {
+          current = item.id;
+          continue;
+        }
+        if (item.id === question.id) {
+          sectionId = current;
+          break;
+        }
+      }
+    }
+    if (!sectionId) {
       return undefined;
     }
-    return survey.sections?.find((section) => section.id === question.sectionId)?.title;
+    return survey.sections?.find((section) => section.id === sectionId)?.title;
   };
 
   const handleAnswerChange = (questionId: string, value: AnswerValue) => {

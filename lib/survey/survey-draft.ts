@@ -10,7 +10,7 @@ import {
 } from "./catalog";
 import {
   applyLayoutToQuestions,
-  normalizeSurveyLayout,
+  reconcileSurveyStructure,
 } from "./layout";
 import { normalizeSurveySettings, type SurveySettings } from "./settings";
 
@@ -129,7 +129,6 @@ export function validateSurveyDraft(draft: SurveyDraftInput): {
     }
   }
 
-  const sections = draft.sections ?? [];
   const provisional: SurveyRecord = {
     id: draft.id,
     title: draft.title,
@@ -138,15 +137,16 @@ export function validateSurveyDraft(draft: SurveyDraftInput): {
     supportedModes: draft.supportedModes,
     questions: draft.questions,
     branching: draft.branching ?? [],
-    sections,
+    sections: draft.sections ?? [],
     layout: draft.layout,
     settings: normalizeSurveySettings(draft.settings, draft.supportedModes),
   };
-  const layout = normalizeSurveyLayout(provisional);
+  const reconciled = reconcileSurveyStructure(provisional);
   const survey: SurveyRecord = {
     ...provisional,
-    layout,
-    questions: applyLayoutToQuestions(draft.questions, layout),
+    layout: reconciled.layout,
+    questions: reconciled.questions,
+    sections: reconciled.sections,
   };
 
   const branchingIssues = validateBranching(toBranchingSurveyDefinition(survey));

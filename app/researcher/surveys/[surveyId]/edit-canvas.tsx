@@ -8,7 +8,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import type { QuestionType } from "@/lib/survey/branching";
+import type { QuestionBranching, QuestionType } from "@/lib/survey/branching";
 import type {
   SurveyLayoutItem,
   SurveyQuestion,
@@ -37,7 +37,11 @@ type EditCanvasProps = {
   onStructureChange: (
     questions: SurveyQuestion[],
     layout: SurveyLayoutItem[],
-    options?: { focusQuestionId?: string | null },
+    options?: {
+      focusQuestionId?: string | null;
+      sections?: SurveySection[];
+      branching?: QuestionBranching[];
+    },
   ) => void;
   onSectionsChange: (sections: SurveySection[]) => void;
   onOpenLogic: (questionId: string) => void;
@@ -336,11 +340,15 @@ export function EditCanvas({
   };
 
   const removeSection = (sectionId: string) => {
-    onSectionsChange(sections.filter((section) => section.id !== sectionId));
+    const nextSections = sections.filter((section) => section.id !== sectionId);
     const nextLayout = layout.filter(
       (item) => !(item.type === "section" && item.id === sectionId),
     );
-    commitLayout(nextLayout);
+    onStructureChange(
+      applyLayoutToQuestions(questionsRef.current, nextLayout),
+      nextLayout,
+      { sections: nextSections },
+    );
   };
 
   const onDragStart = (

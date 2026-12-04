@@ -23,7 +23,7 @@ import type {
 import { toBranchingSurveyDefinition } from "@/lib/survey/catalog";
 import {
   applyLayoutToQuestions,
-  normalizeSurveyLayout,
+  reconcileSurveyStructure,
 } from "@/lib/survey/layout";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
 import {
@@ -51,24 +51,27 @@ function canRenumberQuestionIds(status: SurveyStatus): boolean {
 function structureForEditor(survey: SurveyRecord): {
   questions: SurveyQuestion[];
   layout: SurveyLayoutItem[];
+  sections: SurveySection[];
   branching: QuestionBranching[];
 } {
-  const layout = normalizeSurveyLayout(survey);
+  const reconciled = reconcileSurveyStructure(survey);
   if (!canRenumberQuestionIds(survey.status)) {
     return {
-      questions: survey.questions,
-      layout,
+      questions: reconciled.questions,
+      layout: reconciled.layout,
+      sections: reconciled.sections,
       branching: survey.branching,
     };
   }
   const renumbered = renumberQuestionsSequentially(
-    survey.questions,
-    layout,
+    reconciled.questions,
+    reconciled.layout,
     survey.branching,
   );
   return {
     questions: renumbered.questions,
     layout: renumbered.layout,
+    sections: reconciled.sections,
     branching: renumbered.branching,
   };
 }
@@ -1353,7 +1356,7 @@ export function SurveyBuilder({
   );
   const [editorSeed] = useState(() => structureForEditor(initialSurvey));
   const [questions, setQuestions] = useState<SurveyQuestion[]>(editorSeed.questions);
-  const [sections, setSections] = useState<SurveySection[]>(initialSurvey.sections ?? []);
+  const [sections, setSections] = useState<SurveySection[]>(editorSeed.sections);
   const [layout, setLayout] = useState<SurveyLayoutItem[]>(editorSeed.layout);
   const [branching, setBranching] = useState<QuestionBranching[]>(editorSeed.branching);
   const [openQuestionId, setOpenQuestionId] = useState<string | null>(
@@ -1560,10 +1563,14 @@ export function SurveyBuilder({
     nextLayout: SurveyLayoutItem[],
     options?: {
       branching?: QuestionBranching[];
+      sections?: SurveySection[];
       focusQuestionId?: string | null;
     },
   ) => {
     const sourceBranching = options?.branching ?? branching;
+    if (options?.sections) {
+      setSections(options.sections);
+    }
     if (!canRenumberQuestionIds(status)) {
       setQuestions(nextQuestions);
       setLayout(nextLayout);
@@ -1710,7 +1717,7 @@ export function SurveyBuilder({
           setDescription(payload.survey.description);
           setStatus(payload.survey.status);
           setSupportedModes(payload.survey.supportedModes);
-          setSections(payload.survey.sections ?? []);
+          setSections(nextStructure.sections);
           setLayout(nextStructure.layout);
           setSettings(
             normalizeSurveySettings(payload.survey.settings, payload.survey.supportedModes),

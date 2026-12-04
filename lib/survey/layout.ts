@@ -67,17 +67,38 @@ export function normalizeSurveyLayout(survey: SurveyRecord): SurveyLayoutItem[] 
         seen.add(key);
       }
     }
-    for (const section of sections) {
-      const key = `section:${section.id}`;
-      if (!seen.has(key)) {
-        cleaned.push({ type: "section", id: section.id });
-        seen.add(key);
-      }
-    }
+    // Do not re-append unused sections. Layout is the editor source of truth;
+    // empty leftovers (e.g. deleted "Imported content") must not reappear.
     return cleaned;
   }
 
   return deriveLayout(survey.questions, sections);
+}
+
+/** Keep only sections that still appear as layout markers. */
+export function pruneSectionsToLayout(
+  sections: SurveySection[],
+  layout: SurveyLayoutItem[],
+): SurveySection[] {
+  const keep = new Set(
+    layout.filter((item) => item.type === "section").map((item) => item.id),
+  );
+  return sections.filter((section) => keep.has(section.id));
+}
+
+/**
+ * Sync questions/layout/sections so Preview and Edit agree.
+ * Layout wins for membership; orphan section records are dropped.
+ */
+export function reconcileSurveyStructure(survey: SurveyRecord): {
+  questions: SurveyQuestion[];
+  layout: SurveyLayoutItem[];
+  sections: SurveySection[];
+} {
+  const layout = normalizeSurveyLayout(survey);
+  const questions = applyLayoutToQuestions(survey.questions, layout);
+  const sections = pruneSectionsToLayout(survey.sections ?? [], layout);
+  return { questions, layout, sections };
 }
 
 export function applyLayoutToQuestions(
