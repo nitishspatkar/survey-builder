@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { PresentationMode } from "@/lib/survey/catalog";
+import { completeSurveyAttempt } from "@/lib/survey/attempts";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
 import { createSurveyResponse, getSurveyResponseCount } from "@/lib/survey/responses";
 import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
@@ -19,6 +20,7 @@ type SubmissionPayload = {
   preview?: boolean;
   website?: string;
   startedAt?: string;
+  attemptId?: string;
 };
 
 export async function POST(
@@ -135,6 +137,13 @@ export async function POST(
       : null;
     const responseId = persisted?.id ?? randomUUID();
     const submittedAt = persisted?.submittedAt ?? new Date().toISOString();
+    if (persisted && typeof payload.attemptId === "string" && payload.attemptId) {
+      completeSurveyAttempt({
+        surveyId: survey.id,
+        attemptId: payload.attemptId,
+        responseId: persisted.id,
+      });
+    }
     const provider = getConfiguredStorageProviderName();
 
     return NextResponse.json({

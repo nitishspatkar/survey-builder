@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { statusLabel, statusTone } from "@/components/gitter/brand";
+import type { AbandonmentStats } from "@/lib/survey/attempt-stats";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import type { SurveyResponseRecord } from "@/lib/survey/responses";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
@@ -14,8 +15,111 @@ import { ExportDialog } from "./export-dialog";
 type ResponsesWorkspaceProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
+  abandonment: { live: AbandonmentStats; pilot: AbandonmentStats };
   initialSelectedId?: string | null;
 };
+
+function formatPercent(rate: number | null): string {
+  return rate == null ? "—" : `${Math.round(rate * 100)}%`;
+}
+
+function AbandonmentPanel({
+  survey,
+  stats,
+  pilotStats,
+}: {
+  survey: SurveyRecord;
+  stats: AbandonmentStats;
+  pilotStats: AbandonmentStats;
+}) {
+  const promptFor = (questionId: string | null) => {
+    if (questionId == null) {
+      return "Left before answering anything";
+    }
+    const question = survey.questions.find((item) => item.id === questionId);
+    return question ? `${question.id} · ${question.prompt}` : questionId;
+  };
+  const maxDrop = Math.max(1, ...stats.dropOff.map((entry) => entry.count));
+
+  return (
+    <section className="mb-6 rounded-[14px] border border-gitter-line bg-white px-6 py-5">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="m-0 text-[17px] font-semibold">Completion &amp; abandonment</h2>
+        <span className="text-[12.5px] text-gitter-muted">
+          Live participants only · abandoned = no activity for 30 min · no partial answers stored
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-x-9 gap-y-4">
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.started}</div>
+          <div className="text-[13px] text-gitter-muted">Started</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.completed}</div>
+          <div className="text-[13px] text-gitter-muted">Completed</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.abandoned}</div>
+          <div className="text-[13px] text-gitter-muted">Abandoned</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.inProgress}</div>
+          <div className="text-[13px] text-gitter-muted">In progress</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">
+            {formatPercent(stats.completionRate)}
+          </div>
+          <div className="text-[13px] text-gitter-muted">Completion rate</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">
+            {formatPercent(stats.abandonmentRate)}
+          </div>
+          <div className="text-[13px] text-gitter-muted">Abandonment rate</div>
+        </div>
+      </div>
+      {stats.dropOff.length > 0 ? (
+        <div className="mt-5 border-t border-gitter-line-soft pt-4">
+          <div className="mb-2 text-[13px] font-medium text-gitter-muted">
+            Where people stopped
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {stats.dropOff.map((entry) => (
+              <li
+                key={entry.questionId ?? "__start__"}
+                className="grid grid-cols-[1fr_120px_32px] items-center gap-3 text-[13.5px]"
+              >
+                <span className="truncate">{promptFor(entry.questionId)}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-[#eef2f7]">
+                  <span
+                    className="block h-full rounded-full bg-gitter-blue"
+                    style={{ width: `${Math.round((entry.count / maxDrop) * 100)}%` }}
+                  />
+                </span>
+                <span className="text-right font-mono text-xs text-gitter-muted">
+                  {entry.count}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {stats.started === 0 ? (
+        <p className="mb-0 mt-4 text-[13px] text-gitter-muted">
+          Starts are tracked from when this feature went live; earlier submissions are not
+          counted here.
+        </p>
+      ) : null}
+      {pilotStats.started > 0 ? (
+        <p className="mb-0 mt-4 text-[12.5px] text-gitter-muted">
+          Pilot: {pilotStats.started} started · {pilotStats.completed} completed ·{" "}
+          {pilotStats.abandoned} abandoned ({formatPercent(pilotStats.abandonmentRate)})
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 function formatAnswer(value: unknown): string | null {
   if (value == null || value === "") {
@@ -38,6 +142,7 @@ function formatAnswer(value: unknown): string | null {
 export function ResponsesWorkspace({
   survey,
   responses,
+  abandonment,
   initialSelectedId = null,
 }: ResponsesWorkspaceProps) {
   const router = useRouter();
@@ -156,6 +261,12 @@ export function ResponsesWorkspace({
             </div>
           </div>
         </div>
+
+        <AbandonmentPanel
+          survey={survey}
+          stats={abandonment.live}
+          pilotStats={abandonment.pilot}
+        />
 
         <section className="overflow-hidden rounded-[14px] border border-gitter-line bg-white">
           <div className="grid grid-cols-[90px_1fr_100px_100px_90px_100px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-gitter-muted">

@@ -1,0 +1,78 @@
+import {
+  getAttemptStatus,
+  type SurveyAttemptRecord,
+} from "./attempts";
+
+export type DropOffEntry = {
+  /** Question id, or null when the participant left before reaching any question. */
+  questionId: string | null;
+  count: number;
+};
+
+export type AbandonmentStats = {
+  started: number;
+  completed: number;
+  abandoned: number;
+  inProgress: number;
+  /** completed / (completed + abandoned); null until at least one attempt is finished. */
+  completionRate: number | null;
+  /** abandoned / (completed + abandoned). */
+  abandonmentRate: number | null;
+  dropOff: DropOffEntry[];
+};
+
+export function computeAbandonmentStats(
+  attempts: SurveyAttemptRecord[],
+  options: {
+    pilot: boolean;
+    now?: number;
+    /** Survey question ids in order, used to sort drop-off entries. */
+    questionOrder?: string[];
+  },
+): AbandonmentStats {
+  const now = options.now ?? Date.now();
+  const scoped = attempts.filter((attempt) => attempt.pilot === options.pilot);
+
+  let completed = 0;
+  let abandoned = 0;
+  let inProgress = 0;
+  const dropOffCounts = new Map<string | null, number>();
+
+  for (const attempt of scoped) {
+    const status = getAttemptStatus(attempt, now);
+    if (status === "completed") {
+      completed += 1;
+    } else if (status === "abandoned") {
+      abandoned += 1;
+      const key = attempt.lastQuestionId ?? null;
+      dropOffCounts.set(key, (dropOffCounts.get(key) ?? 0) + 1);
+    } else {
+      inProgress += 1;
+    }
+  }
+
+  const finished = completed + abandoned;
+  const order = options.questionOrder ?? [];
+  const dropOff = [...dropOffCounts.entries()]
+    .map(([questionId, count]) => ({ questionId, count }))
+    .sort((a, b) => {
+      if (a.questionId === null) return -1;
+      if (b.questionId === null) return 1;
+      const ai = order.indexOf(a.questionId);
+      const bi = order.indexOf(b.questionId);
+      if (ai === -1 || bi === -1) {
+        return b.count - a.count;
+      }
+      return ai - bi;
+    });
+
+  return {
+    started: scoped.length,
+    completed,
+    abandoned,
+    inProgress,
+    completionRate: finished === 0 ? null : completed / finished,
+    abandonmentRate: finished === 0 ? null : abandoned / finished,
+    dropOff,
+  };
+}

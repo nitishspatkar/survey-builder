@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
   resolveNextQuestion,
   type AnswerValue,
@@ -670,6 +670,8 @@ export function SurveyRunner({
   const [activeMode, setActiveMode] = useState<PresentationMode>(mode);
   const [honeypot, setHoneypot] = useState("");
   const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [attemptId, setAttemptId] = useState<string | null>(null);
+  const attemptRequestedRef = useRef(false);
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
 
   const branchingSurvey: SurveyDefinition = useMemo(
@@ -766,8 +768,7 @@ export function SurveyRunner({
   const currentQuestion =
     survey.questions.find((question) => question.id === currentId) ?? null;
 
-  const answeredCount = visibleQuestions.filter((question) => {
-    const value = answers[question.id];
+  const hasAnswerValue = (value: AnswerValue | undefined): boolean => {
     if (value == null) return false;
     if (typeof value === "string") return value.trim().length > 0;
     if (Array.isArray(value)) return value.length > 0;
@@ -776,7 +777,48 @@ export function SurveyRunner({
       return Object.keys(value).length > 0;
     }
     return true;
-  }).length;
+  };
+  const answeredCount = visibleQuestions.filter((question) =>
+    hasAnswerValue(answers[question.id]),
+  ).length;
+
+  // Furthest question the participant has reached (ids only — never answers).
+  const progressQuestionId: string | null = (() => {
+    if (step !== "questions" && step !== "review") {
+      return null;
+    }
+    const lastVisibleId = visibleQuestions[visibleQuestions.length - 1]?.id ?? null;
+    if (step === "review") {
+      return lastVisibleId;
+    }
+    if (activeMode === "single") {
+      return currentId;
+    }
+    if (activeMode === "section") {
+      const shown = currentSection?.questions ?? [];
+      return shown[shown.length - 1]?.id ?? null;
+    }
+    for (let i = visibleQuestions.length - 1; i >= 0; i -= 1) {
+      if (hasAnswerValue(answers[visibleQuestions[i]!.id])) {
+        return visibleQuestions[i]!.id;
+      }
+    }
+    return null;
+  })();
+
+  useEffect(() => {
+    if (preview || !attemptId || !progressQuestionId) {
+      return;
+    }
+    void fetch(`/api/surveys/${survey.id}/attempts/${attemptId}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lastQuestionId: progressQuestionId }),
+      keepalive: true,
+    }).catch(() => {
+      // Progress tracking is best-effort.
+    });
+  }, [preview, attemptId, progressQuestionId, survey.id]);
   const singlePathIndex =
     activeMode === "single" && currentId
       ? Math.max(0, visibleIds.indexOf(currentId))
@@ -859,6 +901,24 @@ export function SurveyRunner({
       return;
     }
     setStartedAt((prev) => prev ?? new Date().toISOString());
+    if (!preview && !attemptRequestedRef.current) {
+      attemptRequestedRef.current = true;
+      void fetch(`/api/surveys/${survey.id}/attempts`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ mode: activeMode }),
+        keepalive: true,
+      })
+        .then((response) => response.json() as Promise<{ ok?: boolean; attemptId?: string | null }>)
+        .then((payload) => {
+          if (payload.ok && payload.attemptId) {
+            setAttemptId(payload.attemptId);
+          }
+        })
+        .catch(() => {
+          // Start tracking is best-effort and must never block the survey.
+        });
+    }
     setStep("questions");
     if (activeMode === "single") {
       setCurrentId(survey.questions[0]?.id ?? null);
@@ -985,6 +1045,7 @@ export function SurveyRunner({
           preview,
           website: honeypot,
           startedAt: startedAt ?? undefined,
+          attemptId: attemptId ?? undefined,
         }),
       });
       const payload = (await response.json()) as { ok?: boolean; message?: string };

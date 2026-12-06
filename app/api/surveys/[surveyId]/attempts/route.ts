@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import type { PresentationMode } from "@/lib/survey/catalog";
+import { startSurveyAttempt } from "@/lib/survey/attempts";
+import { getSurveyRecordById } from "@/lib/survey/catalog-store";
+import { getSurveyResponseCount } from "@/lib/survey/responses";
+import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
+import { checkSubmissionRateLimit } from "@/lib/survey/spam-guard";
+
+type StartPayload = {
+  mode?: PresentationMode;
+  preview?: boolean;
+};
+
+/** Records that a participant started the survey (no answers are stored). */
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ surveyId: string }> },
+) {
+  const { surveyId } = await context.params;
+  const survey = getSurveyRecordById(surveyId);
+  if (!survey) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  }
+
+  let payload: StartPayload = {};
+  try {
+    payload = (await request.json()) as StartPayload;
+  } catch {
+    // Body is optional.
+  }
+
+  if (payload.preview) {
+    return NextResponse.json({ ok: true, attemptId: null });
+  }
+
+  const normalized = withSurveySettings(survey);
+  const access = evaluateSurveyAccess({
+    status: normalized.status,
+    settings: normalized.settings,
+    responseCount: await getSurveyResponseCount(surveyId),
+  });
+  if (!access.accepting) {
+    return NextResponse.json(
+      { ok: false, message: access.message || "Survey is not accepting responses." },
+      { status: 403 },
+    );
+  }
+
+  const rate = checkSubmissionRateLimit(
+    `${surveyId}:attempt:${request.headers.get("x-forwarded-for") ?? "local"}`,
+  );
+  if (!rate.ok) {
+    return NextResponse.json(
+      { ok: false, message: rate.message ?? "Rate limit exceeded." },
+      { status: 429 },
+    );
+  }
+
+  const mode: PresentationMode =
+    payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
+  const attempt = startSurveyAttempt({
+    surveyId,
+    mode,
+    pilot: survey.status === "pilot",
+  });
+  return NextResponse.json({ ok: true, attemptId: attempt.id });
+}

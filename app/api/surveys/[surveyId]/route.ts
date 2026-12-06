@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasSurveyAccess } from "@/lib/auth/authorization";
+import { deleteSurveyAttempts } from "@/lib/survey/attempts";
 import {
   deleteSurveyRecord,
   getSurveyRecordById,
@@ -121,6 +122,7 @@ export async function DELETE(
   }
 
   deleteSurveyRecord(surveyId);
+  deleteSurveyAttempts(surveyId);
   return NextResponse.json({ ok: true });
 }
 

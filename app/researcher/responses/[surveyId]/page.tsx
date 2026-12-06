@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSurveyAccess } from "@/lib/auth/authorization";
+import { computeAbandonmentStats } from "@/lib/survey/attempt-stats";
+import { listSurveyAttempts } from "@/lib/survey/attempts";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
 import { listSurveyResponses } from "@/lib/survey/responses";
 import { ResponsesWorkspace } from "./responses-workspace";
@@ -24,11 +26,19 @@ export default async function SurveyResponsesPage({
   }
 
   const responses = await listSurveyResponses(surveyId);
+  const attempts = listSurveyAttempts(surveyId);
+  const questionOrder = survey.questions.map((question) => question.id);
+  const now = Date.now();
+  const abandonment = {
+    live: computeAbandonmentStats(attempts, { pilot: false, now, questionOrder }),
+    pilot: computeAbandonmentStats(attempts, { pilot: true, now, questionOrder }),
+  };
 
   return (
     <ResponsesWorkspace
       survey={survey}
       responses={responses}
+      abandonment={abandonment}
       initialSelectedId={query.response ?? null}
     />
   );
