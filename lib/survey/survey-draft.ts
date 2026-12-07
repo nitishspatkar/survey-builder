@@ -25,6 +25,8 @@ export type SurveyDraftInput = {
   sections?: SurveySection[];
   layout?: SurveyLayoutItem[];
   settings?: Partial<SurveySettings>;
+  /** Requested participant link name; resolved/validated by the save route. */
+  publicSlug?: string;
 };
 
 export type SurveyDraftIssue = {

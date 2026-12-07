@@ -27,6 +27,11 @@ import {
   questionSectionFromLayout,
   reconcileSurveyStructure,
 } from "@/lib/survey/layout";
+import {
+  normalizePublicSlugInput,
+  suggestPublicSlug,
+  validatePublicSlug,
+} from "@/lib/survey/public-link";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
 import {
   evaluateSurveyAccess,
@@ -1360,6 +1365,13 @@ export function SurveyBuilder({
   const [title, setTitle] = useState(initialSurvey.title);
   const [description, setDescription] = useState(initialSurvey.description);
   const [status, setStatus] = useState<SurveyStatus>(initialSurvey.status);
+  // Participant link: what the researcher is typing vs. what is saved on the server.
+  const [publicSlug, setPublicSlug] = useState(initialSurvey.publicSlug ?? "");
+  const [savedPublicSlug, setSavedPublicSlug] = useState(initialSurvey.publicSlug ?? "");
+  const [previousPublicSlugs, setPreviousPublicSlugs] = useState<string[]>(
+    initialSurvey.previousPublicSlugs ?? [],
+  );
+  const [savedStatus, setSavedStatus] = useState<SurveyStatus>(initialSurvey.status);
   const [supportedModes, setSupportedModes] = useState<PresentationMode[]>(
     initialSurvey.supportedModes,
   );
@@ -1553,10 +1565,21 @@ export function SurveyBuilder({
   const tone = statusTone(status);
   // Omit mode from the public share link when participants can choose among
   // multiple modes on the welcome screen; defaultMode still applies as fallback.
+  // The saved link is what participants can use right now (slug if set, else id).
+  const publicRef = savedPublicSlug || initialSurvey.id;
   const publicPath =
     supportedModes.length > 1
-      ? `/s/${initialSurvey.id}`
-      : `/s/${initialSurvey.id}?mode=${settings.defaultMode}`;
+      ? `/s/${publicRef}`
+      : `/s/${publicRef}?mode=${settings.defaultMode}`;
+  const normalizedSlugInput = normalizePublicSlugInput(publicSlug);
+  const slugProblem =
+    normalizedSlugInput === "" ? null : validatePublicSlug(normalizedSlugInput);
+  const slugDirty = normalizedSlugInput !== savedPublicSlug;
+  const suggestedSlug = suggestPublicSlug(title);
+  const olderLinks = [
+    ...(savedPublicSlug ? [initialSurvey.id] : []),
+    ...previousPublicSlugs,
+  ].filter((ref, index, all) => ref !== publicRef && all.indexOf(ref) === index);
   const previewPath = `/researcher/preview/${initialSurvey.id}?mode=${settings.defaultMode}`;
 
   const tabs: Array<{ id: EditorTab; label: string; badge?: number }> = [
@@ -1702,6 +1725,17 @@ export function SurveyBuilder({
     status?: SurveyStatus;
     branching?: QuestionBranching[];
   }) => {
+    const slugChanged = normalizePublicSlugInput(publicSlug) !== savedPublicSlug;
+    if (
+      slugChanged &&
+      savedStatus === "open" &&
+      !window.confirm(
+        "This survey is published. Changing the public link adds a new address; the current link and the old ones keep working and redirect to the new one. Continue?",
+      )
+    ) {
+      return;
+    }
+
     setSaving(true);
     setMessage(null);
     setIssues([]);
@@ -1724,6 +1758,7 @@ export function SurveyBuilder({
           branching: branchingPayload,
           sections,
           layout,
+          publicSlug: normalizePublicSlugInput(publicSlug),
           settings: normalizeSurveySettings(settings, supportedModes),
         }),
       });
@@ -1747,6 +1782,10 @@ export function SurveyBuilder({
           setTitle(payload.survey.title);
           setDescription(payload.survey.description);
           setStatus(payload.survey.status);
+          setSavedStatus(payload.survey.status);
+          setPublicSlug(payload.survey.publicSlug ?? "");
+          setSavedPublicSlug(payload.survey.publicSlug ?? "");
+          setPreviousPublicSlugs(payload.survey.previousPublicSlugs ?? []);
           setSupportedModes(payload.survey.supportedModes);
           setSections(nextStructure.sections);
           setLayout(nextStructure.layout);
@@ -2954,6 +2993,63 @@ export function SurveyBuilder({
                     ? "Anyone with the link can respond while published. Responses are never shown publicly."
                     : "The link works for participants once the survey is in pilot or published."}
               </p>
+
+              <div className="mt-5 border-t border-gitter-line-soft pt-5">
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                  Link name
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[13px] font-normal text-gitter-muted">
+                      /s/
+                    </span>
+                    <input
+                      value={publicSlug}
+                      onChange={(event) => setPublicSlug(event.target.value)}
+                      placeholder={suggestedSlug}
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      className={`h-[42px] min-w-[200px] flex-1 rounded-[10px] border px-3 font-mono text-[13.5px] font-normal outline-none focus:border-gitter-blue ${
+                        slugProblem ? "border-gitter-danger" : "border-gitter-line-strong"
+                      }`}
+                    />
+                    {normalizedSlugInput !== suggestedSlug ? (
+                      <button
+                        type="button"
+                        onClick={() => setPublicSlug(suggestedSlug)}
+                        className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-3.5 text-sm font-normal hover:bg-[#f1f5f9]"
+                      >
+                        Use “{suggestedSlug}”
+                      </button>
+                    ) : null}
+                  </div>
+                </label>
+                {slugProblem ? (
+                  <p className="mb-0 mt-2 text-[13px] text-gitter-danger">{slugProblem}</p>
+                ) : slugDirty ? (
+                  <p className="mb-0 mt-2 text-[13px] text-gitter-warn">
+                    Not saved yet. Save the survey to switch to{" "}
+                    <span className="font-mono">
+                      /s/{normalizedSlugInput || initialSurvey.id}
+                    </span>
+                    .
+                  </p>
+                ) : (
+                  <p className="mb-0 mt-2 text-[13px] text-gitter-muted">
+                    Short and readable, lowercase letters, numbers and hyphens. Links you have
+                    already shared keep working and redirect here.
+                  </p>
+                )}
+                {olderLinks.length > 0 ? (
+                  <div className="mt-3 text-[12.5px] text-gitter-muted">
+                    Older links that still work:{" "}
+                    {olderLinks.map((ref, index) => (
+                      <span key={ref}>
+                        {index > 0 ? ", " : ""}
+                        <span className="font-mono">/s/{ref}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             </div>
 
             <div className="rounded-[14px] border border-gitter-line bg-white p-6">

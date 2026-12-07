@@ -7,6 +7,8 @@ import type { SurveyStatus } from "@/lib/survey/catalog";
 
 type SurveyRowActionsProps = {
   surveyId: string;
+  /** Participant link segment (public slug when set, otherwise the survey id). */
+  publicRef: string;
   title: string;
   status: SurveyStatus;
   responseCount: number;
@@ -14,6 +16,7 @@ type SurveyRowActionsProps = {
 
 export function SurveyRowActions({
   surveyId,
+  publicRef,
   title,
   status,
   responseCount,
@@ -96,7 +99,7 @@ export function SurveyRowActions({
         </Link>
         {status === "open" || status === "pilot" ? (
           <Link
-            href={`/s/${surveyId}?mode=all`}
+            href={`/s/${publicRef}?mode=all`}
             className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
             Open link

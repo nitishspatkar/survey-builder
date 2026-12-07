@@ -4,9 +4,11 @@ import { deleteSurveyAttempts } from "@/lib/survey/attempts";
 import {
   deleteSurveyRecord,
   getSurveyRecordById,
+  publicRefTaken,
   upsertSurveyRecord,
 } from "@/lib/survey/catalog-store";
 import { duplicateSurveyRecord } from "@/lib/survey/create-survey";
+import { resolvePublicSlugUpdate } from "@/lib/survey/public-link";
 import {
   validateSurveyDraft,
   type SurveyDraftInput,
@@ -98,7 +100,27 @@ export async function PUT(
     }
   }
 
-  const saved = upsertSurveyRecord(validation.survey);
+  const slugUpdate = resolvePublicSlugUpdate(
+    existing,
+    payload.publicSlug,
+    (slug) => publicRefTaken(slug, surveyId),
+  );
+  if (!slugUpdate.ok) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message: "Survey draft validation failed.",
+        issues: [{ severity: "error", message: slugUpdate.message }],
+      },
+      { status: 400 },
+    );
+  }
+
+  const saved = upsertSurveyRecord({
+    ...validation.survey,
+    publicSlug: slugUpdate.publicSlug,
+    previousPublicSlugs: slugUpdate.previousPublicSlugs,
+  });
   return NextResponse.json({
     ok: true,
     survey: saved,

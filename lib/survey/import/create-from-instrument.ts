@@ -1,7 +1,7 @@
 import type { QuestionBranching } from "@/lib/survey/branching";
 import type { SurveyRecord } from "@/lib/survey/catalog";
 import { upsertSurveyRecord } from "@/lib/survey/catalog-store";
-import { allocateSurveyId } from "@/lib/survey/create-survey";
+import { allocatePublicSlug, allocateSurveyId } from "@/lib/survey/create-survey";
 import { normalizeSurveySettings } from "@/lib/survey/settings";
 import { validateSurveyDraft } from "@/lib/survey/survey-draft";
 import {
@@ -83,6 +83,7 @@ export function createSurveyFromInstrumentText(input: {
   const parsed = parseInstrumentText(input.text);
   const title = (input.titleOverride?.trim() || parsed.title).trim() || "Imported survey";
   const id = allocateSurveyId(input.id?.trim() || title);
+  const publicSlug = allocatePublicSlug(title);
 
   const simplified = simplifyFormsStyleSections({
     id,
@@ -136,7 +137,7 @@ export function createSurveyFromInstrumentText(input: {
 
   if (validation.ok && validation.survey) {
     return {
-      survey: upsertSurveyRecord(validation.survey),
+      survey: upsertSurveyRecord({ ...validation.survey, publicSlug }),
       warnings,
     };
   }
@@ -180,7 +181,7 @@ export function createSurveyFromInstrumentText(input: {
   }
 
   return {
-    survey: upsertSurveyRecord(retry.survey),
+    survey: upsertSurveyRecord({ ...retry.survey, publicSlug }),
     warnings,
   };
 }

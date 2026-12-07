@@ -119,6 +119,10 @@ export type SurveyRecord = {
   sections?: SurveySection[];
   layout?: SurveyLayoutItem[];
   settings?: SurveySettings;
+  /** Editable participant link name used in /s/{publicSlug}. The id link always keeps working. */
+  publicSlug?: string;
+  /** Former public slugs; they keep resolving (and redirect to the current slug). */
+  previousPublicSlugs?: string[];
 };
 
 export function toBranchingSurveyDefinition(survey: SurveyRecord): SurveyDefinition {

@@ -1,14 +1,15 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   parsePresentationMode,
   type PresentationMode,
 } from "@/lib/survey/catalog";
-import { getSurveyRecordById } from "@/lib/survey/catalog-store";
+import { getSurveyRecordByPublicRef } from "@/lib/survey/catalog-store";
 import { getSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
 import { SurveyRunner } from "./survey-runner";
 
 type SurveyPageProps = {
+  // Participant link segment: current public slug, survey id, or a retired slug.
   params: Promise<{ surveyId: string }>;
   searchParams: Promise<{ mode?: string }>;
 };
@@ -16,16 +17,23 @@ type SurveyPageProps = {
 export const instant = false;
 
 export default async function SurveyPage({ params, searchParams }: SurveyPageProps) {
-  const { surveyId } = await params;
+  const { surveyId: ref } = await params;
   const search = await searchParams;
-  const survey = getSurveyRecordById(surveyId);
+  const survey = getSurveyRecordByPublicRef(ref);
 
   if (!survey) {
     notFound();
   }
 
+  // Older links (survey id or retired slug) land on the current short link.
+  if (survey.publicSlug && ref !== survey.publicSlug) {
+    redirect(
+      `/s/${survey.publicSlug}${search.mode ? `?mode=${encodeURIComponent(search.mode)}` : ""}`,
+    );
+  }
+
   const normalized = withSurveySettings(survey);
-  const responseCount = await getSurveyResponseCount(surveyId);
+  const responseCount = await getSurveyResponseCount(survey.id);
   const requestedMode = parsePresentationMode(search.mode);
   const mode: PresentationMode =
     requestedMode && normalized.supportedModes.includes(requestedMode)

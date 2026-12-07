@@ -139,6 +139,7 @@ export default async function ResearcherDashboardPage({
                   </div>
                   <SurveyRowActions
                     surveyId={survey.id}
+                    publicRef={survey.publicSlug ?? survey.id}
                     title={survey.title}
                     status={survey.status}
                     responseCount={count}
