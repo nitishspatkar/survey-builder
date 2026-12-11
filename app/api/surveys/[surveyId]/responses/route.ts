@@ -21,6 +21,7 @@ type SubmissionPayload = {
   website?: string;
   startedAt?: string;
   attemptId?: string;
+  device?: "mobile" | "desktop";
 };
 
 export async function POST(
@@ -133,6 +134,10 @@ export async function POST(
           mode,
           pilot: survey.status === "pilot",
           startedAt: payload.startedAt,
+          device:
+            payload.device === "mobile" || payload.device === "desktop"
+              ? payload.device
+              : undefined,
         })
       : null;
     const responseId = persisted?.id ?? randomUUID();

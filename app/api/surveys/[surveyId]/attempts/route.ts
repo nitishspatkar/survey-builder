@@ -9,6 +9,7 @@ import { checkSubmissionRateLimit } from "@/lib/survey/spam-guard";
 type StartPayload = {
   mode?: PresentationMode;
   preview?: boolean;
+  device?: "mobile" | "desktop";
 };
 
 /** Records that a participant started the survey (no answers are stored). */
@@ -62,6 +63,7 @@ export async function POST(
     surveyId,
     mode,
     pilot: survey.status === "pilot",
+    device: payload.device === "mobile" || payload.device === "desktop" ? payload.device : undefined,
   });
   return NextResponse.json({ ok: true, attemptId: attempt.id });
 }

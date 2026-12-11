@@ -19,6 +19,9 @@ export type AbandonmentStats = {
   /** abandoned / (completed + abandoned). */
   abandonmentRate: number | null;
   dropOff: DropOffEntry[];
+  mobile: number;
+  desktop: number;
+  unknownDevice: number;
 };
 
 export function computeAbandonmentStats(
@@ -36,9 +39,19 @@ export function computeAbandonmentStats(
   let completed = 0;
   let abandoned = 0;
   let inProgress = 0;
+  let mobile = 0;
+  let desktop = 0;
+  let unknownDevice = 0;
   const dropOffCounts = new Map<string | null, number>();
 
   for (const attempt of scoped) {
+    if (attempt.device === "mobile") {
+      mobile += 1;
+    } else if (attempt.device === "desktop") {
+      desktop += 1;
+    } else {
+      unknownDevice += 1;
+    }
     const status = getAttemptStatus(attempt, now);
     if (status === "completed") {
       completed += 1;
@@ -74,5 +87,8 @@ export function computeAbandonmentStats(
     completionRate: finished === 0 ? null : completed / finished,
     abandonmentRate: finished === 0 ? null : abandoned / finished,
     dropOff,
+    mobile,
+    desktop,
+    unknownDevice,
   };
 }

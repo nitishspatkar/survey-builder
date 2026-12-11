@@ -189,6 +189,10 @@ export function createGoogleSheetsResponseStorage(
         mode: input.mode,
         excluded: false,
         pilot: Boolean(input.pilot),
+        device:
+          input.device === "mobile" || input.device === "desktop"
+            ? input.device
+            : undefined,
       };
       const { api, titleFor } = await getApi();
       const title = await titleFor(input.surveyId, input.questionIds);

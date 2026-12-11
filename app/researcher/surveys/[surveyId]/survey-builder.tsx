@@ -45,6 +45,7 @@ import {
 } from "@/lib/survey/survey-draft";
 import { statusLabel, statusTone } from "@/components/gitter/brand";
 import { EditCanvas } from "./edit-canvas";
+import { SurveyCollaboratorsPanel } from "./survey-collaborators-panel";
 
 type SurveyBuilderProps = {
   initialSurvey: SurveyRecord;
@@ -3105,6 +3106,8 @@ export function SurveyBuilder({
                 </label>
               </div>
             </div>
+
+            <SurveyCollaboratorsPanel surveyId={initialSurvey.id} />
           </div>
         </div>
       ) : null}

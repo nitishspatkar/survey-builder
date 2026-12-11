@@ -6,8 +6,12 @@ export type PersistedCollaborator = {
   email: string;
   displayName: string;
   role: "collaborator";
+  /** Empty until the collaborator sets a password via their invite link. */
   passwordHash: string;
   assignedSurveyIds: string[];
+  /** One-time set-password token (cleared after password is set). */
+  inviteToken?: string;
+  inviteExpiresAt?: string;
 };
 
 export type AppStateSnapshot = {

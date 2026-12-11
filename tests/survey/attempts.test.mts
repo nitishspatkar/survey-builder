@@ -135,6 +135,7 @@ test("computeAbandonmentStats separates live from pilot and tallies drop-off", (
   assert.equal(live.inProgress, 1);
   assert.equal(live.completionRate, 1 / 3);
   assert.equal(live.abandonmentRate, 2 / 3);
+  assert.equal(live.mobile + live.desktop + live.unknownDevice, live.started);
   assert.deepEqual(live.dropOff, [
     { questionId: null, count: 1 },
     { questionId: "q2", count: 1 },

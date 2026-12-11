@@ -12,10 +12,16 @@ function hasSessionCookie(request: NextRequest): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isLoginRoute = pathname === LOGIN_PATH;
+  const isInviteRoute = pathname.startsWith("/researcher/invite/");
   const isResearcherRoute = pathname.startsWith("/researcher");
   const hasSession = hasSessionCookie(request);
 
   if (!isResearcherRoute) {
+    return NextResponse.next();
+  }
+
+  // Invite links must work before the collaborator has a session.
+  if (isInviteRoute) {
     return NextResponse.next();
   }
 

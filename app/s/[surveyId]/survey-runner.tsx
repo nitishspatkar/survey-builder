@@ -38,6 +38,14 @@ import {
   toggleMultipleChoiceOption,
 } from "@/lib/survey/exclusive-choice";
 import {
+  clearSurveyClientDraft,
+  detectClientDevice,
+  readSurveyClientDraft,
+  structureKeyForQuestions,
+  writeSurveyClientDraft,
+  type ClientDeviceClass,
+} from "@/lib/survey/client-draft";
+import {
   isToggleSingleChoice,
   resolveToggleOptions,
 } from "@/lib/survey/toggle-choice";
@@ -539,19 +547,34 @@ function QuestionField({
                       method: "POST",
                       body: form,
                     });
-                    const payload = (await response.json()) as {
+                    let payload: {
                       ok?: boolean;
                       message?: string;
                       file?: UploadedFileRef;
-                    };
+                    } = {};
+                    try {
+                      payload = (await response.json()) as typeof payload;
+                    } catch {
+                      setUploadError(
+                        response.ok
+                          ? "Upload failed."
+                          : `Upload failed (${response.status}). Your other answers are still here — try a smaller PNG, JPEG, GIF, WebP, or PDF (max 5 MB).`,
+                      );
+                      return;
+                    }
                     if (!response.ok || !payload.ok || !payload.file) {
-                      setUploadError(payload.message ?? "Upload failed.");
+                      setUploadError(
+                        payload.message ??
+                          "Upload failed. Your other answers are still here — try again or use a link instead.",
+                      );
                       return;
                     }
                     const current = isFileUploadAnswer(value) ? value.files : [];
                     onChange({ files: [...current, payload.file] });
                   } catch {
-                    setUploadError("Upload failed due to a network/server error.");
+                    setUploadError(
+                      "Upload failed due to a network/server error. Your other answers are still here.",
+                    );
                   } finally {
                     setUploading(false);
                   }
@@ -643,6 +666,10 @@ export function SurveyRunner({
   });
 
   const needsPassword = Boolean(survey.settings.accessPassword.trim()) && !preview;
+  const structureKey = useMemo(
+    () => structureKeyForQuestions(survey.questions.map((question) => question.id)),
+    [survey.questions],
+  );
   const [step, setStep] = useState<Step>(() => {
     if (preview) {
       return "welcome";
@@ -666,13 +693,109 @@ export function SurveyRunner({
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [sectionIndex, setSectionIndex] = useState(0);
   const [sectionHistory, setSectionHistory] = useState<number[]>([]);
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [device, setDevice] = useState<ClientDeviceClass>("desktop");
+  const [clientDevice, setClientDevice] = useState<ClientDeviceClass>("desktop");
   const [activeMode, setActiveMode] = useState<PresentationMode>(mode);
   const [honeypot, setHoneypot] = useState("");
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const attemptRequestedRef = useRef(false);
+  const draftHydratedRef = useRef(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
+  const [draftRestored, setDraftRestored] = useState(false);
+
+  const scrollSurveyToTop = () => {
+    const node = scrollContainerRef.current;
+    if (node) {
+      node.scrollTop = 0;
+    }
+  };
+
+  // Detect real device for analytics; restore in-progress answers after refresh.
+  useEffect(() => {
+    if (preview) {
+      return;
+    }
+    const detected = detectClientDevice();
+    setClientDevice(detected);
+    setDevice(detected);
+    if (draftHydratedRef.current || !access.accepting || needsPassword) {
+      return;
+    }
+    const draft = readSurveyClientDraft(survey.id, structureKey);
+    draftHydratedRef.current = true;
+    if (!draft) {
+      return;
+    }
+    setAnswers(draft.answers ?? {});
+    setRankingConfirmed(draft.rankingConfirmed ?? {});
+    setActiveMode(draft.mode);
+    setCurrentId(draft.currentId);
+    setHistory(draft.history ?? []);
+    setSectionIndex(draft.sectionIndex ?? 0);
+    setSectionHistory(draft.sectionHistory ?? []);
+    setStartedAt(draft.startedAt);
+    setAttemptId(draft.attemptId);
+    if (draft.attemptId) {
+      attemptRequestedRef.current = true;
+    }
+    if (draft.device === "mobile" || draft.device === "desktop") {
+      setClientDevice(draft.device);
+    }
+    setAgreed(true);
+    setStep(draft.step);
+    setDraftRestored(true);
+  }, [preview, access.accepting, needsPassword, survey.id, structureKey]);
+
+  // Persist progress locally (answers never leave the browser until submit).
+  useEffect(() => {
+    if (preview || !access.accepting) {
+      return;
+    }
+    if (step !== "questions" && step !== "review") {
+      return;
+    }
+    writeSurveyClientDraft({
+      version: 1,
+      surveyId: survey.id,
+      structureKey,
+      mode: activeMode,
+      step,
+      answers,
+      rankingConfirmed,
+      currentId,
+      history,
+      sectionIndex,
+      sectionHistory,
+      startedAt,
+      attemptId,
+      device: clientDevice,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [
+    preview,
+    access.accepting,
+    survey.id,
+    structureKey,
+    activeMode,
+    step,
+    answers,
+    rankingConfirmed,
+    currentId,
+    history,
+    sectionIndex,
+    sectionHistory,
+    startedAt,
+    attemptId,
+    clientDevice,
+  ]);
+
+  useEffect(() => {
+    if (step === "questions" || step === "review") {
+      scrollSurveyToTop();
+    }
+  }, [step, sectionIndex, currentId]);
 
   const branchingSurvey: SurveyDefinition = useMemo(
     () => toBranchingSurveyDefinition(survey),
@@ -906,7 +1029,7 @@ export function SurveyRunner({
       void fetch(`/api/surveys/${survey.id}/attempts`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: activeMode }),
+        body: JSON.stringify({ mode: activeMode, device: clientDevice }),
         keepalive: true,
       })
         .then((response) => response.json() as Promise<{ ok?: boolean; attemptId?: string | null }>)
@@ -1046,12 +1169,15 @@ export function SurveyRunner({
           website: honeypot,
           startedAt: startedAt ?? undefined,
           attemptId: attemptId ?? undefined,
+          device: clientDevice,
         }),
       });
       const payload = (await response.json()) as { ok?: boolean; message?: string };
       if (!response.ok || !payload.ok) {
         setSubmitMessage(payload.message ?? "Submission failed.");
       } else {
+        clearSurveyClientDraft(survey.id);
+        setDraftRestored(false);
         setStep("done");
       }
     } catch {
@@ -1128,11 +1254,15 @@ export function SurveyRunner({
           <button
             type="button"
             onClick={() => {
+              clearSurveyClientDraft(survey.id);
+              attemptRequestedRef.current = false;
+              setAttemptId(null);
               setAnswers({});
               setErrors({});
               setAgreed(false);
               setRankingConfirmed({});
               setStartedAt(null);
+              setDraftRestored(false);
               setStep(needsPassword && !preview ? "gate" : "welcome");
               setCurrentId(null);
               setHistory([]);
@@ -1171,8 +1301,14 @@ export function SurveyRunner({
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-auto bg-[#fbfcfe]">
+          <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto bg-[#fbfcfe]">
             <div className="mx-auto flex min-h-full max-w-[660px] flex-col px-6 py-10 sm:px-10">
+              {draftRestored && (step === "questions" || step === "review") ? (
+                <div className="mb-4 rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
+                  Your previous answers on this device were restored. You can continue where you
+                  left off.
+                </div>
+              ) : null}
               {step === "gate" ? (
                 <div className="my-auto flex flex-col gap-[18px]">
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PresentationMode } from "./catalog";
+import type { ClientDeviceClass } from "./client-draft";
 
 /**
  * Survey attempts track who *started* a survey (passed the welcome/consent screen)
@@ -21,6 +22,8 @@ export type SurveyAttemptRecord = {
   lastQuestionId?: string;
   mode: PresentationMode;
   pilot: boolean;
+  /** Best-effort mobile vs desktop classification from the participant browser. */
+  device?: ClientDeviceClass;
   completedAt?: string;
   responseId?: string;
 };
@@ -172,6 +175,7 @@ export function startSurveyAttempt(input: {
   surveyId: string;
   mode: PresentationMode;
   pilot: boolean;
+  device?: ClientDeviceClass;
   now?: Date;
 }): SurveyAttemptRecord {
   const stamp = (input.now ?? new Date()).toISOString();
@@ -182,6 +186,7 @@ export function startSurveyAttempt(input: {
     lastActivityAt: stamp,
     mode: input.mode,
     pilot: input.pilot,
+    device: input.device === "mobile" || input.device === "desktop" ? input.device : undefined,
   };
   const store = getStore();
   store.set(input.surveyId, [...(store.get(input.surveyId) ?? []), record]);

@@ -78,6 +78,15 @@ function AbandonmentPanel({
           </div>
           <div className="text-[13px] text-gitter-muted">Abandonment rate</div>
         </div>
+        <div>
+          <div className="text-[26px] font-semibold tracking-[-0.02em]">
+            {stats.mobile}/{stats.desktop}
+          </div>
+          <div className="text-[13px] text-gitter-muted">
+            Mobile / desktop
+            {stats.unknownDevice > 0 ? ` · ${stats.unknownDevice} unknown` : ""}
+          </div>
+        </div>
       </div>
       {stats.dropOff.length > 0 ? (
         <div className="mt-5 border-t border-gitter-line-soft pt-4">
@@ -304,6 +313,7 @@ export function ResponsesWorkspace({
                   </span>
                   <span className={response.pilot ? "text-gitter-blue-hover" : "text-gitter-muted"}>
                     {response.pilot ? "Pilot" : "Live"}
+                    {response.device ? ` · ${response.device}` : ""}
                   </span>
                   <span className={response.excluded ? "text-gitter-warn" : "text-gitter-ok"}>
                     {response.excluded ? "Excluded" : "Included"}

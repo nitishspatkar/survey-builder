@@ -10,6 +10,7 @@ export const META_HEADERS = [
   "mode",
   "excluded",
   "pilot",
+  "device",
 ] as const;
 
 export function sanitizeSheetTitle(surveyId: string): string {
@@ -59,6 +60,7 @@ export function responseToRow(
     record.mode,
     record.excluded ? "1" : "0",
     record.pilot ? "1" : "0",
+    record.device ?? "",
     ...questionIds.map((id) => answerToSheetCell(record.answers[id])),
   ];
 }
@@ -86,6 +88,9 @@ export function rowToResponse(
   const excluded = excludedRaw === "1" || excludedRaw.toLowerCase() === "true";
   const pilotRaw = indexed.get("pilot")?.trim() ?? "0";
   const pilot = pilotRaw === "1" || pilotRaw.toLowerCase() === "true";
+  const deviceRaw = indexed.get("device")?.trim() ?? "";
+  const device =
+    deviceRaw === "mobile" || deviceRaw === "desktop" ? deviceRaw : undefined;
   const startedAt = indexed.get("started_at")?.trim() || undefined;
   const durationRaw = indexed.get("duration_ms")?.trim() ?? "";
   const durationParsed = durationRaw === "" ? undefined : Number(durationRaw);
@@ -108,6 +113,7 @@ export function rowToResponse(
     mode,
     excluded,
     pilot,
+    device,
     answers,
   };
 }

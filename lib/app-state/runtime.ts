@@ -97,6 +97,8 @@ function hydrateFromSnapshot(
         role: "collaborator",
         passwordHash: collaborator.passwordHash,
         assignedSurveyIds: [...(collaborator.assignedSurveyIds ?? [])],
+        inviteToken: collaborator.inviteToken,
+        inviteExpiresAt: collaborator.inviteExpiresAt,
       });
     }
   }

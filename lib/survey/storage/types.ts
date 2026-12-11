@@ -1,4 +1,5 @@
 import type { PresentationMode } from "../catalog";
+import type { ClientDeviceClass } from "../client-draft";
 import type { SurveyAnswers } from "../runtime";
 
 export type SurveyResponseRecord = {
@@ -14,6 +15,8 @@ export type SurveyResponseRecord = {
   excluded: boolean;
   /** True when the survey was in pilot status at submit time. */
   pilot: boolean;
+  /** Best-effort mobile vs desktop classification from the participant browser. */
+  device?: ClientDeviceClass;
 };
 
 export type CreateSurveyResponseInput = {
@@ -23,6 +26,7 @@ export type CreateSurveyResponseInput = {
   questionIds: string[];
   pilot?: boolean;
   startedAt?: string;
+  device?: ClientDeviceClass;
 };
 
 export type ResponseStorageProvider = {

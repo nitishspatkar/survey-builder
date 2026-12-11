@@ -31,6 +31,7 @@ test("row serialization preserves response metadata and answers", () => {
     mode: "all" as const,
     excluded: false,
     pilot: true,
+    device: "mobile" as const,
     answers: {
       q1_role: "Researcher",
       q2_experience_years: 4,

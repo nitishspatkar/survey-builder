@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   getCollaboratorFromAppState,
   listCollaboratorsFromAppState,
@@ -8,6 +9,7 @@ import {
 import { getCollaboratorEnvStatus } from "./collaborator-env";
 import {
   createPasswordHash,
+  isValidPasswordHashFormat,
   verifyPasswordHash,
 } from "./password-hash";
 import {
@@ -25,7 +27,12 @@ export type ResearcherRecord = {
   assignedSurveyIds: string[];
 };
 
-export type CollaboratorPublicRecord = Omit<ResearcherRecord, "passwordHash">;
+export type CollaboratorPublicRecord = Omit<ResearcherRecord, "passwordHash"> & {
+  invitePending?: boolean;
+  inviteExpiresAt?: string;
+};
+
+const INVITE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
@@ -87,13 +94,31 @@ export function findResearcherByEmail(email: string): ResearcherRecord | null {
   return getResearcherDirectory().find((record) => record.email === normalized) ?? null;
 }
 
-export function listCollaborators(): CollaboratorPublicRecord[] {
-  return listCollaboratorsFromAppState().map((collaborator) => ({
+function toPublicCollaborator(
+  collaborator: ReturnType<typeof listCollaboratorsFromAppState>[number],
+): CollaboratorPublicRecord {
+  const invitePending = Boolean(
+    collaborator.inviteToken &&
+      (!collaborator.passwordHash || !isValidPasswordHashFormat(collaborator.passwordHash)),
+  );
+  return {
     email: collaborator.email,
     displayName: collaborator.displayName,
     role: collaborator.role,
     assignedSurveyIds: [...collaborator.assignedSurveyIds],
-  }));
+    invitePending: invitePending || undefined,
+    inviteExpiresAt: collaborator.inviteExpiresAt,
+  };
+}
+
+export function listCollaborators(): CollaboratorPublicRecord[] {
+  return listCollaboratorsFromAppState().map(toPublicCollaborator);
+}
+
+export function listCollaboratorsForSurvey(surveyId: string): CollaboratorPublicRecord[] {
+  return listCollaboratorsFromAppState()
+    .filter((collaborator) => collaborator.assignedSurveyIds.includes(surveyId))
+    .map(toPublicCollaborator);
 }
 
 export function upsertCollaborator(input: {
@@ -127,14 +152,11 @@ export function upsertCollaborator(input: {
         (input.assignedSurveyIds ?? existing?.assignedSurveyIds ?? []).filter(Boolean),
       ),
     ],
+    inviteToken: existing?.inviteToken,
+    inviteExpiresAt: existing?.inviteExpiresAt,
   });
 
-  return {
-    email: saved.email,
-    displayName: saved.displayName,
-    role: saved.role,
-    assignedSurveyIds: [...saved.assignedSurveyIds],
-  };
+  return toPublicCollaborator(saved);
 }
 
 export function removeCollaborator(email: string): boolean {
@@ -156,12 +178,137 @@ export function assignSurveyToCollaborator(
     ...existing,
     assignedSurveyIds,
   });
+  return toPublicCollaborator(saved);
+}
+
+export type SurveyInviteResult = {
+  collaborator: CollaboratorPublicRecord;
+  /** Present when the collaborator still needs to set a password. */
+  invitePath: string | null;
+  alreadyActive: boolean;
+};
+
+/** Invite (or re-invite) a collaborator to one survey. They get full access to it. */
+export function inviteCollaboratorToSurvey(input: {
+  email: string;
+  displayName?: string;
+  surveyId: string;
+}): SurveyInviteResult {
+  const email = normalizeEmail(input.email);
+  if (!email || !email.includes("@")) {
+    throw new Error("Enter a valid email address.");
+  }
+  const existing = getCollaboratorFromAppState(email);
+  const displayName =
+    input.displayName?.trim() ||
+    existing?.displayName ||
+    email.split("@")[0] ||
+    "Collaborator";
+  const assignedSurveyIds = [
+    ...new Set([...(existing?.assignedSurveyIds ?? []), input.surveyId]),
+  ];
+  const hasPassword = Boolean(
+    existing?.passwordHash && isValidPasswordHashFormat(existing.passwordHash),
+  );
+
+  if (hasPassword && existing) {
+    const saved = upsertCollaboratorInAppState({
+      ...existing,
+      displayName,
+      assignedSurveyIds,
+    });
+    return {
+      collaborator: toPublicCollaborator(saved),
+      invitePath: null,
+      alreadyActive: true,
+    };
+  }
+
+  const inviteToken = randomBytes(24).toString("base64url");
+  const inviteExpiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+  const saved = upsertCollaboratorInAppState({
+    email,
+    displayName,
+    role: "collaborator",
+    passwordHash: existing?.passwordHash ?? "",
+    assignedSurveyIds,
+    inviteToken,
+    inviteExpiresAt,
+  });
   return {
-    email: saved.email,
-    displayName: saved.displayName,
-    role: saved.role,
-    assignedSurveyIds: [...saved.assignedSurveyIds],
+    collaborator: toPublicCollaborator(saved),
+    invitePath: `/researcher/invite/${inviteToken}`,
+    alreadyActive: false,
   };
+}
+
+export function unassignSurveyFromCollaborator(
+  email: string,
+  surveyId: string,
+): CollaboratorPublicRecord | null {
+  const existing = getCollaboratorFromAppState(normalizeEmail(email));
+  if (!existing) {
+    return null;
+  }
+  const assignedSurveyIds = existing.assignedSurveyIds.filter((id) => id !== surveyId);
+  const saved = upsertCollaboratorInAppState({
+    ...existing,
+    assignedSurveyIds,
+  });
+  return toPublicCollaborator(saved);
+}
+
+export function getInviteByToken(token: string): {
+  email: string;
+  displayName: string;
+  surveyIds: string[];
+  expired: boolean;
+} | null {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const match = listCollaboratorsFromAppState().find(
+    (collaborator) => collaborator.inviteToken === trimmed,
+  );
+  if (!match) {
+    return null;
+  }
+  const expires = match.inviteExpiresAt ? Date.parse(match.inviteExpiresAt) : NaN;
+  const expired = !Number.isFinite(expires) || expires < Date.now();
+  return {
+    email: match.email,
+    displayName: match.displayName,
+    surveyIds: [...match.assignedSurveyIds],
+    expired,
+  };
+}
+
+export function acceptCollaboratorInvite(input: {
+  token: string;
+  password: string;
+  displayName?: string;
+}): CollaboratorPublicRecord {
+  const invite = getInviteByToken(input.token);
+  if (!invite) {
+    throw new Error("This invite link is invalid or has already been used.");
+  }
+  if (invite.expired) {
+    throw new Error("This invite link has expired. Ask the survey owner for a new one.");
+  }
+  const existing = getCollaboratorFromAppState(invite.email);
+  if (!existing) {
+    throw new Error("This invite link is invalid or has already been used.");
+  }
+  const passwordHash = createPasswordHash(input.password);
+  const saved = upsertCollaboratorInAppState({
+    ...existing,
+    displayName: input.displayName?.trim() || existing.displayName,
+    passwordHash,
+    inviteToken: undefined,
+    inviteExpiresAt: undefined,
+  });
+  return toPublicCollaborator(saved);
 }
 
 export function authenticateResearcher(
@@ -172,6 +319,9 @@ export function authenticateResearcher(
   const directory = getResearcherDirectory();
   const matched = directory.find((r) => r.email === normalizedEmail);
   if (!matched) {
+    return null;
+  }
+  if (!matched.passwordHash || !isValidPasswordHashFormat(matched.passwordHash)) {
     return null;
   }
   if (!verifyPasswordHash(password, matched.passwordHash)) {

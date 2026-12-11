@@ -36,6 +36,10 @@ export function createMemoryResponseStorage(): ResponseStorageProvider {
         mode: input.mode,
         excluded: false,
         pilot: Boolean(input.pilot),
+        device:
+          input.device === "mobile" || input.device === "desktop"
+            ? input.device
+            : undefined,
       };
       const store = getStore();
       const existing = store.get(input.surveyId) ?? [];
