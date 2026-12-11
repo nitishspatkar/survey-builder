@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PresentationMode } from "./catalog";
 import type { ClientDeviceClass } from "./client-draft";
+import { deleteSurveyDraft } from "./drafts";
 
 /**
  * Survey attempts track who *started* a survey (passed the welcome/consent screen)
@@ -235,6 +236,7 @@ export function completeSurveyAttempt(input: {
   attempt.completedAt = stamp;
   attempt.lastActivityAt = stamp;
   attempt.responseId = input.responseId;
+  deleteSurveyDraft(input.surveyId, input.attemptId);
   persistSoon();
   return attempt;
 }

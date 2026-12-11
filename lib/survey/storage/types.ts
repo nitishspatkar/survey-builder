@@ -30,7 +30,7 @@ export type CreateSurveyResponseInput = {
 };
 
 export type ResponseStorageProvider = {
-  readonly name: "memory" | "google_sheets";
+  readonly name: "memory" | "google_sheets" | "file";
   create(input: CreateSurveyResponseInput): Promise<SurveyResponseRecord>;
   list(surveyId: string): Promise<SurveyResponseRecord[]>;
   count(surveyId: string): Promise<number>;

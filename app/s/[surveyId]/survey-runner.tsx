@@ -40,8 +40,10 @@ import {
 import {
   clearSurveyClientDraft,
   detectClientDevice,
+  readStoredAttemptId,
   readSurveyClientDraft,
   structureKeyForQuestions,
+  writeStoredAttemptId,
   writeSurveyClientDraft,
   type ClientDeviceClass,
 } from "@/lib/survey/client-draft";
@@ -704,6 +706,11 @@ export function SurveyRunner({
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
   const [draftRestored, setDraftRestored] = useState(false);
+  const [surveyUpdatedNotice, setSurveyUpdatedNotice] = useState(false);
+  const questionIds = useMemo(
+    () => survey.questions.map((question) => question.id),
+    [survey.questions],
+  );
 
   const scrollSurveyToTop = () => {
     const node = scrollContainerRef.current;
@@ -712,7 +719,48 @@ export function SurveyRunner({
     }
   };
 
-  // Detect real device for analytics; restore in-progress answers after refresh.
+  const applyRestoredDraft = (draft: {
+    answers?: Answers;
+    rankingConfirmed?: Record<string, boolean>;
+    mode?: PresentationMode;
+    currentId?: string | null;
+    history?: string[];
+    sectionIndex?: number;
+    sectionHistory?: number[];
+    startedAt?: string | null;
+    attemptId?: string | null;
+    device?: ClientDeviceClass;
+    step?: Step;
+  }, options?: { structureChanged?: boolean }) => {
+    setAnswers(draft.answers ?? {});
+    setRankingConfirmed(draft.rankingConfirmed ?? {});
+    if (draft.mode === "all" || draft.mode === "single" || draft.mode === "section") {
+      setActiveMode(draft.mode);
+    }
+    setCurrentId(draft.currentId ?? null);
+    setHistory(draft.history ?? []);
+    setSectionIndex(draft.sectionIndex ?? 0);
+    setSectionHistory(draft.sectionHistory ?? []);
+    setStartedAt(draft.startedAt ?? null);
+    if (draft.attemptId) {
+      setAttemptId(draft.attemptId);
+      attemptRequestedRef.current = true;
+      writeStoredAttemptId(survey.id, draft.attemptId);
+    }
+    if (draft.device === "mobile" || draft.device === "desktop") {
+      setClientDevice(draft.device);
+    }
+    setAgreed(true);
+    if (draft.step === "questions" || draft.step === "review") {
+      setStep(draft.step);
+    }
+    setDraftRestored(true);
+    if (options?.structureChanged) {
+      setSurveyUpdatedNotice(true);
+    }
+  };
+
+  // Detect device; restore local cache, then durable server draft when possible.
   useEffect(() => {
     if (preview) {
       return;
@@ -723,32 +771,69 @@ export function SurveyRunner({
     if (draftHydratedRef.current || !access.accepting || needsPassword) {
       return;
     }
-    const draft = readSurveyClientDraft(survey.id, structureKey);
     draftHydratedRef.current = true;
-    if (!draft) {
+
+    const local = readSurveyClientDraft(survey.id, questionIds);
+    const storedAttemptId = local?.draft.attemptId || readStoredAttemptId(survey.id);
+
+    if (local && (local.draft.step === "questions" || local.draft.step === "review")) {
+      applyRestoredDraft(local.draft, { structureChanged: local.structureChanged });
+    }
+
+    if (!storedAttemptId) {
       return;
     }
-    setAnswers(draft.answers ?? {});
-    setRankingConfirmed(draft.rankingConfirmed ?? {});
-    setActiveMode(draft.mode);
-    setCurrentId(draft.currentId);
-    setHistory(draft.history ?? []);
-    setSectionIndex(draft.sectionIndex ?? 0);
-    setSectionHistory(draft.sectionHistory ?? []);
-    setStartedAt(draft.startedAt);
-    setAttemptId(draft.attemptId);
-    if (draft.attemptId) {
-      attemptRequestedRef.current = true;
-    }
-    if (draft.device === "mobile" || draft.device === "desktop") {
-      setClientDevice(draft.device);
-    }
-    setAgreed(true);
-    setStep(draft.step);
-    setDraftRestored(true);
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(
+          `/api/surveys/${survey.id}/attempts/${storedAttemptId}/draft`,
+        );
+        const payload = (await response.json()) as {
+          ok?: boolean;
+          draft?: {
+            answers?: Answers;
+            rankingConfirmed?: Record<string, boolean>;
+            mode?: PresentationMode;
+            currentId?: string | null;
+            history?: string[];
+            sectionIndex?: number;
+            sectionHistory?: number[];
+            startedAt?: string | null;
+            attemptId?: string;
+            device?: ClientDeviceClass;
+            step?: "questions" | "review";
+          } | null;
+          completed?: boolean;
+          structureChanged?: boolean;
+        };
+        if (cancelled || !response.ok || !payload.ok) {
+          return;
+        }
+        if (payload.completed) {
+          clearSurveyClientDraft(survey.id);
+          return;
+        }
+        if (!payload.draft) {
+          return;
+        }
+        applyRestoredDraft(
+          { ...payload.draft, attemptId: payload.draft.attemptId ?? storedAttemptId },
+          { structureChanged: payload.structureChanged },
+        );
+      } catch {
+        // Local draft (if any) remains.
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per survey open
   }, [preview, access.accepting, needsPassword, survey.id, structureKey]);
 
-  // Persist progress locally (answers never leave the browser until submit).
+  // Persist progress locally and (debounced) to the server.
   useEffect(() => {
     if (preview || !access.accepting) {
       return;
@@ -773,6 +858,33 @@ export function SurveyRunner({
       device: clientDevice,
       updatedAt: new Date().toISOString(),
     });
+
+    if (!attemptId) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/surveys/${survey.id}/attempts/${attemptId}/draft`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          structureKey,
+          mode: activeMode,
+          step,
+          answers,
+          rankingConfirmed,
+          currentId,
+          history,
+          sectionIndex,
+          sectionHistory,
+          startedAt,
+          device: clientDevice,
+        }),
+        keepalive: true,
+      }).catch(() => {
+        // Server draft is best-effort; local cache remains.
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
   }, [
     preview,
     access.accepting,
@@ -1036,6 +1148,7 @@ export function SurveyRunner({
         .then((payload) => {
           if (payload.ok && payload.attemptId) {
             setAttemptId(payload.attemptId);
+            writeStoredAttemptId(survey.id, payload.attemptId);
           }
         })
         .catch(() => {
@@ -1305,8 +1418,9 @@ export function SurveyRunner({
             <div className="mx-auto flex min-h-full max-w-[660px] flex-col px-6 py-10 sm:px-10">
               {draftRestored && (step === "questions" || step === "review") ? (
                 <div className="mb-4 rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
-                  Your previous answers on this device were restored. You can continue where you
-                  left off.
+                  {surveyUpdatedNotice
+                    ? "Welcome back. The survey was updated since your last visit; your previous answers were restored where possible."
+                    : "Welcome back — your previous answers were restored. You can continue where you left off."}
                 </div>
               ) : null}
               {step === "gate" ? (

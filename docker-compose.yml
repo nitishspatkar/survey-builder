@@ -11,6 +11,8 @@ services:
       PORT: "3000"
       HOSTNAME: 0.0.0.0
       APP_STORAGE_PROVIDER: file
+      # Completed responses + drafts survive container restarts (./data bind mount).
+      RESPONSE_STORAGE_PROVIDER: file
     volumes:
       # Host bind mount so surveys/collaborators survive recreate and are easy to back up.
       # On the VM use docker-compose.prod.yml so data lives in /opt/survey-builder/data.

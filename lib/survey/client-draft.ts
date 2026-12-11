@@ -1,9 +1,10 @@
 import type { PresentationMode } from "./catalog";
 import type { AnswerValue } from "./branching";
+import { reconcileDraftAnswers } from "./draft-reconcile";
 
 /**
- * Browser-only progress draft. Answers stay on the participant's device until
- * final submit — the server never sees them for abandonment analysis.
+ * Local progress cache (localStorage). Server drafts are the durable source of
+ * truth; this helps survive brief offline moments and speeds up first paint.
  */
 
 export type ClientDeviceClass = "mobile" | "desktop";
@@ -11,7 +12,7 @@ export type ClientDeviceClass = "mobile" | "desktop";
 export type SurveyClientDraft = {
   version: 1;
   surveyId: string;
-  /** Fingerprint of question ids so we discard drafts after structure edits. */
+  /** Fingerprint of question ids when the draft was last saved. */
   structureKey: string;
   mode: PresentationMode;
   step: "welcome" | "questions" | "review";
@@ -29,6 +30,21 @@ export type SurveyClientDraft = {
 
 function storageKey(surveyId: string): string {
   return `gitter.survey-draft.${surveyId}`;
+}
+
+function attemptKey(surveyId: string): string {
+  return `gitter.survey-attempt.${surveyId}`;
+}
+
+function getStorage(): Storage | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function structureKeyForQuestions(questionIds: string[]): string {
@@ -50,50 +66,102 @@ export function detectClientDevice(): ClientDeviceClass {
   }
 }
 
-export function readSurveyClientDraft(
-  surveyId: string,
-  structureKey: string,
-): SurveyClientDraft | null {
-  if (typeof window === "undefined") {
+export function readStoredAttemptId(surveyId: string): string | null {
+  const storage = getStorage();
+  if (!storage) {
     return null;
   }
   try {
-    const raw = window.sessionStorage.getItem(storageKey(surveyId));
+    return storage.getItem(attemptKey(surveyId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredAttemptId(surveyId: string, attemptId: string): void {
+  const storage = getStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.setItem(attemptKey(surveyId), attemptId);
+  } catch {
+    // Ignore.
+  }
+}
+
+export function clearStoredAttemptId(surveyId: string): void {
+  const storage = getStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.removeItem(attemptKey(surveyId));
+  } catch {
+    // Ignore.
+  }
+}
+
+export function readSurveyClientDraft(
+  surveyId: string,
+  questionIds: string[],
+): { draft: SurveyClientDraft; structureChanged: boolean } | null {
+  const storage = getStorage();
+  if (!storage) {
+    return null;
+  }
+  try {
+    const raw = storage.getItem(storageKey(surveyId));
     if (!raw) {
       return null;
     }
     const parsed = JSON.parse(raw) as SurveyClientDraft;
-    if (
-      !parsed ||
-      parsed.version !== 1 ||
-      parsed.surveyId !== surveyId ||
-      parsed.structureKey !== structureKey
-    ) {
+    if (!parsed || parsed.version !== 1 || parsed.surveyId !== surveyId) {
       return null;
     }
-    return parsed;
+    const currentKey = structureKeyForQuestions(questionIds);
+    const reconciled = reconcileDraftAnswers(parsed.answers ?? {}, questionIds);
+    return {
+      draft: {
+        ...parsed,
+        structureKey: currentKey,
+        answers: reconciled.answers,
+        rankingConfirmed: Object.fromEntries(
+          Object.entries(parsed.rankingConfirmed ?? {}).filter(([id]) =>
+            questionIds.includes(id),
+          ),
+        ),
+      },
+      structureChanged: parsed.structureKey !== currentKey,
+    };
   } catch {
     return null;
   }
 }
 
 export function writeSurveyClientDraft(draft: SurveyClientDraft): void {
-  if (typeof window === "undefined") {
+  const storage = getStorage();
+  if (!storage) {
     return;
   }
   try {
-    window.sessionStorage.setItem(storageKey(draft.surveyId), JSON.stringify(draft));
+    storage.setItem(storageKey(draft.surveyId), JSON.stringify(draft));
+    if (draft.attemptId) {
+      storage.setItem(attemptKey(draft.surveyId), draft.attemptId);
+    }
   } catch {
-    // Quota / private mode — ignore; draft is best-effort.
+    // Quota / private mode — ignore.
   }
 }
 
 export function clearSurveyClientDraft(surveyId: string): void {
-  if (typeof window === "undefined") {
+  const storage = getStorage();
+  if (!storage) {
     return;
   }
   try {
-    window.sessionStorage.removeItem(storageKey(surveyId));
+    storage.removeItem(storageKey(surveyId));
+    storage.removeItem(attemptKey(surveyId));
   } catch {
     // Ignore.
   }
