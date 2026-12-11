@@ -121,13 +121,22 @@ test("computeAbandonmentStats separates live from pilot and tallies drop-off", (
     pilot: false,
     now: new Date(now - 60_000),
   }); // still in progress
-  startSurveyAttempt({ surveyId: "s", mode: "all", pilot: true, now: T0 }); // pilot, abandoned
+  startSurveyAttempt({
+    surveyId: "s",
+    mode: "all",
+    pilot: true,
+    pilotInviteId: "inv-1",
+    pilotInviteEmail: "pilot@example.org",
+    now: T0,
+  }); // invited pilot, abandoned
+  startSurveyAttempt({ surveyId: "s", mode: "all", pilot: true, now: T0 }); // open-link self-test
 
   const attempts = listSurveyAttempts("s");
   const live = computeAbandonmentStats(attempts, {
     pilot: false,
     now,
     questionOrder: QUESTIONS,
+    invitedOnly: false,
   });
   assert.equal(live.started, 4);
   assert.equal(live.completed, 1);
@@ -141,9 +150,20 @@ test("computeAbandonmentStats separates live from pilot and tallies drop-off", (
     { questionId: "q2", count: 1 },
   ]);
 
-  const pilot = computeAbandonmentStats(attempts, { pilot: true, now });
-  assert.equal(pilot.started, 1);
-  assert.equal(pilot.abandoned, 1);
+  const invitedPilot = computeAbandonmentStats(attempts, {
+    pilot: true,
+    now,
+    invitedOnly: true,
+  });
+  assert.equal(invitedPilot.started, 1);
+  assert.equal(invitedPilot.abandoned, 1);
+
+  const allPilot = computeAbandonmentStats(attempts, {
+    pilot: true,
+    now,
+    invitedOnly: false,
+  });
+  assert.equal(allPilot.started, 2);
 });
 
 test("rates are null until an attempt has finished", () => {

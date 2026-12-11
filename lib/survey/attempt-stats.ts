@@ -31,10 +31,24 @@ export function computeAbandonmentStats(
     now?: number;
     /** Survey question ids in order, used to sort drop-off entries. */
     questionOrder?: string[];
+    /**
+     * When true (default for pilot), only count attempts that used a personalized
+     * pilot invite — so admin/self-tests via the open public link are excluded.
+     */
+    invitedOnly?: boolean;
   },
 ): AbandonmentStats {
   const now = options.now ?? Date.now();
-  const scoped = attempts.filter((attempt) => attempt.pilot === options.pilot);
+  const invitedOnly = options.invitedOnly ?? options.pilot;
+  const scoped = attempts.filter((attempt) => {
+    if (attempt.pilot !== options.pilot) {
+      return false;
+    }
+    if (invitedOnly && !attempt.pilotInviteId) {
+      return false;
+    }
+    return true;
+  });
 
   let completed = 0;
   let abandoned = 0;

@@ -25,6 +25,10 @@ export type SurveyAttemptRecord = {
   pilot: boolean;
   /** Best-effort mobile vs desktop classification from the participant browser. */
   device?: ClientDeviceClass;
+  /** Set when the participant started via a personalized pilot invite link. */
+  pilotInviteId?: string;
+  /** Email from the pilot invite (for researcher dashboards; not shown to participants). */
+  pilotInviteEmail?: string;
   completedAt?: string;
   responseId?: string;
 };
@@ -177,6 +181,8 @@ export function startSurveyAttempt(input: {
   mode: PresentationMode;
   pilot: boolean;
   device?: ClientDeviceClass;
+  pilotInviteId?: string;
+  pilotInviteEmail?: string;
   now?: Date;
 }): SurveyAttemptRecord {
   const stamp = (input.now ?? new Date()).toISOString();
@@ -188,6 +194,8 @@ export function startSurveyAttempt(input: {
     mode: input.mode,
     pilot: input.pilot,
     device: input.device === "mobile" || input.device === "desktop" ? input.device : undefined,
+    pilotInviteId: input.pilotInviteId?.trim() || undefined,
+    pilotInviteEmail: input.pilotInviteEmail?.trim().toLowerCase() || undefined,
   };
   const store = getStore();
   store.set(input.surveyId, [...(store.get(input.surveyId) ?? []), record]);

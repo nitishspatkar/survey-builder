@@ -17,6 +17,8 @@ type ResponsesWorkspaceProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
   abandonment: { live: AbandonmentStats; pilot: AbandonmentStats };
+  /** Pilot starts via the open public link (not a personalized invite). */
+  uninvitedPilotStarts?: number;
   initialSelectedId?: string | null;
 };
 
@@ -26,13 +28,17 @@ function formatPercent(rate: number | null): string {
 
 function AbandonmentPanel({
   survey,
-  stats,
+  liveStats,
   pilotStats,
+  uninvitedPilotStarts = 0,
 }: {
   survey: SurveyRecord;
-  stats: AbandonmentStats;
+  liveStats: AbandonmentStats;
   pilotStats: AbandonmentStats;
+  uninvitedPilotStarts?: number;
 }) {
+  const showPilotPrimary = survey.status === "pilot" || survey.status === "draft";
+  const stats = showPilotPrimary ? pilotStats : liveStats;
   const promptFor = (questionId: string | null) => {
     if (questionId == null) {
       return "Left before answering anything";
@@ -47,7 +53,9 @@ function AbandonmentPanel({
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 text-[17px] font-semibold">Completion &amp; abandonment</h2>
         <span className="text-[12.5px] text-gitter-muted">
-          Live participants only · abandoned = no activity for 30 min · no partial answers stored
+          {showPilotPrimary
+            ? "Invited pilot testers only · abandoned = no activity for 30 min"
+            : "Live participants only · abandoned = no activity for 30 min · no partial answers stored"}
         </span>
       </div>
       <div className="flex flex-wrap gap-x-9 gap-y-4">
@@ -117,16 +125,32 @@ function AbandonmentPanel({
       ) : null}
       {stats.started === 0 ? (
         <p className="mb-0 mt-4 text-[13px] text-gitter-muted">
-          Starts are tracked from when this feature went live; earlier submissions are not
-          counted here.
+          {showPilotPrimary
+            ? "Add pilot testers on the Publish tab and share their personalized links. Preview and the open public link do not count here."
+            : "Starts are tracked from when this feature went live; earlier submissions are not counted here."}
         </p>
       ) : null}
-      {pilotStats.started > 0 ? (
-        <p className="mb-0 mt-4 text-[12.5px] text-gitter-muted">
-          Pilot: {pilotStats.started} started · {pilotStats.completed} completed ·{" "}
-          {pilotStats.abandoned} abandoned ({formatPercent(pilotStats.abandonmentRate)})
-        </p>
-      ) : null}
+      <div className="mt-4 space-y-1.5 text-[12.5px] text-gitter-muted">
+        {showPilotPrimary ? (
+          liveStats.started > 0 ? (
+            <p className="m-0">
+              Live (after publish): {liveStats.started} started · {liveStats.completed} completed ·{" "}
+              {liveStats.abandoned} abandoned ({formatPercent(liveStats.abandonmentRate)})
+            </p>
+          ) : null
+        ) : pilotStats.started > 0 ? (
+          <p className="m-0">
+            Invited pilot: {pilotStats.started} started · {pilotStats.completed} completed ·{" "}
+            {pilotStats.abandoned} abandoned ({formatPercent(pilotStats.abandonmentRate)})
+          </p>
+        ) : null}
+        {uninvitedPilotStarts > 0 ? (
+          <p className="m-0">
+            {uninvitedPilotStarts} open-link pilot start
+            {uninvitedPilotStarts === 1 ? "" : "s"} not counted (admin/self-test via public link).
+          </p>
+        ) : null}
+      </div>
     </section>
   );
 }
@@ -153,6 +177,7 @@ export function ResponsesWorkspace({
   survey,
   responses,
   abandonment,
+  uninvitedPilotStarts = 0,
   initialSelectedId = null,
 }: ResponsesWorkspaceProps) {
   const router = useRouter();
@@ -275,8 +300,9 @@ export function ResponsesWorkspace({
 
         <AbandonmentPanel
           survey={survey}
-          stats={abandonment.live}
+          liveStats={abandonment.live}
           pilotStats={abandonment.pilot}
+          uninvitedPilotStarts={uninvitedPilotStarts}
         />
 
         <section className="overflow-hidden rounded-[14px] border border-gitter-line bg-white">

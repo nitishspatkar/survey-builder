@@ -152,8 +152,9 @@ export default async function ResearcherHelpPage() {
           <h2 className="m-0 text-[20px] font-semibold">Pilot, publish, and public links</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              <b>Start pilot</b> to trial with real people. Responses are stored and tagged as
-              pilot.
+              <b>Start pilot</b> to trial with real people. Add <b>Pilot testers</b> by email on
+              Publish — each gets a personalized link. Only those starts count in pilot
+              abandonment stats (Preview and the open public link do not).
             </li>
             <li>
               <b>Promote to published</b> when ready for live collection. <b>End pilot</b> /

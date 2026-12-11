@@ -59,6 +59,8 @@ type SurveyRunnerProps = {
   responseCount?: number;
   backHref?: string;
   backLabel?: string;
+  /** Personalized pilot invite token from ?invite= */
+  inviteToken?: string;
 };
 
 type Answers = Record<string, AnswerValue>;
@@ -659,6 +661,7 @@ export function SurveyRunner({
   responseCount = 0,
   backHref = "/researcher/dashboard",
   backLabel = "Surveys",
+  inviteToken,
 }: SurveyRunnerProps) {
   const survey = withSurveySettings(rawSurvey) as SurveyRecordWithSettings;
   const access = evaluateSurveyAccess({
@@ -1141,7 +1144,11 @@ export function SurveyRunner({
       void fetch(`/api/surveys/${survey.id}/attempts`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: activeMode, device: clientDevice }),
+        body: JSON.stringify({
+          mode: activeMode,
+          device: clientDevice,
+          inviteToken: inviteToken || undefined,
+        }),
         keepalive: true,
       })
         .then((response) => response.json() as Promise<{ ok?: boolean; attemptId?: string | null }>)

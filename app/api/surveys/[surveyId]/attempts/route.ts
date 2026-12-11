@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import type { PresentationMode } from "@/lib/survey/catalog";
 import { startSurveyAttempt } from "@/lib/survey/attempts";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
+import {
+  getActivePilotInviteByToken,
+  markPilotInviteOpened,
+} from "@/lib/survey/pilot-invites";
 import { getSurveyResponseCount } from "@/lib/survey/responses";
 import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
 import { checkSubmissionRateLimit } from "@/lib/survey/spam-guard";
@@ -10,6 +14,8 @@ type StartPayload = {
   mode?: PresentationMode;
   preview?: boolean;
   device?: "mobile" | "desktop";
+  /** Personalized pilot invite token from ?invite= on the public link. */
+  inviteToken?: string;
 };
 
 /** Records that a participant started the survey (no answers are stored). */
@@ -59,11 +65,33 @@ export async function POST(
 
   const mode: PresentationMode =
     payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
+
+  const inviteToken = payload.inviteToken?.trim() ?? "";
+  const invite =
+    survey.status === "pilot" && inviteToken
+      ? getActivePilotInviteByToken(surveyId, inviteToken)
+      : null;
+
   const attempt = startSurveyAttempt({
     surveyId,
     mode,
     pilot: survey.status === "pilot",
     device: payload.device === "mobile" || payload.device === "desktop" ? payload.device : undefined,
+    pilotInviteId: invite?.id,
+    pilotInviteEmail: invite?.email,
   });
-  return NextResponse.json({ ok: true, attemptId: attempt.id });
+
+  if (invite) {
+    markPilotInviteOpened({
+      surveyId,
+      inviteId: invite.id,
+      attemptId: attempt.id,
+    });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    attemptId: attempt.id,
+    invited: Boolean(invite),
+  });
 }

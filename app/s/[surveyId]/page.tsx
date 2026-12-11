@@ -11,10 +11,22 @@ import { SurveyRunner } from "./survey-runner";
 type SurveyPageProps = {
   // Participant link segment: current public slug, survey id, or a retired slug.
   params: Promise<{ surveyId: string }>;
-  searchParams: Promise<{ mode?: string }>;
+  searchParams: Promise<{ mode?: string; invite?: string }>;
 };
 
 export const instant = false;
+
+function buildSurveyQuery(search: { mode?: string; invite?: string }): string {
+  const params = new URLSearchParams();
+  if (search.mode) {
+    params.set("mode", search.mode);
+  }
+  if (search.invite) {
+    params.set("invite", search.invite);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
 export default async function SurveyPage({ params, searchParams }: SurveyPageProps) {
   const { surveyId: ref } = await params;
@@ -27,9 +39,7 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
 
   // Older links (survey id or retired slug) land on the current short link.
   if (survey.publicSlug && ref !== survey.publicSlug) {
-    redirect(
-      `/s/${survey.publicSlug}${search.mode ? `?mode=${encodeURIComponent(search.mode)}` : ""}`,
-    );
+    redirect(`/s/${survey.publicSlug}${buildSurveyQuery(search)}`);
   }
 
   const normalized = withSurveySettings(survey);
@@ -46,6 +56,7 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
       mode={mode}
       preview={false}
       responseCount={responseCount}
+      inviteToken={search.invite?.trim() || undefined}
     />
   );
 }
