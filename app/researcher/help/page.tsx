@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { GitterBrand } from "@/components/gitter/brand";
 import { requireResearcherSession } from "@/lib/auth/session";
@@ -17,14 +16,8 @@ function GuideFigure({
 }) {
   return (
     <figure className="mt-5 overflow-hidden rounded-[14px] border border-gitter-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <Image
-        src={src}
-        alt={alt}
-        width={1849}
-        height={1200}
-        className="h-auto w-full"
-        sizes="(max-width: 900px) 100vw, 860px"
-      />
+      {/* eslint-disable-next-line @next/next/no-img-element -- static guide assets; avoid optimizer crop quirks */}
+      <img src={src} alt={alt} className="block h-auto w-full" />
       <figcaption className="border-t border-gitter-line px-4 py-2.5 text-[12.5px] leading-5 text-gitter-muted">
         {caption}
       </figcaption>
@@ -179,7 +172,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-publish.png"
             alt="Publish tab with public link, access controls, and collaborators"
-            caption="Publish: pilot / promote controls, public link + Link name, access options, and Collaborators."
+            caption="Publish: pilot / promote, public link + Link name, access options, and Collaborators invite."
           />
         </section>
 
@@ -187,7 +180,7 @@ export default async function ResearcherHelpPage() {
           <h2 className="m-0 text-[20px] font-semibold">Collaborators</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              On the <b>Publish</b> tab (card at the bottom of the screenshot above), invite
+              On the <b>Publish</b> tab (Collaborators card in the screenshot above), invite
               someone by email. Copy the invite link and send it to them.
             </li>
             <li>
@@ -254,10 +247,11 @@ export default async function ResearcherHelpPage() {
           this page, contact your Gitter admin.
         </p>
 
-        <div className="mt-6">
+        <div className="mt-6 pb-10">
           <Link
             href="/researcher/dashboard"
-            className="inline-flex h-10 items-center rounded-[10px] bg-gitter-blue px-4 text-sm font-medium text-white no-underline hover:bg-gitter-blue-hover"
+            className="inline-flex h-10 items-center rounded-[10px] bg-gitter-blue px-4 text-sm font-medium no-underline hover:bg-gitter-blue-hover hover:!text-white"
+            style={{ color: "#ffffff" }}
           >
             Back to surveys
           </Link>
