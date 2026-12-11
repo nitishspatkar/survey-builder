@@ -5,6 +5,7 @@ import { getEffectiveAssignedSurveyIds } from "@/lib/auth/authorization";
 import { requireResearcherSession } from "@/lib/auth/session";
 import { listSurveyRecords } from "@/lib/survey/catalog-store";
 import { getSurveyResponseCount } from "@/lib/survey/responses";
+import { ResearcherHelpLink } from "@/components/researcher/help-link";
 import { NewSurveyButton } from "./create-survey-form";
 import { SurveyRowActions } from "./survey-row-actions";
 
@@ -65,6 +66,7 @@ export default async function ResearcherDashboardPage({
             {initials(session.displayName)}
           </span>
           <span>{session.displayName}</span>
+          <ResearcherHelpLink />
           {session.role === "super_admin" ? (
             <Link
               href="/researcher/admin"

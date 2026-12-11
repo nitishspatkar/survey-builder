@@ -10,6 +10,7 @@ import type { SurveyResponseRecord } from "@/lib/survey/responses";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
 import { formatDurationMinutes } from "@/lib/survey/timing";
 import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
+import { ResearcherHelpLink } from "@/components/researcher/help-link";
 import { ExportDialog } from "./export-dialog";
 
 type ResponsesWorkspaceProps = {
@@ -245,6 +246,7 @@ export function ResponsesWorkspace({
         >
           Edit
         </Link>
+        <ResearcherHelpLink className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]" />
         <ExportDialog survey={survey} responses={responses} />
       </header>
 

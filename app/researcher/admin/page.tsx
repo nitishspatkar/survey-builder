@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ResearcherHelpLink } from "@/components/researcher/help-link";
 import { requireSuperAdminSession } from "@/lib/auth/authorization";
 import { listCollaborators } from "@/lib/auth/researcher-directory";
 import { listSurveyRecords } from "@/lib/survey/catalog-store";
@@ -28,12 +29,12 @@ export default async function ResearcherAdminPage() {
             Signed in as <span className="font-medium">{session.email}</span>. Changes apply
             immediately for authorization checks and persist when file app-state storage is enabled.
           </p>
-          <Link
-            href="/researcher/dashboard"
-            className="mt-4 inline-block text-sm text-blue-700 underline"
-          >
-            Back to dashboard
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+            <Link href="/researcher/dashboard" className="text-blue-700 underline">
+              Back to dashboard
+            </Link>
+            <ResearcherHelpLink className="text-blue-700 underline" />
+          </div>
         </section>
 
         <CollaboratorManager

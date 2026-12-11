@@ -45,6 +45,7 @@ import {
 } from "@/lib/survey/survey-draft";
 import { statusLabel, statusTone } from "@/components/gitter/brand";
 import { EditCanvas } from "./edit-canvas";
+import { ResearcherHelpLink } from "@/components/researcher/help-link";
 import { SurveyCollaboratorsPanel } from "./survey-collaborators-panel";
 
 type SurveyBuilderProps = {
@@ -1927,6 +1928,7 @@ export function SurveyBuilder({
         >
           Preview
         </Link>
+        <ResearcherHelpLink className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]" />
         <button
           type="button"
           onClick={() => void saveSurvey()}

@@ -1,0 +1,213 @@
+import Link from "next/link";
+import { GitterBrand } from "@/components/gitter/brand";
+import { requireResearcherSession } from "@/lib/auth/session";
+import { logoutResearcher } from "@/app/researcher/login/actions";
+
+export const instant = false;
+
+export default async function ResearcherHelpPage() {
+  await requireResearcherSession();
+
+  return (
+    <div className="min-h-screen bg-gitter-canvas">
+      <header className="flex h-[60px] items-center justify-between border-b border-gitter-line bg-white px-8">
+        <GitterBrand size="sm" />
+        <div className="flex items-center gap-3 text-sm text-gitter-muted-2">
+          <Link
+            href="/researcher/dashboard"
+            className="rounded-lg px-2 py-1.5 text-gitter-muted no-underline hover:bg-[#eef2f7]"
+          >
+            Surveys
+          </Link>
+          <form action={logoutResearcher}>
+            <button
+              type="submit"
+              className="rounded-lg px-2 py-1.5 text-gitter-muted hover:bg-[#eef2f7]"
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-[760px] px-8 py-14">
+        <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Admin guide</h1>
+        <p className="mt-2 text-[15px] leading-6 text-gitter-muted">
+          A short overview of how to build, pilot, publish, and manage surveys in Gitter Survey
+          Builder.
+        </p>
+
+        <nav className="mt-8 rounded-[14px] border border-gitter-line bg-white px-5 py-4 text-[14px]">
+          <div className="text-[12.5px] font-medium uppercase tracking-[0.04em] text-gitter-muted">
+            On this page
+          </div>
+          <ul className="mt-2 flex list-none flex-col gap-1.5 p-0 text-gitter-blue">
+            <li>
+              <a href="#surveys" className="no-underline hover:underline">
+                Surveys dashboard
+              </a>
+            </li>
+            <li>
+              <a href="#edit" className="no-underline hover:underline">
+                Edit, logic, and settings
+              </a>
+            </li>
+            <li>
+              <a href="#publish" className="no-underline hover:underline">
+                Pilot, publish, and public links
+              </a>
+            </li>
+            <li>
+              <a href="#collaborators" className="no-underline hover:underline">
+                Collaborators
+              </a>
+            </li>
+            <li>
+              <a href="#responses" className="no-underline hover:underline">
+                Responses and abandonment
+              </a>
+            </li>
+            <li>
+              <a href="#participants" className="no-underline hover:underline">
+                What participants experience
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <section id="surveys" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">Surveys dashboard</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              Create a blank survey or import from a document. New surveys start as{" "}
+              <b>Draft</b>.
+            </li>
+            <li>
+              Each row shows status (draft / pilot / published / closed) and quick actions:
+              Responses, Open link or Preview, Edit.
+            </li>
+            <li>Use ··· to duplicate or delete a survey. Deleting also removes its responses.</li>
+          </ul>
+        </section>
+
+        <section id="edit" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">Edit, logic, and settings</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              <b>Edit</b> — add sections and questions, drag to reorder. Dragging a section moves
+              its questions with it. Collapse sections in the outline; drag the outline edge to
+              widen it.
+            </li>
+            <li>
+              <b>Logic map</b> — branching rules (skip, end, jump). Fix red issues before
+              piloting.
+            </li>
+            <li>
+              <b>Settings</b> — presentation modes (all / one-by-one / section), branding, consent
+              and privacy text, spam protection.
+            </li>
+            <li>
+              Click <b>Save</b> often. Published surveys lock structure until you close them;
+              pilot stays editable.
+            </li>
+          </ul>
+        </section>
+
+        <section id="publish" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">Pilot, publish, and public links</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              <b>Start pilot</b> to trial with real people. Responses are stored and tagged as
+              pilot.
+            </li>
+            <li>
+              <b>Promote to published</b> when ready for live collection. <b>End pilot</b> /
+              <b> Close survey</b> stops new responses.
+            </li>
+            <li>
+              <b>Public link</b> is what participants use. Set a short <b>Link name</b> under
+              Publish (e.g. <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
+              Older links keep working and redirect.
+            </li>
+            <li>
+              Optional: open/close dates, response limit, access password.
+            </li>
+            <li>
+              <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
+            </li>
+          </ul>
+        </section>
+
+        <section id="collaborators" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">Collaborators</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              On the <b>Publish</b> tab, invite someone by email. Copy the invite link and send it
+              to them.
+            </li>
+            <li>
+              They choose their own password, then sign in at the researcher login. They get{" "}
+              <b>full access</b> to that survey (edit, publish, responses).
+            </li>
+            <li>
+              Remove access anytime from the same Collaborators card. Platform-wide Admin (super
+              admin only) can still manage accounts across surveys.
+            </li>
+          </ul>
+        </section>
+
+        <section id="responses" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">Responses and abandonment</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              Open <b>Responses</b> for submitted answers, duration, pilot vs live, and device
+              (mobile / desktop).
+            </li>
+            <li>
+              <b>Completion &amp; abandonment</b> shows who started, completed, or left, plus
+              where people stopped. Analysis uses completed answers only.
+            </li>
+            <li>
+              Export CSV/XLSX from Responses. Exclude individual responses from export if needed.
+            </li>
+            <li>
+              Completed responses and in-progress drafts are stored on the server so deploys and
+              revisits do not wipe progress.
+            </li>
+          </ul>
+        </section>
+
+        <section id="participants" className="mt-10 scroll-mt-8">
+          <h2 className="m-0 text-[20px] font-semibold">What participants experience</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
+            <li>
+              They open the public link, agree to consent, then answer. Progress is saved so they
+              can return later on the same browser.
+            </li>
+            <li>
+              If you change the survey while someone has a draft, matching answers are restored
+              where possible.
+            </li>
+            <li>
+              Use <b>Preview</b> to try the flow without storing responses.
+            </li>
+          </ul>
+        </section>
+
+        <p className="mt-12 text-[13.5px] text-gitter-muted">
+          Tip: keep this Guide tab open while you set up a new survey. For product questions beyond
+          this page, contact your Gitter admin.
+        </p>
+
+        <div className="mt-6">
+          <Link
+            href="/researcher/dashboard"
+            className="inline-flex h-10 items-center rounded-[10px] bg-gitter-blue px-4 text-sm font-medium text-white no-underline hover:bg-gitter-blue-hover"
+          >
+            Back to surveys
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+}
