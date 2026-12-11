@@ -1,9 +1,36 @@
+import Image from "next/image";
 import Link from "next/link";
 import { GitterBrand } from "@/components/gitter/brand";
 import { requireResearcherSession } from "@/lib/auth/session";
 import { logoutResearcher } from "@/app/researcher/login/actions";
 
 export const instant = false;
+
+function GuideFigure({
+  src,
+  alt,
+  caption,
+}: {
+  src: string;
+  alt: string;
+  caption: string;
+}) {
+  return (
+    <figure className="mt-5 overflow-hidden rounded-[14px] border border-gitter-line bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <Image
+        src={src}
+        alt={alt}
+        width={1849}
+        height={1200}
+        className="h-auto w-full"
+        sizes="(max-width: 900px) 100vw, 860px"
+      />
+      <figcaption className="border-t border-gitter-line px-4 py-2.5 text-[12.5px] leading-5 text-gitter-muted">
+        {caption}
+      </figcaption>
+    </figure>
+  );
+}
 
 export default async function ResearcherHelpPage() {
   await requireResearcherSession();
@@ -30,7 +57,7 @@ export default async function ResearcherHelpPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[760px] px-8 py-14">
+      <main className="mx-auto w-full max-w-[860px] px-8 py-14">
         <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Admin guide</h1>
         <p className="mt-2 text-[15px] leading-6 text-gitter-muted">
           A short overview of how to build, pilot, publish, and manage surveys in Gitter Survey
@@ -88,6 +115,11 @@ export default async function ResearcherHelpPage() {
             </li>
             <li>Use ··· to duplicate or delete a survey. Deleting also removes its responses.</li>
           </ul>
+          <GuideFigure
+            src="/guide/guide-dashboard.png"
+            alt="Surveys dashboard with status badges and row actions"
+            caption="Dashboard: create surveys, check status, open Responses / Edit / the public link."
+          />
         </section>
 
         <section id="edit" className="mt-10 scroll-mt-8">
@@ -111,6 +143,16 @@ export default async function ResearcherHelpPage() {
               pilot stays editable.
             </li>
           </ul>
+          <GuideFigure
+            src="/guide/guide-edit.png"
+            alt="Survey editor with outline and question cards"
+            caption="Edit: outline on the left, welcome text and questions in the canvas. Use Save in the header."
+          />
+          <GuideFigure
+            src="/guide/guide-logic.png"
+            alt="Logic map showing branching arrows between questions"
+            caption="Logic map: coloured arrows are jumps. Select a question chip to edit its rules."
+          />
         </section>
 
         <section id="publish" className="mt-10 scroll-mt-8">
@@ -129,21 +171,24 @@ export default async function ResearcherHelpPage() {
               Publish (e.g. <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
               Older links keep working and redirect.
             </li>
-            <li>
-              Optional: open/close dates, response limit, access password.
-            </li>
+            <li>Optional: open/close dates, response limit, access password.</li>
             <li>
               <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
             </li>
           </ul>
+          <GuideFigure
+            src="/guide/guide-publish.png"
+            alt="Publish tab with public link, access controls, and collaborators"
+            caption="Publish: pilot / promote controls, public link + Link name, access options, and Collaborators."
+          />
         </section>
 
         <section id="collaborators" className="mt-10 scroll-mt-8">
           <h2 className="m-0 text-[20px] font-semibold">Collaborators</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              On the <b>Publish</b> tab, invite someone by email. Copy the invite link and send it
-              to them.
+              On the <b>Publish</b> tab (card at the bottom of the screenshot above), invite
+              someone by email. Copy the invite link and send it to them.
             </li>
             <li>
               They choose their own password, then sign in at the researcher login. They get{" "}
@@ -175,6 +220,11 @@ export default async function ResearcherHelpPage() {
               revisits do not wipe progress.
             </li>
           </ul>
+          <GuideFigure
+            src="/guide/guide-responses.png"
+            alt="Responses page with completion and abandonment summary"
+            caption="Responses: completion / abandonment summary, device mix, and the submissions table. Use Export in the header."
+          />
         </section>
 
         <section id="participants" className="mt-10 scroll-mt-8">
@@ -192,6 +242,11 @@ export default async function ResearcherHelpPage() {
               Use <b>Preview</b> to try the flow without storing responses.
             </li>
           </ul>
+          <GuideFigure
+            src="/guide/guide-participant.png"
+            alt="Participant welcome screen with consent and start options"
+            caption="Participant view: your welcome content, consent, and Start survey. This is what the public link opens."
+          />
         </section>
 
         <p className="mt-12 text-[13.5px] text-gitter-muted">
