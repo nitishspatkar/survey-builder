@@ -125,6 +125,12 @@ export function SurveyRowActions({
         >
           Edit
         </Link>
+        <a
+          href={`/researcher/surveys/${surveyId}/instrument`}
+          className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
+        >
+          Instrument
+        </a>
         <div className="relative" ref={menuRef}>
           <button
             type="button"
@@ -136,6 +142,13 @@ export function SurveyRowActions({
           </button>
           {menuOpen ? (
             <div className="absolute right-0 z-20 mt-1.5 min-w-[160px] rounded-[10px] border border-[#e2e8f0] bg-white p-1 shadow-[0_12px_28px_rgba(15,23,42,0.12)]">
+              <a
+                href={`/researcher/surveys/${surveyId}/instrument`}
+                className="block w-full rounded-lg px-3 py-2.5 text-left text-sm no-underline hover:bg-[#f1f5f9]"
+                onClick={() => setMenuOpen(false)}
+              >
+                Download instrument
+              </a>
               <button
                 type="button"
                 disabled={busy}

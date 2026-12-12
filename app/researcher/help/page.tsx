@@ -104,7 +104,11 @@ export default async function ResearcherHelpPage() {
             </li>
             <li>
               Each row shows status (draft / pilot / published / closed) and quick actions:
-              Responses, Staff test, Open link, Preview, Edit.
+              Responses, Staff test, Open link, Preview, Edit, Instrument.
+            </li>
+            <li>
+              Use <b>Instrument</b> or <b>Download instrument</b> to save a PDF of the current
+              saved survey for a paper appendix. Save first if you have unsaved edits.
             </li>
             <li>Use ··· to duplicate or delete a survey. Deleting also removes its responses.</li>
           </ul>
@@ -241,7 +245,8 @@ export default async function ResearcherHelpPage() {
             </li>
             <li>
               Use <b>Staff test</b> for a real saved run. <b>Preview</b> is only a quick look
-              and does not save progress.
+              and does not save progress. Download the instrument PDF when you need the
+              current saved questionnaire as supplementary material.
             </li>
           </ul>
           <GuideFigure

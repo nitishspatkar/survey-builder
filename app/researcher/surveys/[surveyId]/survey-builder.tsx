@@ -1934,6 +1934,12 @@ export function SurveyBuilder({
         >
           Preview
         </Link>
+        <a
+          href={`/researcher/surveys/${initialSurvey.id}/instrument`}
+          className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]"
+        >
+          Download instrument
+        </a>
         <ResearcherHelpLink className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]" />
         <button
           type="button"
