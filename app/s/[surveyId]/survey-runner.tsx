@@ -1747,7 +1747,11 @@ export function SurveyRunner({
                     type="button"
                     disabled={!agreed}
                     onClick={startSurvey}
-                    className="h-14 rounded-[14px] bg-gitter-blue text-[17px] font-medium text-white hover:bg-gitter-blue-hover disabled:bg-[#94a3b8]"
+                    className={`h-14 rounded-[14px] text-[17px] font-medium text-white ${
+                      agreed
+                        ? "bg-gitter-blue hover:bg-gitter-blue-hover"
+                        : "cursor-not-allowed bg-[#94a3b8]"
+                    }`}
                   >
                     Start survey
                   </button>

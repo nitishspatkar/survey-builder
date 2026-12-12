@@ -94,6 +94,12 @@ a:hover {
   background-color: var(--survey-accent-hover) !important;
 }
 
+.survey-branded .bg-gitter-blue[disabled],
+.survey-branded .bg-gitter-blue[disabled]:hover {
+  background-color: #94a3b8 !important;
+  cursor: not-allowed;
+}
+
 .survey-branded .text-gitter-blue,
 .survey-branded .text-gitter-blue-hover {
   color: var(--survey-accent) !important;
