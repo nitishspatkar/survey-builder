@@ -750,7 +750,30 @@ export function SurveyRunner({
     if (node) {
       node.scrollTop = 0;
     }
+    window.scrollTo(0, 0);
   };
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previous = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      htmlOverscroll: html.style.overscrollBehavior,
+      bodyOverscroll: body.style.overscrollBehavior,
+    };
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overscrollBehavior = "none";
+    window.scrollTo(0, 0);
+    return () => {
+      html.style.overflow = previous.htmlOverflow;
+      body.style.overflow = previous.bodyOverflow;
+      html.style.overscrollBehavior = previous.htmlOverscroll;
+      body.style.overscrollBehavior = previous.bodyOverscroll;
+    };
+  }, []);
 
   const scrollToQuestion = (questionId: string) => {
     const node = document.getElementById(`question-${questionId}`);
@@ -1493,7 +1516,7 @@ export function SurveyRunner({
 
   return (
     <div
-      className={`survey-branded flex h-screen flex-col ${preview ? "bg-[#e9eef5]" : "bg-[#fbfcfe]"}`}
+      className={`survey-branded fixed inset-0 flex flex-col overflow-hidden ${preview ? "bg-[#e9eef5]" : "bg-[#fbfcfe]"}`}
       style={
         {
           "--survey-accent": accent,
@@ -1578,7 +1601,10 @@ export function SurveyRunner({
             </div>
           ) : null}
 
-          <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto bg-[#fbfcfe]">
+          <div
+            ref={scrollContainerRef}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-y-none bg-[#fbfcfe]"
+          >
             {survey.settings.showProgress && (step === "questions" || step === "review") ? (
               <div className="sticky top-0 z-20 border-b border-gitter-line bg-white/95 px-6 py-3 backdrop-blur sm:px-10">
                 <div className="mx-auto flex w-full max-w-[660px] flex-col gap-2">
