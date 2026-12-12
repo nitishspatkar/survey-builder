@@ -716,6 +716,8 @@ export function SurveyRunner({
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
   const [surveyUpdatedNotice, setSurveyUpdatedNotice] = useState(false);
   const [welcomeBackOpen, setWelcomeBackOpen] = useState(false);
+  const [pilotNoticeOpen, setPilotNoticeOpen] = useState(false);
+  const [pilotNoticeSeen, setPilotNoticeSeen] = useState(false);
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
   const questionIds = useMemo(
     () => survey.questions.map((question) => question.id),
@@ -844,6 +846,15 @@ export function SurveyRunner({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per survey open
   }, [preview, access.accepting, needsPassword, survey.id, structureKey]);
+
+  useEffect(() => {
+    if (preview || survey.status !== "pilot" || pilotNoticeSeen || welcomeBackOpen) {
+      return;
+    }
+    if (step === "questions" || step === "review") {
+      setPilotNoticeOpen(true);
+    }
+  }, [preview, survey.status, step, pilotNoticeSeen, welcomeBackOpen]);
 
   // Persist progress locally and (debounced) to the server.
   useEffect(() => {
@@ -1414,6 +1425,7 @@ export function SurveyRunner({
       } else {
         clearSurveyClientDraft(survey.id);
         setWelcomeBackOpen(false);
+        setPilotNoticeOpen(false);
         setStep("done");
       }
     } catch {
@@ -1475,6 +1487,8 @@ export function SurveyRunner({
               setRankingConfirmed({});
               setStartedAt(null);
               setWelcomeBackOpen(false);
+              setPilotNoticeOpen(false);
+              setPilotNoticeSeen(false);
               setStep(needsPassword && !preview ? "gate" : "welcome");
               setCurrentId(null);
               setHistory([]);
@@ -1646,11 +1660,6 @@ export function SurveyRunner({
 
               {step === "questions" ? (
                 <div className="flex flex-1 flex-col gap-8">
-                  {survey.status === "pilot" && !preview ? (
-                    <div className="rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-3.5 py-2.5 text-[13px] font-medium text-gitter-blue-hover">
-                      Pilot — responses are for testing
-                    </div>
-                  ) : null}
                   {submitMessage ? (
                     <div
                       role="alert"
@@ -1958,6 +1967,51 @@ export function SurveyRunner({
           </div>
         </div>
       </div>
+      {pilotNoticeOpen &&
+      !welcomeBackOpen &&
+      !preview &&
+      survey.status === "pilot" &&
+      (step === "questions" || step === "review") ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+          <button
+            type="button"
+            aria-label="Dismiss pilot notice"
+            className="absolute inset-0 bg-[rgba(11,18,32,0.4)]"
+            onClick={() => {
+              setPilotNoticeOpen(false);
+              setPilotNoticeSeen(true);
+            }}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pilot-notice-title"
+            className="relative z-[1] w-full max-w-[420px] rounded-[16px] bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.25)]"
+          >
+            <h2
+              id="pilot-notice-title"
+              className="m-0 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink"
+            >
+              Pilot survey
+            </h2>
+            <p className="mt-2 mb-0 text-[15px] leading-6 text-gitter-muted-2">
+              This is a pilot run. Your answers help the research team check that the survey
+              works as expected.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => {
+                setPilotNoticeOpen(false);
+                setPilotNoticeSeen(true);
+              }}
+              className="mt-5 h-11 w-full rounded-[10px] bg-gitter-blue text-[15px] font-medium text-white hover:bg-gitter-blue-hover"
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
       {welcomeBackOpen && (step === "questions" || step === "review") ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
           <button
