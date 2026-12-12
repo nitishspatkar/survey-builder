@@ -238,7 +238,7 @@ function RunPanel({
       {stats.started === 0 ? (
         <p className="mb-0 mt-4 text-[13px] text-gitter-muted">
           {isPilot
-            ? "Add pilot testers on the Publish tab and share their personalized links. Preview and the open public link do not count here."
+            ? "Add pilot testers on the Publish tab and share their personalized links. Staff tests do not count here."
             : "Live starts appear after the survey is published. Earlier submissions from before start tracking are not counted here."}
         </p>
       ) : null}
@@ -275,8 +275,9 @@ export function ResponsesWorkspace({
   const visible = selected
     ? new Set(computeVisibleQuestionIds(survey, selected.answers))
     : new Set<string>();
-  const pilotResponses = responses.filter((response) => response.pilot);
-  const liveResponses = responses.filter((response) => !response.pilot);
+  const studyResponses = responses.filter((response) => !response.staffTest);
+  const pilotResponses = studyResponses.filter((response) => response.pilot);
+  const liveResponses = studyResponses.filter((response) => !response.pilot);
   const liveFirst = survey.status === "open" || survey.status === "closed";
 
   const toggleExcluded = async () => {

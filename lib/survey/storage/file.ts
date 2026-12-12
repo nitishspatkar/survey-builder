@@ -160,6 +160,8 @@ export function createFileResponseStorage(): ResponseStorageProvider {
           input.device === "mobile" || input.device === "desktop"
             ? input.device
             : undefined,
+        staffTest: Boolean(input.staffTest),
+        submitTokenHash: input.submitTokenHash?.trim() || undefined,
       };
       const store = getStore();
       store.set(input.surveyId, [record, ...(store.get(input.surveyId) ?? [])]);

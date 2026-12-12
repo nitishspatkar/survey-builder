@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireSurveyAccess } from "@/lib/auth/authorization";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
-import { getSurveyResponseCount } from "@/lib/survey/responses";
+import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
 import { SurveyBuilder } from "./survey-builder";
 
 export const instant = false;
@@ -17,7 +17,7 @@ export default async function SurveyWorkspacePage({ params }: SurveyWorkspacePag
   if (!survey) {
     notFound();
   }
-  const responseCount = await getSurveyResponseCount(surveyId);
+  const responseCount = await getLiveSurveyResponseCount(surveyId);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-gitter-canvas">

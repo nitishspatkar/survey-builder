@@ -15,10 +15,10 @@ import {
 } from "@/lib/survey/catalog";
 import { computeVisibleQuestionIds, validateSurveyAnswers } from "@/lib/survey/runtime";
 import {
-  evaluateSurveyAccess,
   withSurveySettings,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
+import type { ParticipantAccess } from "@/lib/survey/participant-access";
 import {
   UPLOAD_MAX_FILES_PER_QUESTION,
   isFileUploadAnswer,
@@ -40,9 +40,13 @@ import {
 import {
   clearSurveyClientDraft,
   detectClientDevice,
+  readBrowserSubmitToken,
+  readBrowserSubmitted,
   readStoredAttemptId,
   readSurveyClientDraft,
   structureKeyForQuestions,
+  writeBrowserSubmitToken,
+  writeBrowserSubmitted,
   writeStoredAttemptId,
   writeSurveyClientDraft,
   type ClientDeviceClass,
@@ -61,6 +65,8 @@ type SurveyRunnerProps = {
   backLabel?: string;
   /** Personalized pilot invite token from ?invite= */
   inviteToken?: string;
+  staffTest?: boolean;
+  participantAccess?: ParticipantAccess;
 };
 
 type Answers = Record<string, AnswerValue>;
@@ -131,6 +137,8 @@ function QuestionField({
   showSectionChrome = false,
   surveyId,
   preview,
+  staffTest = false,
+  inviteToken,
 }: {
   question: SurveyQuestion;
   value: AnswerValue;
@@ -145,6 +153,8 @@ function QuestionField({
   showSectionChrome?: boolean;
   surveyId: string;
   preview: boolean;
+  staffTest?: boolean;
+  inviteToken?: string;
 }) {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -558,6 +568,8 @@ function QuestionField({
                     const form = new FormData();
                     form.set("file", selected);
                     if (preview) form.set("preview", "true");
+                    if (staffTest) form.set("staffTest", "true");
+                    if (inviteToken) form.set("inviteToken", inviteToken);
                     const response = await fetch(`/api/surveys/${surveyId}/files`, {
                       method: "POST",
                       body: form,
@@ -667,15 +679,23 @@ export function SurveyRunner({
   backHref = "/researcher/dashboard",
   backLabel = "Surveys",
   inviteToken,
+  staffTest = false,
+  participantAccess,
 }: SurveyRunnerProps) {
   const survey = withSurveySettings(rawSurvey) as SurveyRecordWithSettings;
-  const access = evaluateSurveyAccess({
-    status: survey.status,
-    settings: survey.settings,
-    responseCount,
-  });
+  const access = participantAccess ?? {
+    accepting: preview,
+    reason: preview ? null : "closed",
+    message: preview ? "" : "This survey is not accepting responses.",
+    run: preview ? "preview" : "live",
+  };
+  const storageId = staffTest ? `${survey.id}.staff` : survey.id;
 
-  const needsPassword = Boolean(survey.settings.accessPassword.trim()) && !preview;
+  const needsPassword =
+    Boolean(survey.settings.accessPassword.trim()) &&
+    !preview &&
+    survey.status === "open" &&
+    !staffTest;
   const structureKey = useMemo(
     () => structureKeyForQuestions(survey.questions.map((question) => question.id)),
     [survey.questions],
@@ -759,7 +779,7 @@ export function SurveyRunner({
     if (draft.attemptId) {
       setAttemptId(draft.attemptId);
       attemptRequestedRef.current = true;
-      writeStoredAttemptId(survey.id, draft.attemptId);
+      writeStoredAttemptId(storageId, draft.attemptId);
     }
     if (draft.device === "mobile" || draft.device === "desktop") {
       setClientDevice(draft.device);
@@ -787,8 +807,12 @@ export function SurveyRunner({
     }
     draftHydratedRef.current = true;
 
-    const local = readSurveyClientDraft(survey.id, questionIds);
-    const storedAttemptId = local?.draft.attemptId || readStoredAttemptId(survey.id);
+    if (!staffTest && survey.status === "open" && readBrowserSubmitted(survey.id)) {
+      setStep("closed");
+      return;
+    }
+    const local = readSurveyClientDraft(storageId, questionIds);
+    const storedAttemptId = local?.draft.attemptId || readStoredAttemptId(storageId);
 
     if (local && (local.draft.step === "questions" || local.draft.step === "review")) {
       applyRestoredDraft(local.draft, { structureChanged: local.structureChanged });
@@ -826,7 +850,11 @@ export function SurveyRunner({
           return;
         }
         if (payload.completed) {
-          clearSurveyClientDraft(survey.id);
+          clearSurveyClientDraft(storageId);
+          if (!staffTest && survey.status === "open") {
+            writeBrowserSubmitted(survey.id);
+            setStep("closed");
+          }
           return;
         }
         if (!payload.draft) {
@@ -845,7 +873,7 @@ export function SurveyRunner({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per survey open
-  }, [preview, access.accepting, needsPassword, survey.id, structureKey]);
+  }, [preview, access.accepting, needsPassword, survey.id, storageId, staffTest, survey.status, structureKey]);
 
   useEffect(() => {
     if (preview || survey.status !== "pilot" || pilotNoticeSeen || welcomeBackOpen) {
@@ -866,7 +894,7 @@ export function SurveyRunner({
     }
     writeSurveyClientDraft({
       version: 1,
-      surveyId: survey.id,
+      surveyId: storageId,
       structureKey,
       mode: activeMode,
       step,
@@ -912,6 +940,7 @@ export function SurveyRunner({
     preview,
     access.accepting,
     survey.id,
+    storageId,
     structureKey,
     activeMode,
     step,
@@ -1251,6 +1280,7 @@ export function SurveyRunner({
           mode: activeMode,
           device: clientDevice,
           inviteToken: inviteToken || undefined,
+          staffTest: staffTest || undefined,
         }),
         keepalive: true,
       })
@@ -1258,7 +1288,7 @@ export function SurveyRunner({
         .then((payload) => {
           if (payload.ok && payload.attemptId) {
             setAttemptId(payload.attemptId);
-            writeStoredAttemptId(survey.id, payload.attemptId);
+            writeStoredAttemptId(storageId, payload.attemptId);
           }
         })
         .catch(() => {
@@ -1413,6 +1443,23 @@ export function SurveyRunner({
           answers,
           mode: activeMode,
           preview,
+          staffTest: staffTest || undefined,
+          inviteToken: inviteToken || undefined,
+          submitToken: (() => {
+            if (preview || staffTest || survey.status !== "open") {
+              return undefined;
+            }
+            const existing = readBrowserSubmitToken(survey.id);
+            if (existing) {
+              return existing;
+            }
+            const created =
+              typeof crypto !== "undefined" && "randomUUID" in crypto
+                ? crypto.randomUUID()
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            writeBrowserSubmitToken(survey.id, created);
+            return created;
+          })(),
           website: honeypot,
           startedAt: startedAt ?? undefined,
           attemptId: attemptId ?? undefined,
@@ -1423,7 +1470,10 @@ export function SurveyRunner({
       if (!response.ok || !payload.ok) {
         setSubmitMessage(payload.message ?? "Submission failed.");
       } else {
-        clearSurveyClientDraft(survey.id);
+        clearSurveyClientDraft(storageId);
+        if (!staffTest && survey.status === "open") {
+          writeBrowserSubmitted(survey.id);
+        }
         setWelcomeBackOpen(false);
         setPilotNoticeOpen(false);
         setStep("done");
@@ -1478,7 +1528,7 @@ export function SurveyRunner({
           <button
             type="button"
             onClick={() => {
-              clearSurveyClientDraft(survey.id);
+              clearSurveyClientDraft(storageId);
               attemptRequestedRef.current = false;
               setAttemptId(null);
               setAnswers({});
@@ -1604,7 +1654,11 @@ export function SurveyRunner({
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
                     {survey.title}
                   </h1>
-                  <p className="m-0 text-base leading-6 text-gitter-muted-2">{access.message}</p>
+                  <p className="m-0 text-base leading-6 text-gitter-muted-2">
+                    {!staffTest && survey.status === "open" && readBrowserSubmitted(survey.id)
+                      ? "You have already submitted this survey on this browser."
+                      : access.message}
+                  </p>
                 </div>
               ) : null}
 
@@ -1626,6 +1680,12 @@ export function SurveyRunner({
                       className="text-[17px] leading-[1.65] text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-3"
                     />
                   </div>
+                  {staffTest ? (
+                    <div className="rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3.5 text-[14.5px] leading-6 text-gitter-blue-hover">
+                      Staff test. This uses the real survey page and saves progress. It is not
+                      counted in Pilot or Live results.
+                    </div>
+                  ) : null}
                   <div className="flex flex-col gap-3.5 rounded-[14px] bg-[#f3f6fb] p-5">
                     <div className="text-[14.5px] leading-6 text-gitter-ink-soft">
                       {survey.settings.consent}
@@ -1643,7 +1703,29 @@ export function SurveyRunner({
                       <summary className="cursor-pointer font-medium text-gitter-blue">
                         How your data is handled
                       </summary>
-                      <div className="mt-2 leading-6">{survey.settings.privacy}</div>
+                      <div className="mt-2 space-y-2 leading-6">
+                        <p className="m-0">
+                          The research team responsible for this survey is the data controller.
+                          Use the contact named in the study information above for privacy
+                          questions.
+                        </p>
+                        <p className="m-0">
+                          We store your answers, in-progress drafts, and basic technical
+                          records such as start time and device type. Pilot invite emails are
+                          stored with those tester links. We do not store IP addresses with
+                          your answers. This browser keeps a local progress record, and after a
+                          live submit it remembers that this browser already submitted.
+                        </p>
+                        <p className="m-0">
+                          Drafts are kept for up to 30 days. Submitted responses are kept until
+                          the research team deletes them or the survey. You may ask for access,
+                          correction, or deletion where your response can be identified, and you
+                          may complain to your data protection authority.
+                        </p>
+                        {survey.settings.privacy ? (
+                          <p className="m-0">{survey.settings.privacy}</p>
+                        ) : null}
+                      </div>
                     </details>
                   </div>
                   <button
@@ -1746,6 +1828,8 @@ export function SurveyRunner({
                                 error={errors[question.id]}
                                 surveyId={survey.id}
                                 preview={preview}
+                                staffTest={staffTest}
+                                inviteToken={inviteToken}
                               />
                             );
                           })}
@@ -1809,6 +1893,8 @@ export function SurveyRunner({
                             error={errors[question.id]}
                             surveyId={survey.id}
                             preview={preview}
+                            staffTest={staffTest}
+                            inviteToken={inviteToken}
                           />
                         );
                       })}
@@ -1845,6 +1931,8 @@ export function SurveyRunner({
                       error={errors[currentQuestion.id]}
                       surveyId={survey.id}
                       preview={preview}
+                      staffTest={staffTest}
+                      inviteToken={inviteToken}
                     />
                   ) : null}
 

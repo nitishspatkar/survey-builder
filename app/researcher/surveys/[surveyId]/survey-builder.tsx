@@ -1566,6 +1566,7 @@ export function SurveyBuilder({
   const tone = statusTone(status);
   const publicRef = savedPublicSlug || initialSurvey.id;
   const publicPath = `/s/${publicRef}`;
+  const staffTestPath = `${publicPath}?staff=1`;
   const normalizedSlugInput = normalizePublicSlugInput(publicSlug);
   const slugProblem =
     normalizedSlugInput === "" ? null : validatePublicSlug(normalizedSlugInput);
@@ -1825,11 +1826,7 @@ export function SurveyBuilder({
       ? "Not visible to participants. Start a pilot to gather trial responses, or publish when ready."
       : status === "pilot"
         ? pilotLive
-          ? `Share the public link for a trial run. You can still edit the survey. Responses are tagged as pilot.${
-              settings.responseLimit
-                ? ` · ${responseCount} of ${settings.responseLimit} responses`
-                : ""
-            }`
+          ? "Invite testers with personalized links. Admin and collaborator tests use the staff test link. The public link stays closed until publish."
           : publishAccess.message || "This pilot is not accepting responses right now."
         : status === "closed"
           ? "The public link shows a “survey closed” message. Existing responses are kept."
@@ -2709,7 +2706,7 @@ export function SurveyBuilder({
                   {
                     key: "anonymous" as const,
                     title: "Anonymous responses",
-                    desc: "Do not store IP addresses or any identifier with answers.",
+                    desc: "Do not store IP addresses with answers. Optional follow-up details can still identify someone.",
                   },
                   {
                     key: "showProgress" as const,
@@ -2868,43 +2865,12 @@ export function SurveyBuilder({
             </div>
 
             <div className="rounded-[14px] border border-gitter-line bg-white p-6">
-              <div className="text-[15px] font-semibold">Public link</div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-gitter-canvas px-3 font-mono text-[13.5px] text-gitter-ink-soft">
-                  {publicPath}
-                </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(
-                      `${window.location.origin}${publicPath}`,
-                    );
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  }}
-                  disabled={status === "draft"}
-                  className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm hover:bg-[#f1f5f9] disabled:opacity-40"
-                >
-                  {copied ? "Copied" : "Copy link"}
-                </button>
-                <Link
-                  href={publicPath}
-                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
-                >
-                  Open as participant
-                </Link>
-              </div>
-              <p className="mt-3 text-[13px] text-gitter-muted">
-                {status === "pilot"
-                  ? "Anyone with the link can take the pilot. Responses are stored and tagged as pilot."
-                  : status === "open"
-                    ? "Anyone with the link can respond while published. Responses are never shown publicly."
-                    : "The link works for participants once the survey is in pilot or published."}
+              <div className="text-[15px] font-semibold">Link name</div>
+              <p className="mt-1.5 text-[13px] text-gitter-muted">
+                One short path is used for invite links, staff tests, and the live public link.
               </p>
-
-              <div className="mt-5 border-t border-gitter-line-soft pt-5">
+              <div className="mt-4">
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
-                  Link name
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-[13px] font-normal text-gitter-muted">
                       /s/
@@ -2960,8 +2926,79 @@ export function SurveyBuilder({
               </div>
             </div>
 
+            <SurveyCollaboratorsPanel surveyId={initialSurvey.id} />
+
             <div className="rounded-[14px] border border-gitter-line bg-white p-6">
-              <div className="text-[15px] font-semibold">Access</div>
+              <div className="text-[15px] font-semibold">Pilot</div>
+              <p className="mt-1.5 text-[13.5px] leading-5 text-gitter-muted">
+                Invite-only. Testers use their personal links. Admin and collaborators test on
+                the real survey page with saved progress.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-gitter-canvas px-3 font-mono text-[13.5px] text-gitter-ink-soft">
+                  {staffTestPath}
+                </div>
+                <Link
+                  href={staffTestPath}
+                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
+                >
+                  Open staff test
+                </Link>
+              </div>
+              <div className="mt-5">
+                <SurveyPilotInvitesPanel
+                  surveyId={initialSurvey.id}
+                  surveyStatus={status}
+                />
+              </div>
+            </div>
+
+            <div className="rounded-[14px] border border-gitter-line bg-white p-6">
+              <div className="text-[15px] font-semibold">Live survey</div>
+              <p className="mt-1.5 text-[13.5px] leading-5 text-gitter-muted">
+                After publish, this public link can be shared widely. Dates and password apply
+                to the live study only.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex h-[42px] min-w-[220px] flex-1 items-center rounded-[10px] border border-[#e2e8f0] bg-gitter-canvas px-3 font-mono text-[13.5px] text-gitter-ink-soft">
+                  {publicPath}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(
+                      `${window.location.origin}${publicPath}`,
+                    );
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                  disabled={status !== "open"}
+                  className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm hover:bg-[#f1f5f9] disabled:opacity-40"
+                >
+                  {copied ? "Copied" : "Copy link"}
+                </button>
+                {status === "open" ? (
+                  <Link
+                    href={publicPath}
+                    className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
+                  >
+                    Open as participant
+                  </Link>
+                ) : null}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link
+                  href={staffTestPath}
+                  className="inline-flex h-[42px] items-center rounded-[10px] border border-[#dbe1ea] bg-white px-[18px] text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
+                >
+                  Open staff test
+                </Link>
+              </div>
+              <p className="mt-3 text-[13px] text-gitter-muted">
+                {status === "open"
+                  ? "Anyone with the link can respond while published. The same browser is asked not to submit twice."
+                  : "The public link stays closed until the survey is published."}
+              </p>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
                   Opens
@@ -2985,21 +3022,7 @@ export function SurveyBuilder({
                     className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
                   />
                 </label>
-                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
-                  Response limit{" "}
-                  <span className="font-normal text-[#94a3b8]">(optional)</span>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="No limit"
-                    value={settings.responseLimit}
-                    onChange={(event) =>
-                      setSettings((prev) => ({ ...prev, responseLimit: event.target.value }))
-                    }
-                    className="h-[42px] rounded-[10px] border border-gitter-line-strong px-3 text-[14.5px]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium">
+                <label className="flex flex-col gap-1.5 text-[13.5px] font-medium sm:col-span-2">
                   Password <span className="font-normal text-[#94a3b8]">(optional)</span>
                   <input
                     type="text"
@@ -3013,12 +3036,6 @@ export function SurveyBuilder({
                 </label>
               </div>
             </div>
-
-            <SurveyPilotInvitesPanel
-              surveyId={initialSurvey.id}
-              surveyStatus={status}
-            />
-            <SurveyCollaboratorsPanel surveyId={initialSurvey.id} />
           </div>
         </div>
       ) : null}

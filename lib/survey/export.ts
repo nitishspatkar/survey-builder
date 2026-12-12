@@ -273,6 +273,9 @@ export function buildExportTable(
     if (!resolved.includeExcluded && response.excluded) {
       return false;
     }
+    if (response.staffTest) {
+      return false;
+    }
     if (resolved.run === "pilot") {
       return response.pilot;
     }

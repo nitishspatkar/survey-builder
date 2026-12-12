@@ -6,7 +6,7 @@ import {
   loginResearcher,
 } from "@/app/researcher/login/actions";
 
-export function LoginForm() {
+export function LoginForm({ nextPath }: { nextPath?: string }) {
   const initialLoginActionState: LoginActionState = { error: null };
 
   const [state, formAction, isPending] = useActionState(
@@ -16,6 +16,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="flex w-full max-w-[400px] flex-col gap-5">
+      {nextPath ? <input type="hidden" name="next" value={nextPath} /> : null}
       <label className="flex flex-col gap-1.5 text-sm font-medium text-gitter-ink">
         Email
         <input

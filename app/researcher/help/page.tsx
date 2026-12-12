@@ -104,7 +104,7 @@ export default async function ResearcherHelpPage() {
             </li>
             <li>
               Each row shows status (draft / pilot / published / closed) and quick actions:
-              Responses, Open link or Preview, Edit.
+              Responses, Staff test, Open link, Preview, Edit.
             </li>
             <li>Use ··· to duplicate or delete a survey. Deleting also removes its responses.</li>
           </ul>
@@ -152,20 +152,20 @@ export default async function ResearcherHelpPage() {
           <h2 className="m-0 text-[20px] font-semibold">Pilot, publish, and public links</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              <b>Start pilot</b> to trial with real people. Add <b>Pilot testers</b> by email on
-              Publish — each gets a personalized link. Only those starts count in pilot
-              abandonment stats (Preview and the open public link do not).
+              <b>Start pilot</b> to trial with invited people. Add <b>Pilot testers</b> by email
+              on Publish — each gets a personalized link. Only those starts count in pilot
+              stats. Admin and collaborators use <b>Staff test</b> on the real survey page.
             </li>
             <li>
               <b>Promote to published</b> when ready for live collection. <b>End pilot</b> /
               <b> Close survey</b> stops new responses.
             </li>
             <li>
-              <b>Public link</b> is what participants use. Set a short <b>Link name</b> under
-              Publish (e.g. <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
-              Older links keep working and redirect.
+              <b>Public link</b> is for the live study and can be shared widely. During pilot it
+              stays closed. Set a short <b>Link name</b> under Publish (e.g.{" "}
+              <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
             </li>
-            <li>Optional: open/close dates, response limit, access password.</li>
+            <li>Optional live settings: open/close dates and access password.</li>
             <li>
               <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
             </li>
@@ -226,21 +226,23 @@ export default async function ResearcherHelpPage() {
           <h2 className="m-0 text-[20px] font-semibold">What participants experience</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              They open the public link, agree to consent, then answer. Progress is saved so they
-              can return later on the same browser.
+              During pilot they open a personal invite link. After publish they use the public
+              link. They agree to consent, then answer. Progress is saved so they can return
+              later on the same browser.
             </li>
             <li>
               If you change the survey while someone has a draft, matching answers are restored
               where possible.
             </li>
             <li>
-              Use <b>Preview</b> to try the flow without storing responses.
+              Use <b>Staff test</b> for a real saved run. <b>Preview</b> is only a quick look
+              and does not save progress.
             </li>
           </ul>
           <GuideFigure
             src="/guide/guide-participant.png"
             alt="Participant welcome screen with consent and start options"
-            caption="Participant view: your welcome content, consent, and Start survey. This is what the public link opens."
+            caption="Participant view: your welcome content, consent, and Start survey. Invite links and the live public link open this page."
           />
         </section>
 

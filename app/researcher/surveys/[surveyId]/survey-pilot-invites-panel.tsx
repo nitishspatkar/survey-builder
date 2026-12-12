@@ -124,12 +124,11 @@ export function SurveyPilotInvitesPanel({
   const pilotActive = surveyStatus === "pilot";
 
   return (
-    <div className="rounded-[14px] border border-gitter-line bg-white p-6">
+    <div>
       <div className="text-[15px] font-semibold">Pilot testers</div>
       <p className="mt-1.5 text-[13.5px] leading-5 text-gitter-muted">
         Enter an email to create a personalized pilot link. Only people who start via these links
-        count in pilot completion &amp; abandonment. Your own tests via Preview or the open public
-        link do not.
+        count in pilot completion &amp; abandonment. Staff tests do not.
         {!pilotActive ? (
           <>
             {" "}

@@ -41,6 +41,9 @@ export function computeAbandonmentStats(
   const now = options.now ?? Date.now();
   const invitedOnly = options.invitedOnly ?? options.pilot;
   const scoped = attempts.filter((attempt) => {
+    if (attempt.staffTest) {
+      return false;
+    }
     if (attempt.pilot !== options.pilot) {
       return false;
     }

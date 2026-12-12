@@ -29,6 +29,8 @@ export type SurveyAttemptRecord = {
   pilotInviteId?: string;
   /** Email from the pilot invite (for researcher dashboards; not shown to participants). */
   pilotInviteEmail?: string;
+  /** Admin or collaborator test on the real participant page. */
+  staffTest?: boolean;
   completedAt?: string;
   responseId?: string;
 };
@@ -183,6 +185,7 @@ export function startSurveyAttempt(input: {
   device?: ClientDeviceClass;
   pilotInviteId?: string;
   pilotInviteEmail?: string;
+  staffTest?: boolean;
   now?: Date;
 }): SurveyAttemptRecord {
   const stamp = (input.now ?? new Date()).toISOString();
@@ -196,6 +199,7 @@ export function startSurveyAttempt(input: {
     device: input.device === "mobile" || input.device === "desktop" ? input.device : undefined,
     pilotInviteId: input.pilotInviteId?.trim() || undefined,
     pilotInviteEmail: input.pilotInviteEmail?.trim().toLowerCase() || undefined,
+    staffTest: Boolean(input.staffTest),
   };
   const store = getStore();
   store.set(input.surveyId, [...(store.get(input.surveyId) ?? []), record]);
@@ -251,6 +255,13 @@ export function completeSurveyAttempt(input: {
 
 function findAttempt(surveyId: string, attemptId: string): SurveyAttemptRecord | null {
   return getStore().get(surveyId)?.find((item) => item.id === attemptId) ?? null;
+}
+
+export function getSurveyAttempt(
+  surveyId: string,
+  attemptId: string,
+): SurveyAttemptRecord | null {
+  return findAttempt(surveyId, attemptId);
 }
 
 export function listSurveyAttempts(surveyId: string): SurveyAttemptRecord[] {

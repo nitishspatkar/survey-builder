@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasSurveyAccess } from "@/lib/auth/authorization";
 import type { PresentationMode } from "@/lib/survey/catalog";
 import { startSurveyAttempt } from "@/lib/survey/attempts";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
@@ -6,13 +7,15 @@ import {
   getActivePilotInviteByToken,
   markPilotInviteOpened,
 } from "@/lib/survey/pilot-invites";
-import { getSurveyResponseCount } from "@/lib/survey/responses";
-import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
+import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
+import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
+import { withSurveySettings } from "@/lib/survey/settings";
 import { checkSubmissionRateLimit } from "@/lib/survey/spam-guard";
 
 type StartPayload = {
   mode?: PresentationMode;
   preview?: boolean;
+  staffTest?: boolean;
   device?: "mobile" | "desktop";
   /** Personalized pilot invite token from ?invite= on the public link. */
   inviteToken?: string;
@@ -40,11 +43,22 @@ export async function POST(
     return NextResponse.json({ ok: true, attemptId: null });
   }
 
+  const staffRequested = Boolean(payload.staffTest);
+  const staffAuthorized = staffRequested ? await hasSurveyAccess(surveyId) : false;
+  const inviteToken = payload.inviteToken?.trim() ?? "";
+  const invite =
+    survey.status === "pilot" && inviteToken
+      ? getActivePilotInviteByToken(surveyId, inviteToken)
+      : null;
   const normalized = withSurveySettings(survey);
-  const access = evaluateSurveyAccess({
+  const access = evaluateParticipantAccess({
     status: normalized.status,
     settings: normalized.settings,
-    responseCount: await getSurveyResponseCount(surveyId),
+    liveResponseCount: await getLiveSurveyResponseCount(surveyId),
+    staffRequested,
+    staffAuthorized,
+    inviteToken,
+    invite,
   });
   if (!access.accepting) {
     return NextResponse.json(
@@ -66,22 +80,17 @@ export async function POST(
   const mode: PresentationMode =
     payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
 
-  const inviteToken = payload.inviteToken?.trim() ?? "";
-  const invite =
-    survey.status === "pilot" && inviteToken
-      ? getActivePilotInviteByToken(surveyId, inviteToken)
-      : null;
-
   const attempt = startSurveyAttempt({
     surveyId,
     mode,
     pilot: survey.status === "pilot",
     device: payload.device === "mobile" || payload.device === "desktop" ? payload.device : undefined,
-    pilotInviteId: invite?.id,
-    pilotInviteEmail: invite?.email,
+    pilotInviteId: access.run === "invite" ? invite?.id : undefined,
+    pilotInviteEmail: access.run === "invite" ? invite?.email : undefined,
+    staffTest: access.run === "staff",
   });
 
-  if (invite) {
+  if (access.run === "invite" && invite) {
     markPilotInviteOpened({
       surveyId,
       inviteId: invite.id,
@@ -92,6 +101,7 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     attemptId: attempt.id,
-    invited: Boolean(invite),
+    invited: access.run === "invite",
+    staffTest: access.run === "staff",
   });
 }

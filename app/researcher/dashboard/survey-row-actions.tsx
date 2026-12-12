@@ -97,9 +97,16 @@ export function SurveyRowActions({
         >
           Responses
         </Link>
-        {status === "open" || status === "pilot" ? (
+        {status === "pilot" ? (
           <Link
-            href={`/s/${publicRef}?mode=all`}
+            href={`/s/${publicRef}?staff=1`}
+            className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
+          >
+            Staff test
+          </Link>
+        ) : status === "open" ? (
+          <Link
+            href={`/s/${publicRef}`}
             className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
             Open link

@@ -1,10 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
+import { hasSurveyAccess } from "@/lib/auth/authorization";
 import type { PresentationMode } from "@/lib/survey/catalog";
-import { completeSurveyAttempt } from "@/lib/survey/attempts";
+import { completeSurveyAttempt, getSurveyAttempt } from "@/lib/survey/attempts";
+import {
+  hashBrowserSubmitToken,
+  isBrowserSubmitTokenUsed,
+} from "@/lib/survey/browser-submit";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
-import { createSurveyResponse, getSurveyResponseCount } from "@/lib/survey/responses";
-import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
+import {
+  getActivePilotInviteByToken,
+  markPilotInviteCompleted,
+} from "@/lib/survey/pilot-invites";
+import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
+import {
+  createSurveyResponse,
+  getLiveSurveyResponseCount,
+} from "@/lib/survey/responses";
+import { withSurveySettings } from "@/lib/survey/settings";
 import {
   checkSubmissionRateLimit,
   isHoneypotTriggered,
@@ -18,6 +31,9 @@ type SubmissionPayload = {
   answers: SurveyAnswers;
   mode?: PresentationMode;
   preview?: boolean;
+  staffTest?: boolean;
+  inviteToken?: string;
+  submitToken?: string;
   website?: string;
   startedAt?: string;
   attemptId?: string;
@@ -52,18 +68,57 @@ export async function POST(
   const preview = Boolean(payload.preview);
   const normalized = withSurveySettings(survey);
 
+  const staffRequested = Boolean(payload.staffTest);
+  const inviteToken = payload.inviteToken?.trim() ?? "";
+  const invite =
+    survey.status === "pilot" && inviteToken
+      ? getActivePilotInviteByToken(surveyId, inviteToken)
+      : null;
+  const attempt =
+    typeof payload.attemptId === "string" && payload.attemptId
+      ? getSurveyAttempt(surveyId, payload.attemptId)
+      : null;
+  const run = preview
+    ? "preview"
+    : staffRequested || attempt?.staffTest
+      ? "staff"
+      : survey.status === "pilot"
+        ? "invite"
+        : "live";
+
   if (!preview) {
-    const responseCount = await getSurveyResponseCount(surveyId);
-    const access = evaluateSurveyAccess({
+    const access = evaluateParticipantAccess({
       status: normalized.status,
       settings: normalized.settings,
-      responseCount,
+      liveResponseCount: await getLiveSurveyResponseCount(surveyId),
+      staffRequested: run === "staff",
+      staffAuthorized: run === "staff" ? await hasSurveyAccess(surveyId) : false,
+      inviteToken,
+      invite,
     });
     if (!access.accepting) {
       return NextResponse.json(
         { ok: false, message: access.message || "Survey is not accepting responses." },
         { status: 403 },
       );
+    }
+    if (access.run === "live") {
+      const submitToken = payload.submitToken?.trim() ?? "";
+      if (!submitToken) {
+        return NextResponse.json(
+          { ok: false, message: "This browser could not confirm the submission." },
+          { status: 400 },
+        );
+      }
+      if (await isBrowserSubmitTokenUsed(surveyId, submitToken)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            message: "You have already submitted this survey on this browser.",
+          },
+          { status: 409 },
+        );
+      }
     }
 
     if (normalized.settings.spamProtection) {
@@ -138,6 +193,11 @@ export async function POST(
             payload.device === "mobile" || payload.device === "desktop"
               ? payload.device
               : undefined,
+          staffTest: run === "staff",
+          submitTokenHash:
+            run === "live" && payload.submitToken?.trim()
+              ? hashBrowserSubmitToken(payload.submitToken)
+              : undefined,
         })
       : null;
     const responseId = persisted?.id ?? randomUUID();
@@ -148,6 +208,13 @@ export async function POST(
         attemptId: payload.attemptId,
         responseId: persisted.id,
       });
+      if (attempt?.pilotInviteId) {
+        markPilotInviteCompleted({
+          surveyId: survey.id,
+          inviteId: attempt.pilotInviteId,
+          responseId: persisted.id,
+        });
+      }
     }
     const provider = getConfiguredStorageProviderName();
 

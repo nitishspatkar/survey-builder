@@ -48,9 +48,9 @@ test("evaluateSurveyAccess blocks draft, closed, dates, and limits", () => {
   assert.equal(
     evaluateSurveyAccess({
       status: "pilot",
-      settings: normalizeSurveySettings({}),
-      responseCount: 0,
-      today: "2026-12-05",
+      settings,
+      responseCount: 99,
+      today: "2026-11-20",
     }).accepting,
     true,
   );

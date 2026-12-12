@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
+import { hasSurveyAccess } from "@/lib/auth/authorization";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
-import { getSurveyResponseCount } from "@/lib/survey/responses";
-import { evaluateSurveyAccess, withSurveySettings } from "@/lib/survey/settings";
+import { getActivePilotInviteByToken } from "@/lib/survey/pilot-invites";
+import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
+import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
+import { withSurveySettings } from "@/lib/survey/settings";
 import { storeSurveyUpload } from "@/lib/survey/uploads/storage";
 
 export async function POST(
@@ -25,14 +28,24 @@ export async function POST(
   }
 
   const preview = String(form.get("preview") ?? "") === "true";
+  const staffRequested = String(form.get("staffTest") ?? "") === "true";
+  const inviteToken = String(form.get("inviteToken") ?? "").trim();
   const normalized = withSurveySettings(survey);
 
   if (!preview) {
-    const responseCount = await getSurveyResponseCount(surveyId);
-    const access = evaluateSurveyAccess({
+    const staffAuthorized = staffRequested ? await hasSurveyAccess(surveyId) : false;
+    const invite =
+      survey.status === "pilot" && inviteToken
+        ? getActivePilotInviteByToken(surveyId, inviteToken)
+        : null;
+    const access = evaluateParticipantAccess({
       status: normalized.status,
       settings: normalized.settings,
-      responseCount,
+      liveResponseCount: await getLiveSurveyResponseCount(surveyId),
+      staffRequested,
+      staffAuthorized,
+      inviteToken,
+      invite,
     });
     if (!access.accepting) {
       return NextResponse.json(

@@ -14,6 +14,8 @@ export async function createSurveyResponse(input: {
   pilot?: boolean;
   startedAt?: string;
   device?: CreateSurveyResponseInput["device"];
+  staffTest?: boolean;
+  submitTokenHash?: string;
 }): Promise<SurveyResponseRecord> {
   const survey = getSurveyRecordById(input.surveyId);
   const questionIds = survey?.questions.map((question) => question.id) ?? [];
@@ -23,6 +25,8 @@ export async function createSurveyResponse(input: {
     pilot: Boolean(input.pilot ?? survey?.status === "pilot"),
     startedAt: input.startedAt,
     device: input.device,
+    staffTest: input.staffTest,
+    submitTokenHash: input.submitTokenHash,
   });
 }
 
@@ -34,6 +38,12 @@ export async function listSurveyResponses(
 
 export async function getSurveyResponseCount(surveyId: string): Promise<number> {
   return getResponseStorageProvider().count(surveyId);
+}
+
+/** Live study submissions only: not pilot, not staff tests. */
+export async function getLiveSurveyResponseCount(surveyId: string): Promise<number> {
+  const responses = await listSurveyResponses(surveyId);
+  return responses.filter((response) => !response.pilot && !response.staffTest).length;
 }
 
 export async function getSurveyResponseById(

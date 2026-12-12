@@ -5,8 +5,13 @@ import { LoginForm } from "./login-form";
 
 export const instant = false;
 
-export default async function ResearcherLoginPage() {
-  await redirectIfAuthenticated();
+export default async function ResearcherLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const query = await searchParams;
+  await redirectIfAuthenticated(query.next);
   const directoryStatus = getResearcherDirectoryStatus();
 
   return (
@@ -23,7 +28,7 @@ export default async function ResearcherLoginPage() {
         </div>
 
         {directoryStatus.ready ? (
-          <LoginForm />
+          <LoginForm nextPath={query.next} />
         ) : (
           <div className="space-y-3 rounded-[10px] border border-[#f3dca8] bg-gitter-warn-soft p-4 text-sm text-gitter-warn">
             <p className="font-medium">Researcher auth bootstrap is not configured.</p>

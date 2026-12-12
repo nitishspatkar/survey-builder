@@ -14,6 +14,9 @@ export type PilotInviteRecord = {
   openedAt?: string;
   /** Last attempt id started with this invite. */
   lastAttemptId?: string;
+  /** Set when this invite has submitted one completed response. */
+  completedAt?: string;
+  responseId?: string;
 };
 
 export type PilotInvitePublic = {
@@ -275,6 +278,26 @@ export function findActivePilotInviteByToken(token: string): PilotInviteRecord |
     }
   }
   return null;
+}
+
+export function markPilotInviteCompleted(input: {
+  surveyId: string;
+  inviteId: string;
+  responseId: string;
+  now?: Date;
+}): PilotInviteRecord | null {
+  const invite = (getStore().get(input.surveyId) ?? []).find(
+    (item) => item.id === input.inviteId,
+  );
+  if (!invite || invite.revokedAt) {
+    return null;
+  }
+  if (!invite.completedAt) {
+    invite.completedAt = (input.now ?? new Date()).toISOString();
+    invite.responseId = input.responseId;
+    persistSoon();
+  }
+  return { ...invite };
 }
 
 export function markPilotInviteOpened(input: {

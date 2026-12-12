@@ -7,6 +7,7 @@ import {
   getResearcherSession,
 } from "@/lib/auth/session";
 import { authenticateResearcher } from "@/lib/auth/researcher-directory";
+import { safeNextPath } from "@/lib/auth/next-path";
 
 export type LoginActionState = {
   error: string | null;
@@ -18,6 +19,7 @@ export async function loginResearcher(
 ): Promise<LoginActionState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  const next = safeNextPath(String(formData.get("next") ?? ""));
 
   const invalid = "Invalid email or password.";
   if (!email || !password) {
@@ -36,7 +38,7 @@ export async function loginResearcher(
     assignedSurveyIds: researcher.assignedSurveyIds,
   });
 
-  redirect("/researcher/dashboard");
+  redirect(next ?? "/researcher/dashboard");
 }
 
 export async function logoutResearcher(): Promise<void> {
@@ -44,10 +46,10 @@ export async function logoutResearcher(): Promise<void> {
   redirect("/researcher/login");
 }
 
-export async function redirectIfAuthenticated(): Promise<void> {
+export async function redirectIfAuthenticated(nextPath?: string | null): Promise<void> {
   const session = await getResearcherSession();
   if (session) {
-    redirect("/researcher/dashboard");
+    redirect(safeNextPath(nextPath) ?? "/researcher/dashboard");
   }
 }
 

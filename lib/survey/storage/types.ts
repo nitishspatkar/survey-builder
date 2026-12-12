@@ -17,6 +17,10 @@ export type SurveyResponseRecord = {
   pilot: boolean;
   /** Best-effort mobile vs desktop classification from the participant browser. */
   device?: ClientDeviceClass;
+  /** Admin or collaborator test run. Excluded from Pilot and Live panels. */
+  staffTest?: boolean;
+  /** Hash of a browser token used to block a second live submit. */
+  submitTokenHash?: string;
 };
 
 export type CreateSurveyResponseInput = {
@@ -27,6 +31,8 @@ export type CreateSurveyResponseInput = {
   pilot?: boolean;
   startedAt?: string;
   device?: ClientDeviceClass;
+  staffTest?: boolean;
+  submitTokenHash?: string;
 };
 
 export type ResponseStorageProvider = {

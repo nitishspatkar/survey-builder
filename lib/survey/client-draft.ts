@@ -154,6 +154,62 @@ export function writeSurveyClientDraft(draft: SurveyClientDraft): void {
   }
 }
 
+function submittedKey(surveyId: string): string {
+  return `gitter.survey-submitted.${surveyId}`;
+}
+
+function submitTokenKey(surveyId: string): string {
+  return `gitter.survey-submit-token.${surveyId}`;
+}
+
+export function readBrowserSubmitToken(surveyId: string): string | null {
+  const storage = getStorage();
+  if (!storage) {
+    return null;
+  }
+  try {
+    return storage.getItem(submitTokenKey(surveyId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeBrowserSubmitToken(surveyId: string, token: string): void {
+  const storage = getStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.setItem(submitTokenKey(surveyId), token);
+  } catch {
+    // Ignore.
+  }
+}
+
+export function readBrowserSubmitted(surveyId: string): boolean {
+  const storage = getStorage();
+  if (!storage) {
+    return false;
+  }
+  try {
+    return storage.getItem(submittedKey(surveyId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeBrowserSubmitted(surveyId: string): void {
+  const storage = getStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.setItem(submittedKey(surveyId), "1");
+  } catch {
+    // Ignore.
+  }
+}
+
 export function clearSurveyClientDraft(surveyId: string): void {
   const storage = getStorage();
   if (!storage) {

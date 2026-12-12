@@ -27,7 +27,7 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   consent:
     "Participation is voluntary and you may stop at any time. Your answers will be used for research only.",
   privacy:
-    "No names, emails, or IP addresses are stored with your answers. Results are reported in aggregate.",
+    "The research team uses your answers for this study. Results are reported in aggregate. You can ask the research team to access or delete your response where it can be identified.",
   anonymous: true,
   showProgress: true,
   spamProtection: true,
@@ -101,7 +101,10 @@ export function evaluateSurveyAccess(input: {
       message: "This survey is closed and is no longer accepting responses.",
     };
   }
-  // "pilot" and "open" both accept responses (with date/limit checks below).
+  // Pilot accepts invited testers and staff tests without live dates or quotas.
+  if (input.status === "pilot") {
+    return { accepting: true, reason: null, message: "" };
+  }
   if (input.settings.openDate && input.settings.openDate > today) {
     return {
       accepting: false,
