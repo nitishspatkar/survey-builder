@@ -168,14 +168,26 @@ function QuestionField({
 
   return (
     <fieldset
-      className={`m-0 flex min-w-0 flex-col gap-4 border-0 p-0 ${
-        showSectionChrome
-          ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd] px-5 py-5 sm:px-6"
-          : ""
+      id={`question-${question.id}`}
+      data-question-id={question.id}
+      className={`m-0 flex min-w-0 flex-col gap-4 p-0 ${
+        error
+          ? "rounded-[16px] border border-[#f0c6c2] bg-[#fff8f7] px-4 py-4 sm:px-5"
+          : showSectionChrome
+            ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd] px-5 py-5 sm:px-6"
+            : "border-0"
       }`}
     >
       <legend className="mb-4 w-full p-0">
         <div className="flex flex-col gap-2">
+          {error ? (
+            <div
+              role="alert"
+              className="rounded-[10px] bg-gitter-danger-soft px-3 py-2 text-[14px] font-medium text-gitter-danger"
+            >
+              {error}
+            </div>
+          ) : null}
           {sectionTitle ? (
             <div className="inline-flex w-fit items-center rounded-md bg-[#e8effc] px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
               {sectionTitle}
@@ -632,12 +644,6 @@ function QuestionField({
         </div>
       ) : null}
 
-      {error ? (
-        <div role="alert" className="flex items-center gap-2 text-[14.5px] text-gitter-danger">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#c0352b]" />
-          {error}
-        </div>
-      ) : null}
     </fieldset>
   );
 }
@@ -699,6 +705,7 @@ export function SurveyRunner({
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
   const [draftRestored, setDraftRestored] = useState(false);
   const [surveyUpdatedNotice, setSurveyUpdatedNotice] = useState(false);
+  const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
   const questionIds = useMemo(
     () => survey.questions.map((question) => question.id),
     [survey.questions],
@@ -709,6 +716,11 @@ export function SurveyRunner({
     if (node) {
       node.scrollTop = 0;
     }
+  };
+
+  const scrollToQuestion = (questionId: string) => {
+    const node = document.getElementById(`question-${questionId}`);
+    node?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
   const applyRestoredDraft = (draft: {
@@ -989,6 +1001,77 @@ export function SurveyRunner({
   const currentSection = sectionGroups[sectionIndex] ?? null;
   const pathCurrentSection = pathSectionGroups[sectionIndex] ?? null;
 
+  const jumpToQuestion = (questionId: string) => {
+    const groups =
+      pathSectionGroups.length > 0
+        ? pathSectionGroups
+        : groupQuestionsBySection(survey.questions, survey.sections, survey.layout);
+    const index = groups.findIndex((group) =>
+      group.questions.some((question) => question.id === questionId),
+    );
+    setStep("questions");
+    if (index >= 0) {
+      setSectionIndex(index);
+    }
+    setFocusQuestionId(questionId);
+  };
+
+  useEffect(() => {
+    if (!focusQuestionId || step !== "questions") {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      scrollToQuestion(focusQuestionId);
+      setFocusQuestionId(null);
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [focusQuestionId, step, sectionIndex, currentSection]);
+
+  useEffect(() => {
+    if (step !== "questions" || !currentSection) {
+      return;
+    }
+    const root = scrollContainerRef.current;
+    if (!root || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const rootRect = root.getBoundingClientRect();
+        for (const entry of entries) {
+          const questionId = (entry.target as HTMLElement).dataset.questionId;
+          if (!questionId || entry.isIntersecting) {
+            continue;
+          }
+          const question = survey.questions.find((item) => item.id === questionId);
+          if (!question?.required) {
+            continue;
+          }
+          if (hasAnswerValue(answers[questionId])) {
+            continue;
+          }
+          const scrolledPast = entry.boundingClientRect.bottom < rootRect.top + 80;
+          if (!scrolledPast) {
+            continue;
+          }
+          setErrors((prev) =>
+            prev[questionId]
+              ? prev
+              : { ...prev, [questionId]: "Required question is unanswered." },
+          );
+        }
+      },
+      { root, threshold: [0, 0.01, 1] },
+    );
+    for (const question of currentSection.questions) {
+      const node = document.getElementById(`question-${question.id}`);
+      if (node) {
+        observer.observe(node);
+      }
+    }
+    return () => observer.disconnect();
+  }, [step, currentSection, answers, survey.questions]);
+
   const currentQuestion =
     survey.questions.find((question) => question.id === currentId) ?? null;
 
@@ -1202,6 +1285,13 @@ export function SurveyRunner({
     }
     const shownIds = currentSection.questions.map((question) => question.id);
     if (!ensureRankingConfirmed(shownIds)) {
+      const firstRankingId = shownIds.find((id) => {
+        const question = survey.questions.find((item) => item.id === id);
+        return question?.type === "ranking" && question.required && !rankingConfirmed[id];
+      });
+      if (firstRankingId) {
+        window.setTimeout(() => scrollToQuestion(firstRankingId), 0);
+      }
       return;
     }
     const validation = validateSurveyAnswers(survey, answers, "section", {
@@ -1215,6 +1305,10 @@ export function SurveyRunner({
     }
     if (Object.keys(sectionErrors).length > 0) {
       setErrors((prev) => ({ ...prev, ...sectionErrors }));
+      const firstErrorId = shownIds.find((id) => sectionErrors[id]);
+      if (firstErrorId) {
+        window.setTimeout(() => scrollToQuestion(firstErrorId), 0);
+      }
       return;
     }
     // Progressive: more questions remain in this section on the branch path.
@@ -1261,14 +1355,27 @@ export function SurveyRunner({
       (activeMode === "all" || activeMode === "section") &&
       !ensureRankingConfirmed(visibleQuestions.map((question) => question.id))
     ) {
-      setStep("questions");
+      const firstRankingId = visibleQuestions.find(
+        (question) =>
+          question.type === "ranking" && question.required && !rankingConfirmed[question.id],
+      )?.id;
+      if (firstRankingId) {
+        jumpToQuestion(firstRankingId);
+      } else {
+        setStep("questions");
+      }
       return;
     }
     const validation = validateSurveyAnswers(survey, answers, activeMode);
     if (!validation.ok) {
       setErrors(validation.errors);
       setSubmitMessage("Please fix the highlighted questions before submitting.");
-      if (activeMode === "all") {
+      const firstErrorId =
+        visibleQuestions.find((question) => validation.errors[question.id])?.id ??
+        Object.keys(validation.errors)[0];
+      if (firstErrorId) {
+        jumpToQuestion(firstErrorId);
+      } else if (activeMode === "all" || activeMode === "section") {
         setStep("questions");
       }
       return;
