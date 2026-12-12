@@ -1955,7 +1955,7 @@ export function SurveyRunner({
                     />
                   ) : null}
 
-                  <div className="mt-auto flex items-center justify-between gap-3 pt-8">
+                  <div className="flex items-center justify-between gap-3 pt-2">
                     <button
                       type="button"
                       onClick={handlePrevious}
