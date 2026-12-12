@@ -117,18 +117,6 @@ function groupQuestionsBySection(
   return groups;
 }
 
-function modeLabel(mode: PresentationMode): string {
-  if (mode === "all") return "All questions";
-  if (mode === "section") return "One section";
-  return "One at a time";
-}
-
-function modeDescription(mode: PresentationMode): string {
-  if (mode === "all") return "See every question on one page and answer at your own pace.";
-  if (mode === "section") return "Move through the survey one section at a time.";
-  return "Answer one question per screen.";
-}
-
 function QuestionField({
   question,
   value,
@@ -700,7 +688,8 @@ export function SurveyRunner({
   const [sectionHistory, setSectionHistory] = useState<number[]>([]);
   const [device, setDevice] = useState<ClientDeviceClass>("desktop");
   const [clientDevice, setClientDevice] = useState<ClientDeviceClass>("desktop");
-  const [activeMode, setActiveMode] = useState<PresentationMode>(mode);
+  void mode;
+  const activeMode = "section" as PresentationMode;
   const [honeypot, setHoneypot] = useState("");
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -737,9 +726,6 @@ export function SurveyRunner({
   }, options?: { structureChanged?: boolean }) => {
     setAnswers(draft.answers ?? {});
     setRankingConfirmed(draft.rankingConfirmed ?? {});
-    if (draft.mode === "all" || draft.mode === "single" || draft.mode === "section") {
-      setActiveMode(draft.mode);
-    }
     setCurrentId(draft.currentId ?? null);
     setHistory(draft.history ?? []);
     setSectionIndex(draft.sectionIndex ?? 0);
@@ -1063,18 +1049,21 @@ export function SurveyRunner({
       : activeMode === "single" && step === "review"
         ? Math.max(0, visibleQuestions.length - 1)
         : 0;
+  const sectionQuestionTotal = pathCurrentSection?.questions.length ?? 0;
+  const sectionReveal = resolveSectionRevealMode(
+    pathCurrentSection && !pathCurrentSection.key.startsWith("q:")
+      ? survey.sections?.find((item) => item.id === pathCurrentSection.key)
+      : undefined,
+    survey.settings,
+  );
+  const sectionQuestionIndex = Math.max(
+    1,
+    Math.min(currentSection?.questions.length ?? 1, Math.max(sectionQuestionTotal, 1)),
+  );
   const progressPct =
     visibleQuestions.length === 0
       ? 0
-      : activeMode === "single"
-        ? Math.round(((singlePathIndex + 1) / visibleQuestions.length) * 100)
-        : activeMode === "section"
-          ? Math.round(
-              ((Math.min(sectionIndex, Math.max(pathSectionGroups.length - 1, 0)) + 1) /
-                Math.max(pathSectionGroups.length, 1)) *
-                100,
-            )
-          : Math.round((answeredCount / visibleQuestions.length) * 100);
+      : Math.round((answeredCount / visibleQuestions.length) * 100);
 
   const sectionTitleFor = (question: SurveyQuestion): string | undefined => {
     let sectionId = question.sectionId;
@@ -1331,32 +1320,8 @@ export function SurveyRunner({
             ← {backLabel}
           </Link>
           <span className="flex-1 text-[13px] text-[#94a3b8]">
-            Preview mode · responses are not stored
+            Preview mode · responses are not stored · one section at a time
           </span>
-          <div className="flex gap-0.5 rounded-[9px] bg-[#1e293b] p-0.5">
-            {(survey.supportedModes.length > 0
-              ? survey.supportedModes
-              : (["all", "single", "section"] as const)
-            ).map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => {
-                  setActiveMode(item);
-                  setStep("welcome");
-                  setCurrentId(null);
-                  setHistory([]);
-                  setSectionIndex(0);
-                  setSectionHistory([]);
-                }}
-                className={`rounded-[7px] px-3 py-1.5 text-[13px] ${
-                  activeMode === item ? "bg-gitter-blue text-white" : "text-white"
-                }`}
-              >
-                {modeLabel(item)}
-              </button>
-            ))}
-          </div>
           <div className="flex gap-0.5 rounded-[9px] bg-[#1e293b] p-0.5">
             {(["desktop", "mobile"] as const).map((item) => (
               <button
@@ -1422,6 +1387,39 @@ export function SurveyRunner({
           ) : null}
 
           <div ref={scrollContainerRef} className="min-h-0 flex-1 overflow-auto bg-[#fbfcfe]">
+            {survey.settings.showProgress && (step === "questions" || step === "review") ? (
+              <div className="sticky top-0 z-20 border-b border-gitter-line bg-white/95 px-6 py-3 backdrop-blur sm:px-10">
+                <div className="mx-auto flex w-full max-w-[660px] flex-col gap-2">
+                  <div className="flex items-start justify-between gap-3 text-[13px] text-gitter-muted">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-gitter-ink">
+                        {step === "review"
+                          ? "Ready to submit"
+                          : `Section ${sectionIndex + 1} of ${Math.max(pathSectionGroups.length, 1)}${
+                              currentSection?.title ? ` · ${currentSection.title}` : ""
+                            }`}
+                      </div>
+                      <div className="mt-0.5">
+                        {step === "review"
+                          ? `${answeredCount} of ${visibleQuestions.length} questions answered`
+                          : sectionReveal === "progressive"
+                            ? `Question ${sectionQuestionIndex} of ${Math.max(sectionQuestionTotal, 1)} in this section · ${answeredCount} of ${visibleQuestions.length} answered`
+                            : `${Math.max(sectionQuestionTotal, 1)} question${
+                                sectionQuestionTotal === 1 ? "" : "s"
+                              } in this section · ${answeredCount} of ${visibleQuestions.length} answered`}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-medium text-gitter-ink">{progressPct}%</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-gitter-line">
+                    <div
+                      className="h-full rounded-full bg-gitter-blue transition-[width]"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <div className="mx-auto flex min-h-full max-w-[660px] flex-col px-6 py-10 sm:px-10">
               {draftRestored && (step === "questions" || step === "review") ? (
                 <div className="mb-4 rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
@@ -1514,45 +1512,6 @@ export function SurveyRunner({
                       <div className="mt-2 leading-6">{survey.settings.privacy}</div>
                     </details>
                   </div>
-                  {!preview && survey.supportedModes.length > 1 ? (
-                    <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-                      <legend className="mb-1 px-0 text-[15px] font-medium text-gitter-ink">
-                        How would you like to take this survey?
-                      </legend>
-                      <div className="flex flex-col gap-2.5">
-                        {survey.supportedModes.map((item) => {
-                          const selected = activeMode === item;
-                          return (
-                            <label
-                              key={item}
-                              className={`flex cursor-pointer items-start gap-3 rounded-[14px] border px-4 py-3.5 transition-colors ${
-                                selected
-                                  ? "border-gitter-blue bg-[#f3f7ff]"
-                                  : "border-[#d5dce6] bg-white hover:border-[#94a3b8]"
-                              }`}
-                            >
-                              <input
-                                type="radio"
-                                name="presentation-mode"
-                                value={item}
-                                checked={selected}
-                                onChange={() => setActiveMode(item)}
-                                className="mt-1 h-[18px] w-[18px] shrink-0 accent-gitter-blue"
-                              />
-                              <span className="flex flex-col gap-1">
-                                <span className="text-[15px] font-medium text-gitter-ink">
-                                  {modeLabel(item)}
-                                </span>
-                                <span className="text-[13.5px] leading-5 text-gitter-muted-2">
-                                  {modeDescription(item)}
-                                </span>
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                  ) : null}
                   <button
                     type="button"
                     disabled={!agreed}
@@ -1572,29 +1531,6 @@ export function SurveyRunner({
                       Pilot — responses are for testing
                     </div>
                   ) : null}
-                  {survey.settings.showProgress ? (
-                    <div className="flex flex-col gap-2">
-                      <div className="flex justify-between text-[13px] text-gitter-muted">
-                        <span>
-                          {activeMode === "single" && currentQuestion
-                            ? `Question ${singlePathIndex + 1} of ${visibleQuestions.length}`
-                            : activeMode === "section" && currentSection
-                              ? `Section ${sectionIndex + 1} of ${sectionGroups.length}${
-                                  currentSection.title ? ` · ${currentSection.title}` : ""
-                                }`
-                              : `${answeredCount} of ${visibleQuestions.length} answered`}
-                        </span>
-                        <span>{progressPct}%</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-gitter-line">
-                        <div
-                          className="h-full rounded-full bg-gitter-blue transition-[width]"
-                          style={{ width: `${progressPct}%` }}
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-
                   {submitMessage ? (
                     <div
                       role="alert"

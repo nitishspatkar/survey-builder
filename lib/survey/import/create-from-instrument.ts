@@ -90,7 +90,7 @@ export function createSurveyFromInstrumentText(input: {
     title,
     description: parsed.description,
     status: "draft",
-    supportedModes: ["all", "single", "section"],
+    supportedModes: ["section"],
     questions: parsed.questions,
     sections: parsed.sections,
     layout: parsed.layout,
@@ -103,13 +103,13 @@ export function createSurveyFromInstrumentText(input: {
     title,
     description: simplified.survey.description,
     status: "draft" as const,
-    supportedModes: ["all", "single", "section"] as const,
+    supportedModes: ["section"] as const,
     questions: simplified.survey.questions,
     sections: simplified.survey.sections,
     layout: simplified.survey.layout,
     settings: normalizeSurveySettings(
       simplified.survey.settings,
-      ["all", "single", "section"],
+      ["section"],
     ),
   };
 
@@ -157,7 +157,7 @@ export function createSurveyFromInstrumentText(input: {
   );
   const safeSurvey: SurveyRecord = {
     ...draftBase,
-    supportedModes: ["all", "single", "section"],
+    supportedModes: ["section"],
     branching: branchingErrors.length > 0 ? [] : branching,
     settings: draftBase.settings,
   };

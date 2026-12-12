@@ -1375,9 +1375,7 @@ export function SurveyBuilder({
     initialSurvey.previousPublicSlugs ?? [],
   );
   const [savedStatus, setSavedStatus] = useState<SurveyStatus>(initialSurvey.status);
-  const [supportedModes, setSupportedModes] = useState<PresentationMode[]>(
-    initialSurvey.supportedModes,
-  );
+  const [supportedModes, setSupportedModes] = useState<PresentationMode[]>(["section"]);
   const [settings, setSettings] = useState<SurveySettings>(() =>
     normalizeSurveySettings(initialSurvey.settings, initialSurvey.supportedModes),
   );
@@ -1566,14 +1564,8 @@ export function SurveyBuilder({
   }, [branching, questions]);
 
   const tone = statusTone(status);
-  // Omit mode from the public share link when participants can choose among
-  // multiple modes on the welcome screen; defaultMode still applies as fallback.
-  // The saved link is what participants can use right now (slug if set, else id).
   const publicRef = savedPublicSlug || initialSurvey.id;
-  const publicPath =
-    supportedModes.length > 1
-      ? `/s/${publicRef}`
-      : `/s/${publicRef}?mode=${settings.defaultMode}`;
+  const publicPath = `/s/${publicRef}`;
   const normalizedSlugInput = normalizePublicSlugInput(publicSlug);
   const slugProblem =
     normalizedSlugInput === "" ? null : validatePublicSlug(normalizedSlugInput);
@@ -1583,7 +1575,7 @@ export function SurveyBuilder({
     ...(savedPublicSlug ? [initialSurvey.id] : []),
     ...previousPublicSlugs,
   ].filter((ref, index, all) => ref !== publicRef && all.indexOf(ref) === index);
-  const previewPath = `/researcher/preview/${initialSurvey.id}?mode=${settings.defaultMode}`;
+  const previewPath = `/researcher/preview/${initialSurvey.id}`;
 
   const tabs: Array<{ id: EditorTab; label: string; badge?: number }> = [
     { id: "edit", label: "Edit" },
@@ -1756,13 +1748,16 @@ export function SurveyBuilder({
           title,
           description,
           status: statusPayload,
-          supportedModes,
+          supportedModes: ["section"],
           questions,
           branching: branchingPayload,
           sections,
           layout,
           publicSlug: normalizePublicSlugInput(publicSlug),
-          settings: normalizeSurveySettings(settings, supportedModes),
+          settings: normalizeSurveySettings(
+            { ...settings, defaultMode: "section" },
+            ["section"],
+          ),
         }),
       });
       const payload = (await response.json()) as {
@@ -2461,101 +2456,10 @@ export function SurveyBuilder({
 
             <div>
               <div className="text-[15px] font-semibold">Presentation</div>
-              <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                {(
-                  [
-                    {
-                      mode: "all" as const,
-                      title: "All questions",
-                      desc: "Show every visible question on one page.",
-                      bars: [
-                        { h: 10, w: "60%" },
-                        { h: 10, w: "90%" },
-                        { h: 10, w: "75%" },
-                      ],
-                    },
-                    {
-                      mode: "single" as const,
-                      title: "One at a time",
-                      desc: "Walk participants through questions step by step.",
-                      bars: [
-                        { h: 14, w: "70%" },
-                        { h: 26, w: "100%" },
-                      ],
-                    },
-                    {
-                      mode: "section" as const,
-                      title: "One section",
-                      desc: "Show one section per page, then continue.",
-                      bars: [
-                        { h: 8, w: "40%" },
-                        { h: 12, w: "85%" },
-                        { h: 12, w: "70%" },
-                      ],
-                    },
-                  ] as const
-                ).map((option) => {
-                  const selected = settings.defaultMode === option.mode;
-                  return (
-                    <button
-                      key={option.mode}
-                      type="button"
-                      onClick={() => {
-                        setSupportedModes((prev) =>
-                          prev.includes(option.mode) ? prev : [...prev, option.mode],
-                        );
-                        setSettings((prev) => ({ ...prev, defaultMode: option.mode }));
-                      }}
-                      className={`rounded-[14px] border-[1.5px] p-[18px] text-left ${
-                        selected
-                          ? "border-gitter-blue bg-gitter-blue-soft"
-                          : "border-gitter-line bg-white"
-                      }`}
-                    >
-                      <div className="mb-2.5 flex h-16 flex-col justify-center gap-1.5 rounded-lg border border-[#e2e8f0] bg-white p-2.5">
-                        {option.bars.map((bar, index) => (
-                          <div
-                            key={`${option.mode}-${index}`}
-                            className="rounded-[3px] bg-[#d6deea]"
-                            style={{ height: bar.h, width: bar.w }}
-                          />
-                        ))}
-                      </div>
-                      <div className="text-[15px] font-semibold">{option.title}</div>
-                      <div className="mt-2 text-[13.5px] leading-5 text-gitter-muted">
-                        {option.desc}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-3 text-sm text-gitter-muted-2">
-                {(["all", "single", "section"] as const).map((mode) => (
-                  <label key={mode} className="inline-flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={supportedModes.includes(mode)}
-                      onChange={() => {
-                        setSupportedModes((prev) => {
-                          if (prev.includes(mode)) {
-                            const next = prev.filter((item) => item !== mode);
-                            return next.length === 0 ? prev : next;
-                          }
-                          return [...prev, mode];
-                        });
-                      }}
-                      className="h-4 w-4 accent-gitter-blue"
-                    />
-                    Allow{" "}
-                    {mode === "all"
-                      ? "all-questions"
-                      : mode === "section"
-                        ? "one-section"
-                        : "one-at-a-time"}{" "}
-                    mode
-                  </label>
-                ))}
-              </div>
+              <p className="mt-1.5 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                Participants take the survey one section at a time. The progress bar stays
+                at the top and shows the current section plus how many questions it has.
+              </p>
             </div>
 
             <div className="flex flex-col gap-4 rounded-[14px] border border-gitter-line bg-white p-6">

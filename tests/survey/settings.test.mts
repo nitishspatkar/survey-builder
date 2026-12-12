@@ -15,7 +15,7 @@ test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
     ["all"],
   );
   assert.equal(settings.consent, "Custom consent");
-  assert.equal(settings.defaultMode, "all");
+  assert.equal(settings.defaultMode, "section");
   assert.equal(settings.showProgress, true);
   assert.equal(settings.progressiveWithinSection, true);
 });
@@ -116,7 +116,7 @@ test("validateSurveyDraft persists settings on save payload", () => {
   assert.equal(result.ok, true);
   assert.equal(result.survey?.settings?.consent, "Updated consent");
   assert.equal(result.survey?.settings?.accessPassword, "secret");
-  assert.equal(result.survey?.settings?.defaultMode, "single");
+  assert.equal(result.survey?.settings?.defaultMode, "section");
 });
 
 test("duplicateSurveyRecord creates draft copy with new id", () => {

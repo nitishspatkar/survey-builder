@@ -1,8 +1,4 @@
 import { notFound, redirect } from "next/navigation";
-import {
-  parsePresentationMode,
-  type PresentationMode,
-} from "@/lib/survey/catalog";
 import { getSurveyRecordByPublicRef } from "@/lib/survey/catalog-store";
 import { getSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
@@ -16,11 +12,8 @@ type SurveyPageProps = {
 
 export const instant = false;
 
-function buildSurveyQuery(search: { mode?: string; invite?: string }): string {
+function buildSurveyQuery(search: { invite?: string }): string {
   const params = new URLSearchParams();
-  if (search.mode) {
-    params.set("mode", search.mode);
-  }
   if (search.invite) {
     params.set("invite", search.invite);
   }
@@ -44,16 +37,11 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
 
   const normalized = withSurveySettings(survey);
   const responseCount = await getSurveyResponseCount(survey.id);
-  const requestedMode = parsePresentationMode(search.mode);
-  const mode: PresentationMode =
-    requestedMode && normalized.supportedModes.includes(requestedMode)
-      ? requestedMode
-      : normalized.settings.defaultMode;
 
   return (
     <SurveyRunner
       survey={normalized}
-      mode={mode}
+      mode="section"
       preview={false}
       responseCount={responseCount}
       inviteToken={search.invite?.trim() || undefined}

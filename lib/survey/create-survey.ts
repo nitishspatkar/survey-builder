@@ -54,7 +54,7 @@ export function buildBlankSurvey(input: {
     title: input.title.trim(),
     description: input.description?.trim() ?? "",
     status: input.status ?? "draft",
-    supportedModes: input.supportedModes ?? ["all", "single", "section"],
+    supportedModes: input.supportedModes ?? ["section"],
     settings: { ...DEFAULT_SURVEY_SETTINGS },
     sections: [],
     layout: [],

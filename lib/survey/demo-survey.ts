@@ -7,14 +7,14 @@ export const DEMO_SURVEY: SurveyRecord = {
   description:
     "Pilot questionnaire for evaluating participant preferences and confidence levels.",
   status: "open",
-  supportedModes: ["all", "single"],
+  supportedModes: ["section"],
   settings: {
     ...DEFAULT_SURVEY_SETTINGS,
     consent:
       "This pilot study is voluntary. You may stop at any time. Answers are used only for research tooling evaluation.",
     privacy:
       "No names, emails, or IP addresses are stored with your answers. Results are reported in aggregate.",
-    defaultMode: "all",
+    defaultMode: "section",
   },
   questions: [
     {

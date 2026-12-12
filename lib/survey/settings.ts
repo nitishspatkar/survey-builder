@@ -36,7 +36,7 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   closeDate: "",
   responseLimit: "",
   accessPassword: "",
-  defaultMode: "all",
+  defaultMode: "section",
   branding: DEFAULT_SURVEY_BRANDING,
 };
 
@@ -52,9 +52,9 @@ export function normalizeSurveySettings(
     ...DEFAULT_SURVEY_SETTINGS,
     ...(settings ?? {}),
   };
-  const defaultMode = supportedModes.includes(merged.defaultMode)
-    ? merged.defaultMode
-    : (supportedModes[0] ?? "all");
+  // For now participants only take surveys one section at a time.
+  void supportedModes;
+  const defaultMode: PresentationMode = "section";
   return {
     ...merged,
     defaultMode,

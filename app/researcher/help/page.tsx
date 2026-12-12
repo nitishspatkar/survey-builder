@@ -128,8 +128,8 @@ export default async function ResearcherHelpPage() {
               piloting.
             </li>
             <li>
-              <b>Settings</b> — presentation modes (all / one-by-one / section), branding, consent
-              and privacy text, spam protection.
+              <b>Settings</b> — branding, consent and privacy text, spam protection. Participants
+              take the survey one section at a time.
             </li>
             <li>
               Click <b>Save</b> often. Published surveys lock structure until you close them;

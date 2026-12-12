@@ -136,7 +136,7 @@ export function validateSurveyDraft(draft: SurveyDraftInput): {
     title: draft.title,
     description: draft.description ?? "",
     status: draft.status,
-    supportedModes: draft.supportedModes,
+    supportedModes: ["section"],
     questions: draft.questions,
     branching: draft.branching ?? [],
     sections: draft.sections ?? [],
