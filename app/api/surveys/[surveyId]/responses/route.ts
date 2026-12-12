@@ -26,6 +26,10 @@ import { getConfiguredStorageProviderName } from "@/lib/survey/storage";
 import { validateSurveyAnswers, type SurveyAnswers } from "@/lib/survey/runtime";
 import { isFileUploadAnswer } from "@/lib/survey/uploads/constants";
 import { surveyUploadExists } from "@/lib/survey/uploads/storage";
+import { requestHasAccessPassword } from "@/lib/survey/access-password";
+import { attemptSecretMatches } from "@/lib/survey/attempts";
+import { withLiveSubmitLock } from "@/lib/survey/live-submit-lock";
+import { evaluateSurveyAccess } from "@/lib/survey/settings";
 
 type SubmissionPayload = {
   answers: SurveyAnswers;
@@ -37,6 +41,7 @@ type SubmissionPayload = {
   website?: string;
   startedAt?: string;
   attemptId?: string;
+  attemptSecret?: string;
   device?: "mobile" | "desktop";
 };
 
@@ -64,7 +69,7 @@ export async function POST(
   }
 
   const mode: PresentationMode =
-    payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
+    payload.mode === "all" || payload.mode === "single" ? payload.mode : "section";
   const preview = Boolean(payload.preview);
   const normalized = withSurveySettings(survey);
 
@@ -99,6 +104,20 @@ export async function POST(
     if (!access.accepting) {
       return NextResponse.json(
         { ok: false, message: access.message || "Survey is not accepting responses." },
+        { status: 403 },
+      );
+    }
+    if (
+      !requestHasAccessPassword(
+        request,
+        surveyId,
+        normalized.status,
+        normalized.settings,
+        access.run === "staff",
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, message: "Enter the survey password before submitting." },
         { status: 403 },
       );
     }
@@ -182,33 +201,77 @@ export async function POST(
   }
 
   try {
-    const persisted = !preview
-      ? await createSurveyResponse({
-          surveyId: survey.id,
-          answers: payload.answers,
-          mode,
-          pilot: survey.status === "pilot",
-          startedAt: payload.startedAt,
-          device:
-            payload.device === "mobile" || payload.device === "desktop"
-              ? payload.device
-              : undefined,
-          staffTest: run === "staff",
-          submitTokenHash:
-            run === "live" && payload.submitToken?.trim()
-              ? hashBrowserSubmitToken(payload.submitToken)
-              : undefined,
-        })
-      : null;
+    const persistResponse = async () => {
+      if (!preview && run === "live") {
+        const submitToken = payload.submitToken?.trim() ?? "";
+        if (await isBrowserSubmitTokenUsed(surveyId, submitToken)) {
+          return {
+            error: NextResponse.json(
+              {
+                ok: false,
+                message: "You have already submitted this survey on this browser.",
+              },
+              { status: 409 },
+            ),
+          };
+        }
+        const liveAccess = evaluateSurveyAccess({
+          status: normalized.status,
+          settings: normalized.settings,
+          responseCount: await getLiveSurveyResponseCount(surveyId),
+        });
+        if (!liveAccess.accepting) {
+          return {
+            error: NextResponse.json(
+              { ok: false, message: liveAccess.message || "Survey is not accepting responses." },
+              { status: 403 },
+            ),
+          };
+        }
+      }
+      const persisted = !preview
+        ? await createSurveyResponse({
+            surveyId: survey.id,
+            answers: payload.answers,
+            mode,
+            pilot: survey.status === "pilot",
+            startedAt: payload.startedAt,
+            device:
+              payload.device === "mobile" || payload.device === "desktop"
+                ? payload.device
+                : undefined,
+            staffTest: run === "staff",
+            submitTokenHash:
+              run === "live" && payload.submitToken?.trim()
+                ? hashBrowserSubmitToken(payload.submitToken)
+                : undefined,
+          })
+        : null;
+      return { persisted };
+    };
+
+    const outcome =
+      !preview && run === "live"
+        ? await withLiveSubmitLock(persistResponse)
+        : await persistResponse();
+    if ("error" in outcome) {
+      return outcome.error;
+    }
+    const persisted = outcome.persisted ?? null;
     const responseId = persisted?.id ?? randomUUID();
     const submittedAt = persisted?.submittedAt ?? new Date().toISOString();
-    if (persisted && typeof payload.attemptId === "string" && payload.attemptId) {
+    if (
+      persisted &&
+      attempt &&
+      attemptSecretMatches(attempt, payload.attemptSecret) &&
+      Boolean(attempt.staffTest) === (run === "staff")
+    ) {
       completeSurveyAttempt({
         surveyId: survey.id,
-        attemptId: payload.attemptId,
+        attemptId: attempt.id,
         responseId: persisted.id,
       });
-      if (attempt?.pilotInviteId) {
+      if (attempt.pilotInviteId) {
         markPilotInviteCompleted({
           surveyId: survey.id,
           inviteId: attempt.pilotInviteId,

@@ -103,8 +103,8 @@ export default async function ResearcherHelpPage() {
               <b>Draft</b>.
             </li>
             <li>
-              Each row shows status (draft / pilot / published / closed) and quick actions:
-              Responses, Staff test, Open link, Preview, Edit, Instrument.
+              Each row shows status (draft / pilot / published / closed). Pilot and published
+              rows offer Staff test. Draft and closed rows offer Preview.
             </li>
             <li>
               Use <b>Instrument</b> or <b>Download instrument</b> to save a PDF of the current
@@ -115,7 +115,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-dashboard.png"
             alt="Surveys dashboard with status badges and row actions"
-            caption="Dashboard: create surveys, check status, open Responses / Edit / the public link."
+            caption="Dashboard: create surveys, check status, and open Responses, Staff test or Preview, Edit, and Instrument."
           />
         </section>
 
@@ -171,7 +171,10 @@ export default async function ResearcherHelpPage() {
               stays closed. Set a short <b>Link name</b> under Publish (e.g.{" "}
               <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
             </li>
-            <li>Optional live settings: open/close dates and access password.</li>
+            <li>
+              Optional live settings: open/close dates and access password. The password is
+              checked on the server and is not shown on the participant page.
+            </li>
             <li>
               <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
             </li>
@@ -179,7 +182,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-publish.png"
             alt="Publish tab with public link, access controls, and collaborators"
-            caption="Publish: pilot / promote, public link + Link name, access options, and Collaborators invite."
+            caption="Publish: pilot and promote, Link name, Collaborators, Pilot testers, staff test, and the closed public link."
           />
         </section>
 
@@ -228,7 +231,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-responses.png"
             alt="Responses page with completion and abandonment summary"
-            caption="Responses: Pilot and Live panels, each with its own stats, submissions, and Export."
+            caption="Responses: Find one response, then separate Pilot and Live panels with their own stats and Export."
           />
         </section>
 
@@ -237,8 +240,9 @@ export default async function ResearcherHelpPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
               During pilot they open a personal invite link. After publish they use the public
-              link. They agree to consent, then answer. Progress is saved so they can return
-              later on the same browser.
+              link. They agree to consent, then answer. Start stays inactive until consent is
+              checked. Progress is saved for up to 90 days so they can return later on the same
+              browser.
             </li>
             <li>
               If you change the survey while someone has a draft, matching answers are restored
@@ -253,7 +257,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-participant.png"
             alt="Participant welcome screen with consent and start options"
-            caption="Participant view: your welcome content, consent, and Start survey. Invite links and the live public link open this page."
+            caption="Staff test welcome: your welcome content, consent, and Start survey. Start stays inactive until consent is checked."
           />
         </section>
 

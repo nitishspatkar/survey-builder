@@ -1,9 +1,5 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { listSurveyResponses } from "./responses";
-
-export function createBrowserSubmitToken(): string {
-  return randomBytes(24).toString("base64url");
-}
 
 export function hashBrowserSubmitToken(token: string): string {
   return createHash("sha256").update(token.trim()).digest("hex");

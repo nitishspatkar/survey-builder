@@ -16,6 +16,7 @@ import {
   getSuperAdminBootstrapConfig,
   getSuperAdminBootstrapStatus,
 } from "./super-admin";
+import { isSurveyContactEmail } from "@/lib/survey/settings";
 
 export type ResearcherRole = "super_admin" | "collaborator";
 
@@ -132,6 +133,9 @@ export function upsertCollaborator(input: {
   if (!email || !displayName) {
     throw new Error("Collaborator email and display name are required.");
   }
+  if (!isSurveyContactEmail(email)) {
+    throw new Error("Enter a valid email address.");
+  }
 
   const existing = getCollaboratorFromAppState(email);
   if (!existing && !input.password) {
@@ -195,7 +199,7 @@ export function inviteCollaboratorToSurvey(input: {
   surveyId: string;
 }): SurveyInviteResult {
   const email = normalizeEmail(input.email);
-  if (!email || !email.includes("@")) {
+  if (!email || !isSurveyContactEmail(email)) {
     throw new Error("Enter a valid email address.");
   }
   const existing = getCollaboratorFromAppState(email);

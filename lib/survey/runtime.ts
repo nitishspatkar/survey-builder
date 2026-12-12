@@ -38,7 +38,11 @@ function isValidQuestionAnswer(
   question: SurveyQuestion,
   value: AnswerValue,
 ): { ok: boolean; message?: string } {
-  if (!isAnswered(value)) {
+  const unanswered =
+    question.type === "file_upload" && isFileUploadAnswer(value)
+      ? value.files.length === 0
+      : !isAnswered(value);
+  if (unanswered) {
     return { ok: !question.required, message: "Required question is unanswered." };
   }
 

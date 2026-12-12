@@ -1,3 +1,7 @@
+# Architecture
+
+Current product behavior is listed in `docs/ACCEPTANCE_CRITERIA.md`. The notes below record the foundation and later decisions. Production runs on Docker with file-backed app state and responses.
+
 # Architecture (Initial Foundation)
 
 ## Current Foundation

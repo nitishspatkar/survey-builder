@@ -6,6 +6,12 @@ import { getActivePilotInviteByToken } from "@/lib/survey/pilot-invites";
 import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
 import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
+import { cookies } from "next/headers";
+import {
+  accessPasswordCookieName,
+  surveyRequiresAccessPassword,
+  verifyAccessPasswordCookieValue,
+} from "@/lib/survey/access-password";
 import { SurveyRunner } from "./survey-runner";
 
 type SurveyPageProps = {
@@ -46,7 +52,7 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
   if (staffRequested) {
     const session = await getResearcherSession();
     if (!session) {
-      const next = `/s/${survey.publicSlug || survey.id}?staff=1`;
+      const next = `/s/${survey.publicSlug || survey.id}${buildSurveyQuery(search)}`;
       redirect(`/researcher/login?next=${encodeURIComponent(next)}`);
     }
   }
@@ -58,25 +64,51 @@ export default async function SurveyPage({ params, searchParams }: SurveyPagePro
       ? getActivePilotInviteByToken(survey.id, inviteToken)
       : null;
   const normalized = withSurveySettings(survey);
+  const liveResponseCount = await getLiveSurveyResponseCount(survey.id);
   const access = evaluateParticipantAccess({
     status: normalized.status,
     settings: normalized.settings,
-    liveResponseCount: await getLiveSurveyResponseCount(survey.id),
+    liveResponseCount,
     staffRequested,
     staffAuthorized,
     inviteToken,
     invite,
   });
 
+  const staffTest = access.run === "staff";
+  const passwordRequired = surveyRequiresAccessPassword(
+    normalized.status,
+    normalized.settings,
+    staffTest,
+  );
+  const cookieStore = await cookies();
+  const passwordUnlocked =
+    !passwordRequired ||
+    verifyAccessPasswordCookieValue(
+      survey.id,
+      cookieStore.get(accessPasswordCookieName(survey.id))?.value,
+    );
+  const clientSurvey = {
+    ...normalized,
+    settings: {
+      ...normalized.settings,
+      accessPassword: "",
+    },
+    questions: access.accepting || staffTest ? normalized.questions : [],
+    branching: access.accepting || staffTest ? normalized.branching : [],
+  };
+
   return (
     <SurveyRunner
-      survey={normalized}
+      survey={clientSurvey}
       mode="section"
       preview={false}
-      responseCount={await getLiveSurveyResponseCount(survey.id)}
+      responseCount={liveResponseCount}
       inviteToken={inviteToken}
-      staffTest={access.run === "staff"}
+      staffTest={staffTest}
       participantAccess={access}
+      accessPasswordRequired={passwordRequired}
+      accessPasswordUnlocked={passwordUnlocked}
     />
   );
 }

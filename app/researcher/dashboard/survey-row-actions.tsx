@@ -106,14 +106,14 @@ export function SurveyRowActions({
           </Link>
         ) : status === "open" ? (
           <Link
-            href={`/s/${publicRef}`}
+            href={`/s/${publicRef}?staff=1`}
             className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
-            Open link
+            Staff test
           </Link>
         ) : (
           <Link
-            href={`/researcher/preview/${surveyId}?mode=all`}
+            href={`/researcher/preview/${surveyId}`}
             className="inline-flex h-9 items-center rounded-[9px] border border-[#dbe1ea] bg-white px-3.5 text-sm text-gitter-ink no-underline hover:bg-[#f1f5f9]"
           >
             Preview

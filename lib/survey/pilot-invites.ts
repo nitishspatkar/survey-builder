@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { isSurveyContactEmail } from "./settings";
 
 export type PilotInviteRecord = {
   id: string;
@@ -201,7 +202,7 @@ export function createPilotInvite(input: {
   now?: Date;
 }): { invite: PilotInvitePublic; created: boolean } {
   const email = normalizeEmail(input.email);
-  if (!email || !email.includes("@")) {
+  if (!email || !isSurveyContactEmail(email)) {
     throw new Error("Enter a valid email address.");
   }
 
@@ -271,21 +272,6 @@ export function getActivePilotInviteByToken(
     (item) => item.token === trimmed && !item.revokedAt,
   );
   return invite ? { ...invite } : null;
-}
-
-/** Resolve an invite token across surveys (for /s/[ref]?invite=…). */
-export function findActivePilotInviteByToken(token: string): PilotInviteRecord | null {
-  const trimmed = token.trim();
-  if (!trimmed) {
-    return null;
-  }
-  for (const list of getStore().values()) {
-    const match = list.find((item) => item.token === trimmed && !item.revokedAt);
-    if (match) {
-      return { ...match };
-    }
-  }
-  return null;
 }
 
 export function markPilotInviteCompleted(input: {

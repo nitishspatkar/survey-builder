@@ -5,15 +5,6 @@ export type SurveyStatus = "draft" | "pilot" | "open" | "closed";
 export type PresentationMode = "all" | "single" | "section";
 export type { SurveySettings };
 
-export const PRESENTATION_MODES: PresentationMode[] = ["all", "single", "section"];
-
-export function parsePresentationMode(value: unknown): PresentationMode | null {
-  if (value === "all" || value === "single" || value === "section") {
-    return value;
-  }
-  return null;
-}
-
 type QuestionBase = {
   id: string;
   type: QuestionType;

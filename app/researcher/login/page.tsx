@@ -23,12 +23,18 @@ export default async function ResearcherLoginPage({
             Sign in
           </h1>
           <p className="mt-1.5 text-[15px] leading-6 text-gitter-muted">
-            Survey builder for researchers. Demo credentials are filled in.
+            Survey builder for researchers.
+            {process.env.NODE_ENV !== "production"
+              ? " Demo credentials are filled in."
+              : ""}
           </p>
         </div>
 
         {directoryStatus.ready ? (
-          <LoginForm nextPath={query.next} />
+          <LoginForm
+            nextPath={query.next}
+            fillDemoCredentials={process.env.NODE_ENV !== "production"}
+          />
         ) : (
           <div className="space-y-3 rounded-[10px] border border-[#f3dca8] bg-gitter-warn-soft p-4 text-sm text-gitter-warn">
             <p className="font-medium">Researcher auth bootstrap is not configured.</p>

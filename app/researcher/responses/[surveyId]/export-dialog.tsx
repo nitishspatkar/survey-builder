@@ -13,9 +13,15 @@ type ExportDialogProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
   run: "pilot" | "live";
+  limitToListed?: boolean;
 };
 
-export function ExportDialog({ survey, responses, run }: ExportDialogProps) {
+export function ExportDialog({
+  survey,
+  responses,
+  run,
+  limitToListed = false,
+}: ExportDialogProps) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<ExportOptions>({
     ...DEFAULT_EXPORT_OPTIONS,
@@ -38,6 +44,9 @@ export function ExportDialog({ survey, responses, run }: ExportDialogProps) {
       includeExcluded: options.includeExcluded ? "yes" : "no",
       run,
     });
+    if (limitToListed) {
+      params.set("responseIds", responses.map((response) => response.id).join(","));
+    }
     const anchor = document.createElement("a");
     anchor.href = `/researcher/responses/${survey.id}/export?${params.toString()}`;
     anchor.rel = "noopener";

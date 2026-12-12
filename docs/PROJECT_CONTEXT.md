@@ -16,7 +16,7 @@ Build a lightweight, secure, and maintainable web-based survey tool for research
 - Participant-facing interface for completing surveys with clear UX.
 - Question-level branching logic (not section-only branching).
 - Survey preview/testing before publication.
-- Controlled publishing states (`draft`, `published/open`, `closed`).
+- Controlled publishing states (`draft`, `pilot`, `open`/published, `closed`).
 - Response collection and export (CSV/XLSX), with Google Sheets as response destination.
 
 ## Out of Scope (Unless Explicitly Requested)

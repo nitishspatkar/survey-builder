@@ -6,7 +6,13 @@ import {
   loginResearcher,
 } from "@/app/researcher/login/actions";
 
-export function LoginForm({ nextPath }: { nextPath?: string }) {
+export function LoginForm({
+  nextPath,
+  fillDemoCredentials = false,
+}: {
+  nextPath?: string;
+  fillDemoCredentials?: boolean;
+}) {
   const initialLoginActionState: LoginActionState = { error: null };
 
   const [state, formAction, isPending] = useActionState(
@@ -24,7 +30,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
           type="email"
           autoComplete="email"
           required
-          defaultValue="admin@example.org"
+          defaultValue={fillDemoCredentials ? "admin@example.org" : undefined}
           className="h-11 rounded-[10px] border border-gitter-line-strong bg-white px-3 text-[15px] outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
         />
       </label>
@@ -36,7 +42,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
           type="password"
           autoComplete="current-password"
           required
-          defaultValue="admin12345"
+          defaultValue={fillDemoCredentials ? "admin12345" : undefined}
           className="h-11 rounded-[10px] border border-gitter-line-strong bg-white px-3 text-[15px] outline-none focus:border-gitter-blue focus:outline focus:outline-2 focus:outline-gitter-blue-ring"
         />
       </label>

@@ -37,6 +37,10 @@ function attemptKey(surveyId: string): string {
   return `gitter.survey-attempt.${surveyId}`;
 }
 
+function attemptSecretKey(surveyId: string): string {
+  return `gitter.survey-attempt-secret.${surveyId}`;
+}
+
 function getStorage(): Storage | null {
   if (typeof window === "undefined") {
     return null;
@@ -98,6 +102,31 @@ export function clearStoredAttemptId(surveyId: string): void {
   }
   try {
     storage.removeItem(attemptKey(surveyId));
+    storage.removeItem(attemptSecretKey(surveyId));
+  } catch {
+    // Ignore.
+  }
+}
+
+export function readStoredAttemptSecret(surveyId: string): string | null {
+  const storage = getStorage();
+  if (!storage) {
+    return null;
+  }
+  try {
+    return storage.getItem(attemptSecretKey(surveyId));
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredAttemptSecret(surveyId: string, secret: string): void {
+  const storage = getStorage();
+  if (!storage) {
+    return;
+  }
+  try {
+    storage.setItem(attemptSecretKey(surveyId), secret);
   } catch {
     // Ignore.
   }

@@ -6,6 +6,7 @@ import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
 import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
 import { storeSurveyUpload } from "@/lib/survey/uploads/storage";
+import { requestHasAccessPassword } from "@/lib/survey/access-password";
 
 export async function POST(
   request: Request,
@@ -32,7 +33,11 @@ export async function POST(
   const inviteToken = String(form.get("inviteToken") ?? "").trim();
   const normalized = withSurveySettings(survey);
 
-  if (!preview) {
+  if (preview) {
+    if (!(await hasSurveyAccess(surveyId))) {
+      return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+    }
+  } else {
     const staffAuthorized = staffRequested ? await hasSurveyAccess(surveyId) : false;
     const invite =
       survey.status === "pilot" && inviteToken
@@ -50,6 +55,20 @@ export async function POST(
     if (!access.accepting) {
       return NextResponse.json(
         { ok: false, message: access.message || "Survey is not accepting uploads." },
+        { status: 403 },
+      );
+    }
+    if (
+      !requestHasAccessPassword(
+        request,
+        surveyId,
+        normalized.status,
+        normalized.settings,
+        access.run === "staff",
+      )
+    ) {
+      return NextResponse.json(
+        { ok: false, message: "Enter the survey password before uploading." },
         { status: 403 },
       );
     }

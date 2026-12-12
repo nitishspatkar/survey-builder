@@ -44,11 +44,13 @@ import {
   readBrowserSubmitToken,
   readBrowserSubmitted,
   readStoredAttemptId,
+  readStoredAttemptSecret,
   readSurveyClientDraft,
   structureKeyForQuestions,
   writeBrowserSubmitToken,
   writeBrowserSubmitted,
   writeStoredAttemptId,
+  writeStoredAttemptSecret,
   writeSurveyClientDraft,
   type ClientDeviceClass,
 } from "@/lib/survey/client-draft";
@@ -68,6 +70,8 @@ type SurveyRunnerProps = {
   inviteToken?: string;
   staffTest?: boolean;
   participantAccess?: ParticipantAccess;
+  accessPasswordRequired?: boolean;
+  accessPasswordUnlocked?: boolean;
 };
 
 type Answers = Record<string, AnswerValue>;
@@ -682,6 +686,8 @@ export function SurveyRunner({
   inviteToken,
   staffTest = false,
   participantAccess,
+  accessPasswordRequired = false,
+  accessPasswordUnlocked = false,
 }: SurveyRunnerProps) {
   const survey = withSurveySettings(rawSurvey) as SurveyRecordWithSettings;
   const access = participantAccess ?? {
@@ -692,11 +698,10 @@ export function SurveyRunner({
   };
   const storageId = staffTest ? `${survey.id}.staff` : survey.id;
 
-  const needsPassword =
-    Boolean(survey.settings.accessPassword.trim()) &&
-    !preview &&
-    survey.status === "open" &&
-    !staffTest;
+  const [passwordUnlocked, setPasswordUnlocked] = useState(
+    !accessPasswordRequired || accessPasswordUnlocked,
+  );
+  const needsPassword = accessPasswordRequired && !passwordUnlocked && !preview;
   const structureKey = useMemo(
     () => structureKeyForQuestions(survey.questions.map((question) => question.id)),
     [survey.questions],
@@ -731,6 +736,8 @@ export function SurveyRunner({
   const [honeypot, setHoneypot] = useState("");
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
+  const [attemptSecret, setAttemptSecret] = useState<string | null>(null);
+  const [browserAlreadySubmitted, setBrowserAlreadySubmitted] = useState(false);
   const attemptRequestedRef = useRef(false);
   const draftHydratedRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -832,11 +839,16 @@ export function SurveyRunner({
     draftHydratedRef.current = true;
 
     if (!staffTest && survey.status === "open" && readBrowserSubmitted(survey.id)) {
+      setBrowserAlreadySubmitted(true);
       setStep("closed");
       return;
     }
     const local = readSurveyClientDraft(storageId, questionIds);
     const storedAttemptId = local?.draft.attemptId || readStoredAttemptId(storageId);
+    const storedAttemptSecret = readStoredAttemptSecret(storageId);
+    if (storedAttemptSecret) {
+      setAttemptSecret(storedAttemptSecret);
+    }
 
     if (local && (local.draft.step === "questions" || local.draft.step === "review")) {
       applyRestoredDraft(local.draft, { structureChanged: local.structureChanged });
@@ -849,9 +861,18 @@ export function SurveyRunner({
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch(
+        const draftUrl = new URL(
           `/api/surveys/${survey.id}/attempts/${storedAttemptId}/draft`,
+          window.location.origin,
         );
+        if (inviteToken) {
+          draftUrl.searchParams.set("invite", inviteToken);
+        }
+        const response = await fetch(draftUrl, {
+          headers: storedAttemptSecret
+            ? { "x-attempt-secret": storedAttemptSecret }
+            : undefined,
+        });
         const payload = (await response.json()) as {
           ok?: boolean;
           draft?: {
@@ -877,6 +898,7 @@ export function SurveyRunner({
           clearSurveyClientDraft(storageId);
           if (!staffTest && survey.status === "open") {
             writeBrowserSubmitted(survey.id);
+            setBrowserAlreadySubmitted(true);
             setStep("closed");
           }
           return;
@@ -897,7 +919,7 @@ export function SurveyRunner({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per survey open
-  }, [preview, access.accepting, needsPassword, survey.id, storageId, staffTest, survey.status, structureKey]);
+  }, [preview, access.accepting, needsPassword, survey.id, storageId, staffTest, survey.status, structureKey, inviteToken]);
 
   useEffect(() => {
     if (preview || survey.status !== "pilot" || pilotNoticeSeen || welcomeBackOpen) {
@@ -940,7 +962,10 @@ export function SurveyRunner({
     const timer = window.setTimeout(() => {
       void fetch(`/api/surveys/${survey.id}/attempts/${attemptId}/draft`, {
         method: "PUT",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(attemptSecret ? { "x-attempt-secret": attemptSecret } : {}),
+        },
         body: JSON.stringify({
           structureKey,
           mode: activeMode,
@@ -953,6 +978,8 @@ export function SurveyRunner({
           sectionHistory,
           startedAt,
           device: clientDevice,
+          attemptSecret: attemptSecret ?? undefined,
+          inviteToken: inviteToken || undefined,
         }),
         keepalive: true,
       }).catch(() => {
@@ -976,6 +1003,8 @@ export function SurveyRunner({
     sectionHistory,
     startedAt,
     attemptId,
+    attemptSecret,
+    inviteToken,
     clientDevice,
   ]);
 
@@ -1075,6 +1104,15 @@ export function SurveyRunner({
   ]);
   const currentSection = sectionGroups[sectionIndex] ?? null;
   const pathCurrentSection = pathSectionGroups[sectionIndex] ?? null;
+
+  useEffect(() => {
+    if (sectionGroups.length === 0) {
+      return;
+    }
+    if (sectionIndex > sectionGroups.length - 1) {
+      setSectionIndex(sectionGroups.length - 1);
+    }
+  }, [sectionGroups.length, sectionIndex]);
 
   const jumpToQuestion = (questionId: string) => {
     const groups =
@@ -1195,13 +1233,20 @@ export function SurveyRunner({
     }
     void fetch(`/api/surveys/${survey.id}/attempts/${attemptId}`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ lastQuestionId: progressQuestionId }),
+      headers: {
+        "content-type": "application/json",
+        ...(attemptSecret ? { "x-attempt-secret": attemptSecret } : {}),
+      },
+      body: JSON.stringify({
+        lastQuestionId: progressQuestionId,
+        attemptSecret: attemptSecret ?? undefined,
+        inviteToken: inviteToken || undefined,
+      }),
       keepalive: true,
     }).catch(() => {
       // Progress tracking is best-effort.
     });
-  }, [preview, attemptId, progressQuestionId, survey.id]);
+  }, [preview, attemptId, attemptSecret, inviteToken, progressQuestionId, survey.id]);
   const singlePathIndex =
     activeMode === "single" && currentId
       ? Math.max(0, visibleIds.indexOf(currentId))
@@ -1290,14 +1335,13 @@ export function SurveyRunner({
     return true;
   };
 
-  const startSurvey = () => {
-    if (!agreed) {
-      return;
+  const startAttempt = async () => {
+    if (preview || attemptId) {
+      return attemptId;
     }
-    setStartedAt((prev) => prev ?? new Date().toISOString());
-    if (!preview && !attemptRequestedRef.current) {
-      attemptRequestedRef.current = true;
-      void fetch(`/api/surveys/${survey.id}/attempts`, {
+    attemptRequestedRef.current = true;
+    try {
+      const response = await fetch(`/api/surveys/${survey.id}/attempts`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -1306,25 +1350,43 @@ export function SurveyRunner({
           inviteToken: inviteToken || undefined,
           staffTest: staffTest || undefined,
         }),
-        keepalive: true,
-      })
-        .then((response) => response.json() as Promise<{ ok?: boolean; attemptId?: string | null }>)
-        .then((payload) => {
-          if (payload.ok && payload.attemptId) {
-            setAttemptId(payload.attemptId);
-            writeStoredAttemptId(storageId, payload.attemptId);
-          }
-        })
-        .catch(() => {
-          // Start tracking is best-effort and must never block the survey.
-        });
+      });
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        attemptId?: string | null;
+        attemptSecret?: string | null;
+      };
+      if (payload.ok && payload.attemptId) {
+        setAttemptId(payload.attemptId);
+        writeStoredAttemptId(storageId, payload.attemptId);
+        if (payload.attemptSecret) {
+          setAttemptSecret(payload.attemptSecret);
+          writeStoredAttemptSecret(storageId, payload.attemptSecret);
+        }
+        return payload.attemptId;
+      }
+    } catch {
+      // Start tracking can be retried on the next Start or Submit.
+    }
+    attemptRequestedRef.current = false;
+    return null;
+  };
+
+  const startSurvey = () => {
+    if (!agreed) {
+      return;
+    }
+    setStartedAt((prev) => prev ?? new Date().toISOString());
+    if (!preview && !attemptRequestedRef.current) {
+      void startAttempt();
     }
     setStep("questions");
     if (activeMode === "single") {
       setCurrentId(survey.questions[0]?.id ?? null);
       setHistory([]);
     }
-    if (activeMode === "section") {
+    // Keep the restored section when the participant already has answers.
+    if (activeMode === "section" && Object.keys(answers).length === 0) {
       setSectionIndex(0);
       setSectionHistory([]);
     }
@@ -1460,6 +1522,7 @@ export function SurveyRunner({
     setSubmitting(true);
     setSubmitMessage(null);
     try {
+      const readyAttemptId = preview ? attemptId : (attemptId ?? (await startAttempt()));
       const response = await fetch(`/api/surveys/${survey.id}/responses`, {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -1486,7 +1549,8 @@ export function SurveyRunner({
           })(),
           website: honeypot,
           startedAt: startedAt ?? undefined,
-          attemptId: attemptId ?? undefined,
+          attemptId: readyAttemptId ?? undefined,
+          attemptSecret: attemptSecret ?? readStoredAttemptSecret(storageId) ?? undefined,
           device: clientDevice,
         }),
       });
@@ -1667,11 +1731,19 @@ export function SurveyRunner({
                   <button
                     type="button"
                     onClick={() => {
-                      if (passwordInput === survey.settings.accessPassword) {
-                        setStep("welcome");
-                      } else {
+                      void (async () => {
+                        const response = await fetch(`/api/surveys/${survey.id}/access`, {
+                          method: "POST",
+                          headers: { "content-type": "application/json" },
+                          body: JSON.stringify({ password: passwordInput }),
+                        });
+                        if (response.ok) {
+                          setPasswordUnlocked(true);
+                          setStep("welcome");
+                          return;
+                        }
                         setPasswordError(true);
-                      }
+                      })();
                     }}
                     className="h-[52px] rounded-xl bg-gitter-blue text-base font-medium text-white hover:bg-gitter-blue-hover"
                   >
@@ -1686,7 +1758,7 @@ export function SurveyRunner({
                     {survey.title}
                   </h1>
                   <p className="m-0 text-base leading-6 text-gitter-muted-2">
-                    {!staffTest && survey.status === "open" && readBrowserSubmitted(survey.id)
+                    {!staffTest && survey.status === "open" && browserAlreadySubmitted
                       ? "You have already submitted this survey on this browser."
                       : access.message}
                   </p>

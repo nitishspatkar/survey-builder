@@ -11,6 +11,7 @@ import { evaluateParticipantAccess } from "@/lib/survey/participant-access";
 import { getLiveSurveyResponseCount } from "@/lib/survey/responses";
 import { withSurveySettings } from "@/lib/survey/settings";
 import { checkSubmissionRateLimit } from "@/lib/survey/spam-guard";
+import { requestHasAccessPassword } from "@/lib/survey/access-password";
 
 type StartPayload = {
   mode?: PresentationMode;
@@ -66,6 +67,20 @@ export async function POST(
       { status: 403 },
     );
   }
+  if (
+    !requestHasAccessPassword(
+      request,
+      surveyId,
+      normalized.status,
+      normalized.settings,
+      access.run === "staff",
+    )
+  ) {
+    return NextResponse.json(
+      { ok: false, message: "Enter the survey password before starting." },
+      { status: 403 },
+    );
+  }
 
   const rate = checkSubmissionRateLimit(
     `${surveyId}:attempt:${request.headers.get("x-forwarded-for") ?? "local"}`,
@@ -78,7 +93,7 @@ export async function POST(
   }
 
   const mode: PresentationMode =
-    payload.mode === "single" || payload.mode === "section" ? payload.mode : "all";
+    payload.mode === "all" || payload.mode === "single" ? payload.mode : "section";
 
   const attempt = startSurveyAttempt({
     surveyId,
@@ -101,6 +116,7 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     attemptId: attempt.id,
+    attemptSecret: attempt.accessSecret,
     invited: access.run === "invite",
     staffTest: access.run === "staff",
   });

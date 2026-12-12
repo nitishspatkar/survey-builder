@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PresentationMode } from "./catalog";
@@ -31,9 +31,29 @@ export type SurveyAttemptRecord = {
   pilotInviteEmail?: string;
   /** Admin or collaborator test on the real participant page. */
   staffTest?: boolean;
+  /** Hash of the secret returned to the participant browser for this attempt. */
+  accessSecretHash?: string;
   completedAt?: string;
   responseId?: string;
 };
+
+export function hashAttemptSecret(secret: string): string {
+  return createHash("sha256").update(secret.trim()).digest("hex");
+}
+
+export function attemptSecretMatches(
+  attempt: SurveyAttemptRecord,
+  secret: string | null | undefined,
+): boolean {
+  if (!attempt.accessSecretHash) {
+    return true;
+  }
+  const given = secret?.trim() ?? "";
+  if (!given) {
+    return false;
+  }
+  return hashAttemptSecret(given) === attempt.accessSecretHash;
+}
 
 export type AttemptStatus = "completed" | "in_progress" | "abandoned";
 
@@ -187,8 +207,9 @@ export function startSurveyAttempt(input: {
   pilotInviteEmail?: string;
   staffTest?: boolean;
   now?: Date;
-}): SurveyAttemptRecord {
+}): SurveyAttemptRecord & { accessSecret: string } {
   const stamp = (input.now ?? new Date()).toISOString();
+  const accessSecret = randomBytes(24).toString("base64url");
   const record: SurveyAttemptRecord = {
     id: randomUUID(),
     surveyId: input.surveyId,
@@ -200,11 +221,12 @@ export function startSurveyAttempt(input: {
     pilotInviteId: input.pilotInviteId?.trim() || undefined,
     pilotInviteEmail: input.pilotInviteEmail?.trim().toLowerCase() || undefined,
     staffTest: Boolean(input.staffTest),
+    accessSecretHash: hashAttemptSecret(accessSecret),
   };
   const store = getStore();
   store.set(input.surveyId, [...(store.get(input.surveyId) ?? []), record]);
   persistSoon();
-  return record;
+  return { ...record, accessSecret };
 }
 
 export function touchSurveyAttempt(input: {

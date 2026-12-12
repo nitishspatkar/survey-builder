@@ -9,14 +9,14 @@ export async function GET(
   context: { params: Promise<{ surveyId: string }> },
 ) {
   const { surveyId } = await context.params;
-  const survey = getSurveyRecordById(surveyId);
-  if (!survey) {
-    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
-  }
-
   const access = await hasSurveyAccess(surveyId);
   if (!access) {
     return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const survey = getSurveyRecordById(surveyId);
+  if (!survey) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
   }
 
   const pdf = await buildInstrumentPdf(survey);

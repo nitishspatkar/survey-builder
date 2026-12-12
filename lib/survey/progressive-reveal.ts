@@ -39,7 +39,17 @@ export function applyProgressiveReveal(
   const revealed: SurveyQuestion[] = [];
   for (const question of questions) {
     revealed.push(question);
-    if (!isAnswered(answers[question.id])) {
+    const value = answers[question.id];
+    const unanswered =
+      question.type === "file_upload" &&
+      value &&
+      typeof value === "object" &&
+      !Array.isArray(value) &&
+      Array.isArray((value as { files?: unknown }).files)
+        ? (value as { files: unknown[] }).files.length === 0
+        : !isAnswered(value);
+    // Optional questions stay skippable so Next is not a dead end.
+    if (question.required && unanswered) {
       break;
     }
   }

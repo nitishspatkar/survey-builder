@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AppStateProvider, AppStateSnapshot } from "./types";
 
@@ -25,15 +25,21 @@ export function createFileAppStateProvider(
   return {
     name: "file",
     load() {
+      if (!existsSync(/*turbopackIgnore: true*/ filePath)) {
+        return null;
+      }
       try {
         const raw = readFileSync(/*turbopackIgnore: true*/ filePath, "utf8");
         const parsed: unknown = JSON.parse(raw);
         if (!isValidSnapshot(parsed)) {
-          return null;
+          throw new Error("App state file is unreadable.");
         }
         return structuredClone(parsed);
-      } catch {
-        return null;
+      } catch (error) {
+        if (error instanceof Error && error.message === "App state file is unreadable.") {
+          throw error;
+        }
+        throw new Error("App state file is unreadable.");
       }
     },
     save(snapshot) {

@@ -300,10 +300,6 @@ export function moveLayoutSectionBlock(
   return next;
 }
 
-export function sectionTitleMap(sections: SurveySection[]): Map<string, string> {
-  return new Map(sections.map((section) => [section.id, section.title]));
-}
-
 export function questionSectionFromLayout(
   layout: SurveyLayoutItem[],
   questionId: string,

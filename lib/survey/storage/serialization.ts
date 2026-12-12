@@ -11,6 +11,8 @@ export const META_HEADERS = [
   "excluded",
   "pilot",
   "device",
+  "staff_test",
+  "submit_token_hash",
 ] as const;
 
 export function sanitizeSheetTitle(surveyId: string): string {
@@ -61,6 +63,8 @@ export function responseToRow(
     record.excluded ? "1" : "0",
     record.pilot ? "1" : "0",
     record.device ?? "",
+    record.staffTest ? "1" : "0",
+    record.submitTokenHash ?? "",
     ...questionIds.map((id) => answerToSheetCell(record.answers[id])),
   ];
 }
@@ -91,6 +95,9 @@ export function rowToResponse(
   const deviceRaw = indexed.get("device")?.trim() ?? "";
   const device =
     deviceRaw === "mobile" || deviceRaw === "desktop" ? deviceRaw : undefined;
+  const staffRaw = indexed.get("staff_test")?.trim() ?? "0";
+  const staffTest = staffRaw === "1" || staffRaw.toLowerCase() === "true";
+  const submitTokenHash = indexed.get("submit_token_hash")?.trim() || undefined;
   const startedAt = indexed.get("started_at")?.trim() || undefined;
   const durationRaw = indexed.get("duration_ms")?.trim() ?? "";
   const durationParsed = durationRaw === "" ? undefined : Number(durationRaw);
@@ -114,6 +121,8 @@ export function rowToResponse(
     excluded,
     pilot,
     device,
+    ...(staffTest ? { staffTest: true } : {}),
+    ...(submitTokenHash ? { submitTokenHash } : {}),
     answers,
   };
 }

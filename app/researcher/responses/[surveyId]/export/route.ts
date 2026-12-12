@@ -16,6 +16,11 @@ function readExportOptions(url: URL): Partial<ExportOptions> {
   const includeExcluded = url.searchParams.get("includeExcluded");
   const run = url.searchParams.get("run");
   const responseId = url.searchParams.get("responseId")?.trim();
+  const responseIds = url.searchParams
+    .get("responseIds")
+    ?.split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
 
   return {
     format: format === "xlsx" ? "xlsx" : "csv",
@@ -25,6 +30,7 @@ function readExportOptions(url: URL): Partial<ExportOptions> {
     includeExcluded: includeExcluded === "yes" || Boolean(responseId),
     run: run === "pilot" || run === "live" ? run : "all",
     responseId: responseId || undefined,
+    responseIds: responseIds && responseIds.length > 0 ? responseIds : undefined,
   };
 }
 
@@ -33,14 +39,14 @@ export async function GET(
   context: { params: Promise<{ surveyId: string }> },
 ) {
   const { surveyId } = await context.params;
-  const survey = getSurveyRecordById(surveyId);
-  if (!survey) {
-    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
-  }
-
   const access = await hasSurveyAccess(surveyId);
   if (!access) {
     return NextResponse.json({ ok: false, message: "Forbidden." }, { status: 403 });
+  }
+
+  const survey = getSurveyRecordById(surveyId);
+  if (!survey) {
+    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
   }
 
   const options = readExportOptions(new URL(request.url));

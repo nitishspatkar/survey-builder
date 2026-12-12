@@ -184,6 +184,7 @@ function RunPanel({
   responses,
   selectedId,
   onSelect,
+  limitExportToListed = false,
 }: {
   survey: SurveyRecord;
   kind: RunKind;
@@ -191,6 +192,7 @@ function RunPanel({
   responses: SurveyResponseRecord[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  limitExportToListed?: boolean;
 }) {
   const included = responses.filter((response) => !response.excluded).length;
   const promptFor = (questionId: string | null) => {
@@ -225,7 +227,12 @@ function RunPanel({
             <div className="text-[26px] font-semibold tracking-[-0.02em]">{included}</div>
             <div className="text-[13px] text-gitter-muted">Included in export</div>
           </div>
-          <ExportDialog survey={survey} responses={responses} run={kind} />
+          <ExportDialog
+            survey={survey}
+            responses={responses}
+            run={kind}
+            limitToListed={limitExportToListed}
+          />
         </div>
       </div>
 
@@ -429,6 +436,7 @@ export function ResponsesWorkspace({
             responses={kind === "pilot" ? pilotResponses : liveResponses}
             selectedId={selectedId}
             onSelect={setSelectedId}
+            limitExportToListed={Boolean(lookup.trim())}
           />
         ))}
       </main>

@@ -6,7 +6,8 @@ export function getEffectiveAssignedSurveyIds(session: SessionPayload): string[]
     return [];
   }
   const live = findResearcherByEmail(session.email);
-  return live?.assignedSurveyIds ?? session.assignedSurveyIds;
+  // A removed collaborator must lose access immediately, even if the session cookie is still valid.
+  return live?.assignedSurveyIds ?? [];
 }
 
 export function sessionCanAccessSurvey(

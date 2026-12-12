@@ -90,6 +90,30 @@ function validateQuestionShape(question: SurveyQuestion): string | null {
   }
 }
 
+export function mergeSurveyDraftWithExisting(
+  draft: SurveyDraftInput,
+  existing: SurveyRecord,
+): SurveyDraftInput {
+  const previousById = new Map(existing.questions.map((question) => [question.id, question]));
+  return {
+    ...draft,
+    settings: {
+      ...(existing.settings ?? {}),
+      ...(draft.settings ?? {}),
+    },
+    questions: (draft.questions ?? []).map((question) => {
+      if (typeof question.required === "boolean") {
+        return question;
+      }
+      const previous = previousById.get(question.id);
+      return {
+        ...question,
+        required: previous?.required ?? false,
+      };
+    }),
+  };
+}
+
 export function validateSurveyDraft(draft: SurveyDraftInput): {
   ok: boolean;
   issues: SurveyDraftIssue[];

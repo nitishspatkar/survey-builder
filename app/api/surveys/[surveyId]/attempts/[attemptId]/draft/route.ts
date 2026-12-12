@@ -9,7 +9,8 @@ import {
   saveSurveyDraft,
 } from "@/lib/survey/drafts";
 import { structureKeyForQuestions } from "@/lib/survey/client-draft";
-import { listSurveyAttempts, touchSurveyAttempt } from "@/lib/survey/attempts";
+import { getSurveyAttempt, touchSurveyAttempt } from "@/lib/survey/attempts";
+import { authorizeAttemptRequest, readAttemptSecret } from "@/lib/survey/attempt-access";
 
 type DraftBody = {
   structureKey?: string;
@@ -23,26 +24,54 @@ type DraftBody = {
   sectionHistory?: number[];
   startedAt?: string | null;
   device?: "mobile" | "desktop";
+  attemptSecret?: string;
+  inviteToken?: string;
 };
 
 function findAttempt(surveyId: string, attemptId: string) {
-  return listSurveyAttempts(surveyId).find((item) => item.id === attemptId) ?? null;
+  return getSurveyAttempt(surveyId, attemptId);
+}
+
+async function authorizeDraft(
+  request: Request,
+  surveyId: string,
+  attemptId: string,
+  body?: DraftBody,
+) {
+  const survey = getSurveyRecordById(surveyId);
+  if (!survey) {
+    return { error: NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 }) };
+  }
+  const attempt = findAttempt(surveyId, attemptId);
+  if (!attempt) {
+    return { error: NextResponse.json({ ok: false, message: "Attempt not found." }, { status: 404 }) };
+  }
+  const allowed = await authorizeAttemptRequest({
+    request,
+    survey,
+    attempt,
+    secret: readAttemptSecret(request, body?.attemptSecret),
+    inviteToken: body?.inviteToken ?? new URL(request.url).searchParams.get("invite") ?? undefined,
+  });
+  if (!allowed.ok) {
+    return {
+      error: NextResponse.json({ ok: false, message: allowed.message }, { status: allowed.status }),
+    };
+  }
+  return { survey, attempt };
 }
 
 /** Load a durable in-progress draft (answers reconciled to the current survey). */
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ surveyId: string; attemptId: string }> },
 ) {
   const { surveyId, attemptId } = await context.params;
-  const survey = getSurveyRecordById(surveyId);
-  if (!survey) {
-    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
+  const authorized = await authorizeDraft(request, surveyId, attemptId);
+  if ("error" in authorized) {
+    return authorized.error;
   }
-  const attempt = findAttempt(surveyId, attemptId);
-  if (!attempt) {
-    return NextResponse.json({ ok: false, message: "Attempt not found." }, { status: 404 });
-  }
+  const { survey, attempt } = authorized;
   if (attempt.completedAt) {
     return NextResponse.json({ ok: true, draft: null, completed: true });
   }
@@ -80,20 +109,6 @@ export async function PUT(
   context: { params: Promise<{ surveyId: string; attemptId: string }> },
 ) {
   const { surveyId, attemptId } = await context.params;
-  const survey = getSurveyRecordById(surveyId);
-  if (!survey) {
-    return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
-  }
-  const attempt = findAttempt(surveyId, attemptId);
-  if (!attempt) {
-    return NextResponse.json({ ok: false, message: "Attempt not found." }, { status: 404 });
-  }
-  if (attempt.completedAt) {
-    return NextResponse.json(
-      { ok: false, message: "This attempt is already completed." },
-      { status: 409 },
-    );
-  }
 
   let body: DraftBody = {};
   try {
@@ -102,10 +117,22 @@ export async function PUT(
     return NextResponse.json({ ok: false, message: "Invalid request payload." }, { status: 400 });
   }
 
+  const authorized = await authorizeDraft(request, surveyId, attemptId, body);
+  if ("error" in authorized) {
+    return authorized.error;
+  }
+  const { survey, attempt } = authorized;
+  if (attempt.completedAt) {
+    return NextResponse.json(
+      { ok: false, message: "This attempt is already completed." },
+      { status: 409 },
+    );
+  }
+
   const questionIds = survey.questions.map((question) => question.id);
   const reconciled = reconcileDraftAnswers(body.answers ?? {}, questionIds);
   const mode: PresentationMode =
-    body.mode === "single" || body.mode === "section" ? body.mode : "all";
+    body.mode === "all" || body.mode === "single" ? body.mode : "section";
   const step = body.step === "review" ? "review" : "questions";
 
   const saved = saveSurveyDraft({
@@ -135,10 +162,14 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ surveyId: string; attemptId: string }> },
 ) {
   const { surveyId, attemptId } = await context.params;
+  const authorized = await authorizeDraft(request, surveyId, attemptId);
+  if ("error" in authorized) {
+    return authorized.error;
+  }
   deleteSurveyDraft(surveyId, attemptId);
   return NextResponse.json({ ok: true });
 }

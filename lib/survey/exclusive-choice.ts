@@ -14,10 +14,6 @@ export function looksLikeExclusiveNoneOption(option: string): boolean {
   );
 }
 
-export function findExclusiveNoneOptions(options: string[]): string[] {
-  return options.filter((option) => looksLikeExclusiveNoneOption(option));
-}
-
 /**
  * Apply a checkbox toggle with exclusive-none semantics.
  */

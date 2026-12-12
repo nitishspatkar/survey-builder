@@ -946,6 +946,7 @@ function LogicDrawer({
   onDefaultDestinationChange,
   onClose,
   onSave,
+  readOnly = false,
 }: {
   questionId: string;
   questions: SurveyQuestion[];
@@ -956,6 +957,7 @@ function LogicDrawer({
   onDefaultDestinationChange: (destination: BranchDestination | undefined) => void;
   onClose: () => void;
   onSave: () => void;
+  readOnly?: boolean;
 }) {
   const question = questions.find((item) => item.id === questionId);
   const sourceIndex = questions.findIndex((item) => item.id === questionId);
@@ -1000,7 +1002,16 @@ function LogicDrawer({
           </p>
         </div>
 
-        <div className="flex flex-1 flex-col gap-4 overflow-auto px-7 py-6">
+        {readOnly ? (
+          <p className="m-0 border-b border-[#d7e3ff] bg-[#f3f7ff] px-7 py-2.5 text-sm text-gitter-blue-hover">
+            This survey is published. Close it before changing logic.
+          </p>
+        ) : null}
+        <div
+          className={`flex flex-1 flex-col gap-4 overflow-auto px-7 py-6 ${
+            readOnly ? "pointer-events-none opacity-70" : ""
+          }`}
+        >
           {rules.map((rule, ruleIndex) => (
             <div
               key={rule.id}
@@ -1350,13 +1361,15 @@ function LogicDrawer({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={onSave}
-            className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white"
-          >
-            Save logic
-          </button>
+          {readOnly ? null : (
+            <button
+              type="button"
+              onClick={onSave}
+              className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white"
+            >
+              Save logic
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -1698,6 +1711,10 @@ export function SurveyBuilder({
   };
 
   const saveLogic = () => {
+    if (structureLocked) {
+      setLogicQuestionId(null);
+      return;
+    }
     if (!logicQuestionId) {
       return;
     }
@@ -2992,7 +3009,6 @@ export function SurveyBuilder({
                       type="button"
                       onClick={() => {
                         if (!assertReadyToCollect("pilot")) return;
-                        setStatus("pilot");
                         void saveSurvey({ status: "pilot" });
                       }}
                       className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover"
@@ -3003,7 +3019,6 @@ export function SurveyBuilder({
                       type="button"
                       onClick={() => {
                         if (!assertReadyToCollect("open")) return;
-                        setStatus("open");
                         void saveSurvey({ status: "open" });
                       }}
                       className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
@@ -3018,7 +3033,6 @@ export function SurveyBuilder({
                       type="button"
                       onClick={() => {
                         if (!assertReadyToCollect("open")) return;
-                        setStatus("open");
                         void saveSurvey({ status: "open" });
                       }}
                       className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
@@ -3028,7 +3042,6 @@ export function SurveyBuilder({
                     <button
                       type="button"
                       onClick={() => {
-                        setStatus("closed");
                         void saveSurvey({ status: "closed" });
                       }}
                       className="h-[42px] rounded-[10px] border border-[#dbe1ea] bg-white px-5 text-[14.5px] font-medium text-gitter-ink-soft hover:bg-[#f1f5f9]"
@@ -3041,7 +3054,6 @@ export function SurveyBuilder({
                   <button
                     type="button"
                     onClick={() => {
-                      setStatus("closed");
                       void saveSurvey({ status: "closed" });
                     }}
                     className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
@@ -3055,7 +3067,6 @@ export function SurveyBuilder({
                       type="button"
                       onClick={() => {
                         if (!assertReadyToCollect("pilot")) return;
-                        setStatus("pilot");
                         void saveSurvey({ status: "pilot" });
                       }}
                       className="h-[42px] rounded-[10px] bg-gitter-blue px-5 text-[14.5px] font-medium text-white hover:bg-gitter-blue-hover"
@@ -3066,7 +3077,6 @@ export function SurveyBuilder({
                       type="button"
                       onClick={() => {
                         if (!assertReadyToCollect("open")) return;
-                        setStatus("open");
                         void saveSurvey({ status: "open" });
                       }}
                       className="h-[42px] rounded-[10px] bg-gitter-ink px-5 text-[14.5px] font-medium text-white"
@@ -3265,6 +3275,7 @@ export function SurveyBuilder({
           onDefaultDestinationChange={setLogicDefaultDestination}
           onClose={() => setLogicQuestionId(null)}
           onSave={saveLogic}
+          readOnly={structureLocked}
         />
       ) : null}
     </div>

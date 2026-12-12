@@ -15,9 +15,17 @@ import {
 import { duplicateSurveyRecord } from "@/lib/survey/create-survey";
 import { resolvePublicSlugUpdate } from "@/lib/survey/public-link";
 import {
+  mergeSurveyDraftWithExisting,
   validateSurveyDraft,
   type SurveyDraftInput,
 } from "@/lib/survey/survey-draft";
+import { surveyContactIssues } from "@/lib/survey/settings";
+import { getResearcherSession } from "@/lib/auth/session";
+import {
+  assignSurveyToCollaborator,
+  listCollaborators,
+  unassignSurveyFromCollaborator,
+} from "@/lib/auth/researcher-directory";
 
 export async function GET(
   _request: Request,
@@ -69,7 +77,24 @@ export async function PUT(
     );
   }
 
-  const validation = validateSurveyDraft(payload);
+  if (payload.settings && "contacts" in payload.settings) {
+    const contactIssues = surveyContactIssues(payload.settings.contacts ?? []);
+    if (contactIssues.length > 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message: contactIssues[0]?.message ?? "Contact details are incomplete.",
+          issues: contactIssues.map((issue) => ({
+            severity: "error" as const,
+            message: issue.message,
+          })),
+        },
+        { status: 400 },
+      );
+    }
+  }
+
+  const validation = validateSurveyDraft(mergeSurveyDraftWithExisting(payload, existing));
   if (!validation.ok || !validation.survey) {
     return NextResponse.json(
       {
@@ -158,6 +183,11 @@ export async function DELETE(
   deleteSurveyDraftsForSurvey(surveyId);
   deletePilotInvitesForSurvey(surveyId);
   deleteSurveyUploads(surveyId);
+  for (const collaborator of listCollaborators()) {
+    if (collaborator.assignedSurveyIds.includes(surveyId)) {
+      unassignSurveyFromCollaborator(collaborator.email, surveyId);
+    }
+  }
   return NextResponse.json({ ok: true });
 }
 
@@ -194,5 +224,9 @@ export async function POST(
   }
 
   const survey = duplicateSurveyRecord(existing);
+  const session = await getResearcherSession();
+  if (session?.role === "collaborator") {
+    assignSurveyToCollaborator(session.email, survey.id);
+  }
   return NextResponse.json({ ok: true, survey }, { status: 201 });
 }
