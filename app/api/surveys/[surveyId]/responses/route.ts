@@ -4,8 +4,8 @@ import { hasSurveyAccess } from "@/lib/auth/authorization";
 import type { PresentationMode } from "@/lib/survey/catalog";
 import { completeSurveyAttempt, getSurveyAttempt } from "@/lib/survey/attempts";
 import {
+  findLiveResponseBySubmitToken,
   hashBrowserSubmitToken,
-  isBrowserSubmitTokenUsed,
 } from "@/lib/survey/browser-submit";
 import { getSurveyRecordById } from "@/lib/survey/catalog-store";
 import {
@@ -91,6 +91,58 @@ export async function POST(
         ? "invite"
         : "live";
 
+  const finishExistingSubmit = (responseId: string, submittedAt: string) => {
+    if (
+      attempt &&
+      attemptSecretMatches(attempt, payload.attemptSecret) &&
+      Boolean(attempt.staffTest) === (run === "staff")
+    ) {
+      completeSurveyAttempt({
+        surveyId: survey.id,
+        attemptId: attempt.id,
+        responseId,
+      });
+      if (attempt.pilotInviteId) {
+        markPilotInviteCompleted({
+          surveyId: survey.id,
+          inviteId: attempt.pilotInviteId,
+          responseId,
+        });
+      }
+    }
+    return NextResponse.json({
+      ok: true,
+      responseId,
+      submittedAt,
+      preview: false,
+      alreadySubmitted: true,
+      storageProvider: getConfiguredStorageProviderName(),
+      message: "Response accepted.",
+    });
+  };
+
+  if (!preview && run === "live") {
+    const submitToken = payload.submitToken?.trim() ?? "";
+    if (submitToken) {
+      const existing = await findLiveResponseBySubmitToken(surveyId, submitToken);
+      if (existing) {
+        return finishExistingSubmit(existing.id, existing.submittedAt);
+      }
+    }
+  }
+
+  if (!preview && run === "invite" && invite?.completedAt && attempt) {
+    if (
+      attemptSecretMatches(attempt, payload.attemptSecret) &&
+      (attempt.completedAt || invite.responseId)
+    ) {
+      return finishExistingSubmit(
+        attempt.responseId || invite.responseId || randomUUID(),
+        attempt.completedAt || invite.completedAt,
+      );
+    }
+  }
+
   if (!preview) {
     const access = evaluateParticipantAccess({
       status: normalized.status,
@@ -127,15 +179,6 @@ export async function POST(
         return NextResponse.json(
           { ok: false, message: "This browser could not confirm the submission." },
           { status: 400 },
-        );
-      }
-      if (await isBrowserSubmitTokenUsed(surveyId, submitToken)) {
-        return NextResponse.json(
-          {
-            ok: false,
-            message: "You have already submitted this survey on this browser.",
-          },
-          { status: 409 },
         );
       }
     }
@@ -204,16 +247,9 @@ export async function POST(
     const persistResponse = async () => {
       if (!preview && run === "live") {
         const submitToken = payload.submitToken?.trim() ?? "";
-        if (await isBrowserSubmitTokenUsed(surveyId, submitToken)) {
-          return {
-            error: NextResponse.json(
-              {
-                ok: false,
-                message: "You have already submitted this survey on this browser.",
-              },
-              { status: 409 },
-            ),
-          };
+        const existing = await findLiveResponseBySubmitToken(surveyId, submitToken);
+        if (existing) {
+          return { existing };
         }
         const liveAccess = evaluateSurveyAccess({
           status: normalized.status,
@@ -256,6 +292,9 @@ export async function POST(
         : await persistResponse();
     if ("error" in outcome) {
       return outcome.error;
+    }
+    if ("existing" in outcome && outcome.existing) {
+      return finishExistingSubmit(outcome.existing.id, outcome.existing.submittedAt);
     }
     const persisted = outcome.persisted ?? null;
     const responseId = persisted?.id ?? randomUUID();

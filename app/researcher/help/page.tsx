@@ -39,6 +39,12 @@ export default async function ResearcherHelpPage() {
           >
             Surveys
           </Link>
+          <Link
+            href="/researcher/account"
+            className="rounded-lg px-2 py-1.5 text-gitter-muted no-underline hover:bg-[#eef2f7]"
+          >
+            Password
+          </Link>
           <form action={logoutResearcher}>
             <button
               type="submit"
@@ -111,6 +117,10 @@ export default async function ResearcherHelpPage() {
               saved survey for a paper appendix. Save first if you have unsaved edits.
             </li>
             <li>Use ··· to duplicate or delete a survey. Deleting also removes its responses.</li>
+            <li>
+              Use <b>Password</b> in the header to change the password for the account you are
+              signed in with.
+            </li>
           </ul>
           <GuideFigure
             src="/guide/guide-dashboard.png"
@@ -172,8 +182,10 @@ export default async function ResearcherHelpPage() {
               <code className="rounded bg-[#f1f5f9] px-1">/s/ai-pilot</code>).
             </li>
             <li>
-              Optional live settings: open/close dates and access password. The password is
-              checked on the server and is not shown on the participant page.
+              Optional live settings: open/close dates and access password. After publish, the
+              live welcome page shows approximate time and those dates below the introduction.
+              The close date stays open through that day, and you can change it later and save.
+              The password is checked on the server and is not shown on the participant page.
             </li>
             <li>
               <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
@@ -240,9 +252,12 @@ export default async function ResearcherHelpPage() {
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
               During pilot they open a personal invite link. After publish they use the public
-              link. They agree to consent, then answer. Start stays inactive until consent is
-              checked. Progress is saved for up to 90 days so they can return later on the same
-              browser.
+              link. They agree to consent, then answer. The live welcome page shows approximate
+              time and any saved open or close date below the introduction. Before the open date
+              or after the close date, the page shows a readable date. Start stays inactive
+              until consent is checked. Progress is saved for up to 90 days so they can return
+              later on the same browser. If a live or pilot submit was saved but the browser
+              missed the success reply, a retry shows the thank-you page.
             </li>
             <li>
               If you change the survey while someone has a draft, matching answers are restored

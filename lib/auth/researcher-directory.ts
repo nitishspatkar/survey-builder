@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
 import {
   getCollaboratorFromAppState,
+  getSuperAdminPasswordHashFromAppState,
   listCollaboratorsFromAppState,
   removeCollaboratorFromAppState,
   resetAppStateForTests,
+  setSuperAdminPasswordHashInAppState,
   upsertCollaboratorInAppState,
 } from "@/lib/app-state/runtime";
 import { getCollaboratorEnvStatus } from "./collaborator-env";
@@ -63,13 +65,65 @@ export function getResearcherDirectoryStatus(): {
 
 function getSuperAdminRecord(): ResearcherRecord {
   const superAdmin = getSuperAdminBootstrapConfig();
+  const storedHash = getSuperAdminPasswordHashFromAppState();
   return {
     email: superAdmin.email,
     displayName: superAdmin.displayName,
     role: "super_admin",
-    passwordHash: superAdmin.passwordHash,
+    passwordHash:
+      storedHash && isValidPasswordHashFormat(storedHash)
+        ? storedHash
+        : superAdmin.passwordHash,
     assignedSurveyIds: [],
   };
+}
+
+export const RESEARCHER_PASSWORD_MIN_LENGTH = 8;
+
+export function changeResearcherPassword(input: {
+  email: string;
+  currentPassword: string;
+  newPassword: string;
+}): { ok: true } | { ok: false; message: string } {
+  const email = normalizeEmail(input.email);
+  const currentPassword = input.currentPassword;
+  const newPassword = input.newPassword;
+  if (!currentPassword || !newPassword) {
+    return { ok: false, message: "Enter the current password and a new password." };
+  }
+  if (newPassword.length < RESEARCHER_PASSWORD_MIN_LENGTH) {
+    return {
+      ok: false,
+      message: `Use at least ${RESEARCHER_PASSWORD_MIN_LENGTH} characters for the new password.`,
+    };
+  }
+  if (newPassword === currentPassword) {
+    return { ok: false, message: "Choose a new password that is different from the current one." };
+  }
+
+  const researcher = findResearcherByEmail(email);
+  if (!researcher || !researcher.passwordHash) {
+    return { ok: false, message: "The current password is not correct." };
+  }
+  if (!verifyPasswordHash(currentPassword, researcher.passwordHash)) {
+    return { ok: false, message: "The current password is not correct." };
+  }
+
+  const passwordHash = createPasswordHash(newPassword);
+  if (researcher.role === "super_admin") {
+    setSuperAdminPasswordHashInAppState(passwordHash);
+    return { ok: true };
+  }
+
+  const collaborator = getCollaboratorFromAppState(email);
+  if (!collaborator) {
+    return { ok: false, message: "The current password is not correct." };
+  }
+  upsertCollaboratorInAppState({
+    ...collaborator,
+    passwordHash,
+  });
+  return { ok: true };
 }
 
 export function getResearcherDirectory(): ResearcherRecord[] {

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_GDPR_NOTICE,
   evaluateSurveyAccess,
+  formatSurveyDate,
+  welcomeScheduleDisplay,
   gdprNoticeParagraphs,
   isSurveyContactEmail,
   normalizeSurveyContacts,
@@ -123,9 +125,27 @@ test("evaluateSurveyAccess blocks draft, closed, dates, and limits", () => {
       status: "open",
       settings,
       responseCount: 0,
+      today: "2026-11-20",
+    }).message,
+    "This survey opens on 1 December 2026.",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 0,
       today: "2026-12-25",
     }).reason,
     "after_close",
+  );
+  assert.equal(
+    evaluateSurveyAccess({
+      status: "open",
+      settings,
+      responseCount: 0,
+      today: "2026-12-25",
+    }).message,
+    "This survey closed on 20 December 2026.",
   );
   assert.equal(
     evaluateSurveyAccess({
@@ -174,6 +194,25 @@ test("validateSurveyDraft persists settings on save payload", () => {
   assert.equal(result.survey?.settings?.gdprNotice, "Saved GDPR notice for this study.");
   assert.equal(result.survey?.settings?.accessPassword, "secret");
   assert.equal(result.survey?.settings?.defaultMode, "section");
+});
+
+test("welcome schedule uses readable live dates and stays off during pilot", () => {
+  assert.equal(formatSurveyDate("2026-03-20"), "20 March 2026");
+  assert.equal(formatSurveyDate("not-a-date"), null);
+  assert.deepEqual(welcomeScheduleDisplay("open", "2026-03-01", "2026-03-20"), {
+    label: "Open from:",
+    value: "1 March 2026 until 20 March 2026",
+  });
+  assert.deepEqual(welcomeScheduleDisplay("open", "", "2026-03-20"), {
+    label: "Open until:",
+    value: "20 March 2026",
+  });
+  assert.deepEqual(welcomeScheduleDisplay("open", "2026-03-01", ""), {
+    label: "Open from:",
+    value: "1 March 2026",
+  });
+  assert.equal(welcomeScheduleDisplay("pilot", "2026-03-01", "2026-03-20"), null);
+  assert.equal(welcomeScheduleDisplay("draft", "", "2026-03-20"), null);
 });
 
 test("duplicateSurveyRecord creates draft copy with new id", () => {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomBytes, scryptSync } from "node:crypto";
 import {
   authenticateResearcher,
+  changeResearcherPassword,
   listCollaborators,
   removeCollaborator,
   resetCollaboratorStoreForTests,
@@ -83,5 +84,54 @@ test("sessionCanAccessSurvey uses live collaborator assignments", () => {
     assignedSurveyIds: ["demo-survey", "survey-2"],
   });
   assert.equal(sessionCanAccessSurvey(session, "survey-2"), true);
+  clearAuthEnv();
+});
+
+test("signed-in researchers can change their own password", () => {
+  setAuthEnv();
+  upsertCollaborator({
+    email: "collab@example.org",
+    displayName: "Collab User",
+    password: "collab-password",
+    assignedSurveyIds: ["demo-survey"],
+  });
+
+  assert.equal(
+    changeResearcherPassword({
+      email: "collab@example.org",
+      currentPassword: "wrong-password",
+      newPassword: "new-collab-password",
+    }).ok,
+    false,
+  );
+  assert.equal(
+    changeResearcherPassword({
+      email: "collab@example.org",
+      currentPassword: "collab-password",
+      newPassword: "short",
+    }).ok,
+    false,
+  );
+  assert.equal(
+    changeResearcherPassword({
+      email: "collab@example.org",
+      currentPassword: "collab-password",
+      newPassword: "new-collab-password",
+    }).ok,
+    true,
+  );
+  assert.equal(authenticateResearcher("collab@example.org", "collab-password"), null);
+  assert.ok(authenticateResearcher("collab@example.org", "new-collab-password"));
+
+  assert.equal(
+    changeResearcherPassword({
+      email: "owner@example.org",
+      currentPassword: "owner-password",
+      newPassword: "new-owner-password",
+    }).ok,
+    true,
+  );
+  assert.equal(authenticateResearcher("owner@example.org", "owner-password"), null);
+  assert.ok(authenticateResearcher("owner@example.org", "new-owner-password"));
   clearAuthEnv();
 });

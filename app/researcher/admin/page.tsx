@@ -33,6 +33,9 @@ export default async function ResearcherAdminPage() {
             <Link href="/researcher/dashboard" className="text-blue-700 underline">
               Back to dashboard
             </Link>
+            <Link href="/researcher/account" className="text-blue-700 underline">
+              Password
+            </Link>
             <ResearcherHelpLink className="text-blue-700 underline" />
           </div>
         </section>

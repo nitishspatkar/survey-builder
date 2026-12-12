@@ -300,10 +300,12 @@ export function SurveyRunner({
         }
         if (payload.completed) {
           clearSurveyClientDraft(storageId);
-          if (!staffTest && survey.status === "open") {
-            writeBrowserSubmitted(survey.id);
-            setBrowserAlreadySubmitted(true);
-            setStep("closed");
+          if (!staffTest) {
+            if (survey.status === "open") {
+              writeBrowserSubmitted(survey.id);
+            }
+            setWelcomeBackOpen(false);
+            setStep("done");
           }
           return;
         }
@@ -321,6 +323,8 @@ export function SurveyRunner({
 
     return () => {
       cancelled = true;
+      // Strict Mode remounts this effect; allow the second run to restore.
+      draftHydratedRef.current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per survey open
   }, [preview, access.accepting, needsPassword, survey.id, storageId, staffTest, survey.status, structureKey, inviteToken]);
@@ -959,7 +963,9 @@ export function SurveyRunner({
         }),
       });
       const payload = (await response.json()) as { ok?: boolean; message?: string };
-      if (!response.ok || !payload.ok) {
+      const alreadySaved =
+        !staffTest && !payload.ok && /already submitted/i.test(payload.message ?? "");
+      if ((!response.ok || !payload.ok) && !alreadySaved) {
         setSubmitMessage(payload.message ?? "Submission failed.");
       } else {
         clearSurveyClientDraft(storageId);

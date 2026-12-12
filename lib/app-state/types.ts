@@ -18,6 +18,8 @@ export type AppStateSnapshot = {
   version: 1;
   surveys: SurveyRecord[];
   collaborators: PersistedCollaborator[];
+  /** Optional UI-set super-admin password hash. Empty means use the server bootstrap password. */
+  superAdminPasswordHash?: string;
   updatedAt: string;
 };
 

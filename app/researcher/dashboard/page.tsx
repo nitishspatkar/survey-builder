@@ -67,6 +67,12 @@ export default async function ResearcherDashboardPage({
           </span>
           <span>{session.displayName}</span>
           <ResearcherHelpLink />
+          <Link
+            href="/researcher/account"
+            className="rounded-lg px-2 py-1.5 text-gitter-muted no-underline hover:bg-[#eef2f7]"
+          >
+            Password
+          </Link>
           {session.role === "super_admin" ? (
             <Link
               href="/researcher/admin"

@@ -6,9 +6,11 @@ import path from "node:path";
 import { createFileAppStateProvider } from "../../lib/app-state/file-provider";
 import {
   getSurveyFromAppState,
+  getSuperAdminPasswordHashFromAppState,
   listCollaboratorsFromAppState,
   listSurveysFromAppState,
   resetAppStateForTests,
+  setSuperAdminPasswordHashInAppState,
   upsertCollaboratorInAppState,
   upsertSurveyInAppState,
 } from "../../lib/app-state/runtime";
@@ -79,6 +81,15 @@ test("file app-state provider persists surveys and collaborators across resets",
     assert.equal(getSurveyFromAppState("demo-survey")?.title, "Persisted Pilot Survey");
     assert.ok(
       listCollaboratorsFromAppState().some((item) => item.email === "persist@example.org"),
+    );
+
+    setSuperAdminPasswordHashInAppState(
+      "scrypt$dGVzdA==$dGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaA==",
+    );
+    resetAppStateForTests(createFileAppStateProvider(filePath));
+    assert.equal(
+      getSuperAdminPasswordHashFromAppState(),
+      "scrypt$dGVzdA==$dGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaHRlc3RoYXNodGVzdGhhc2h0ZXN0aGFzaA==",
     );
   } finally {
     resetAppStateForTests();

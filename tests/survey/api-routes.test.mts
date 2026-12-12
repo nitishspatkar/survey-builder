@@ -14,7 +14,10 @@ import {
 } from "../../lib/survey/attempts";
 import { resetDraftsForTests, saveSurveyDraft, getSurveyDraft } from "../../lib/survey/drafts";
 import { requestHasAccessPassword } from "../../lib/survey/access-password";
-import { isBrowserSubmitTokenUsed } from "../../lib/survey/browser-submit";
+import {
+  findLiveResponseBySubmitToken,
+  isBrowserSubmitTokenUsed,
+} from "../../lib/survey/browser-submit";
 import { createSurveyResponse } from "../../lib/survey/responses";
 import { resetResponseStorageProviderCache } from "../../lib/survey/storage";
 import {
@@ -105,6 +108,8 @@ test("a live browser token cannot submit twice", async () => {
   });
   assert.equal(await isBrowserSubmitTokenUsed("demo-survey", "same-browser"), true);
   assert.equal(await isBrowserSubmitTokenUsed("demo-survey", "other-browser"), false);
+  const existing = await findLiveResponseBySubmitToken("demo-survey", "same-browser");
+  assert.equal(existing?.answers.q1_role, "Researcher");
 });
 
 test("survey save without settings keeps the stored privacy and GDPR text", () => {

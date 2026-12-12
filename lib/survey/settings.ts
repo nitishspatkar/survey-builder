@@ -206,6 +206,52 @@ export type AccessGateReason =
   | "limit_reached"
   | null;
 
+const SURVEY_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** Readable survey date for participants, for example “20 March 2026”. */
+export function formatSurveyDate(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return `${day} ${SURVEY_MONTHS[month - 1]} ${year}`;
+}
+
+/**
+ * Live welcome schedule. Dates apply after publish only.
+ * The close date is inclusive: the survey stays open through that day.
+ */
+export function welcomeScheduleDisplay(
+  status: string,
+  openDate: string,
+  closeDate: string,
+): { label: string; value: string } | null {
+  if (status !== "open") return null;
+  const opens = formatSurveyDate(openDate);
+  const closes = formatSurveyDate(closeDate);
+  if (opens && closes) {
+    return { label: "Open from:", value: `${opens} until ${closes}` };
+  }
+  if (closes) return { label: "Open until:", value: closes };
+  if (opens) return { label: "Open from:", value: opens };
+  return null;
+}
+
 export function evaluateSurveyAccess(input: {
   status: SurveyStatus;
   settings: SurveySettings;
@@ -232,17 +278,19 @@ export function evaluateSurveyAccess(input: {
     return { accepting: true, reason: null, message: "" };
   }
   if (input.settings.openDate && input.settings.openDate > today) {
+    const opens = formatSurveyDate(input.settings.openDate) ?? input.settings.openDate;
     return {
       accepting: false,
       reason: "before_open",
-      message: `This survey opens on ${input.settings.openDate}.`,
+      message: `This survey opens on ${opens}.`,
     };
   }
   if (input.settings.closeDate && input.settings.closeDate < today) {
+    const closes = formatSurveyDate(input.settings.closeDate) ?? input.settings.closeDate;
     return {
       accepting: false,
       reason: "after_close",
-      message: `This survey closed on ${input.settings.closeDate}.`,
+      message: `This survey closed on ${closes}.`,
     };
   }
   const limit = Number(input.settings.responseLimit);

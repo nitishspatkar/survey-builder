@@ -13,6 +13,7 @@ import type {
 type RuntimeState = {
   surveys: Map<string, SurveyRecord>;
   collaborators: Map<string, PersistedCollaborator>;
+  superAdminPasswordHash: string;
   loaded: boolean;
 };
 
@@ -27,6 +28,7 @@ function getRuntime(): RuntimeState {
     globalState[RUNTIME_KEY] = {
       surveys: new Map(),
       collaborators: new Map(),
+      superAdminPasswordHash: "",
       loaded: false,
     };
   }
@@ -56,6 +58,7 @@ function getProvider(): AppStateProvider {
 function seedRuntime(runtime: RuntimeState): void {
   runtime.surveys.clear();
   runtime.collaborators.clear();
+  runtime.superAdminPasswordHash = "";
 
   // Do not auto-insert demo-survey. Only optional SURVEYS_JSON env bootstrap.
   // Surveys created in the UI persist via the file provider / data volume.
@@ -84,6 +87,10 @@ function hydrateFromSnapshot(
 ): void {
   runtime.surveys.clear();
   runtime.collaborators.clear();
+  runtime.superAdminPasswordHash =
+    typeof snapshot.superAdminPasswordHash === "string"
+      ? snapshot.superAdminPasswordHash.trim()
+      : "";
   for (const survey of snapshot.surveys) {
     if (survey?.id) {
       runtime.surveys.set(survey.id, structuredClone(survey));
@@ -112,6 +119,9 @@ function writeSnapshot(runtime: RuntimeState): void {
       ...collaborator,
       assignedSurveyIds: [...collaborator.assignedSurveyIds],
     })),
+    ...(runtime.superAdminPasswordHash
+      ? { superAdminPasswordHash: runtime.superAdminPasswordHash }
+      : {}),
     updatedAt: new Date().toISOString(),
   };
   getProvider().save(snapshot);
@@ -213,6 +223,16 @@ export function upsertCollaboratorInAppState(
     ...next,
     assignedSurveyIds: [...next.assignedSurveyIds],
   };
+}
+
+export function getSuperAdminPasswordHashFromAppState(): string {
+  return ensureLoaded().superAdminPasswordHash;
+}
+
+export function setSuperAdminPasswordHashInAppState(passwordHash: string): void {
+  const runtime = ensureLoaded();
+  runtime.superAdminPasswordHash = passwordHash.trim();
+  persistAppState();
 }
 
 export function removeCollaboratorFromAppState(email: string): boolean {

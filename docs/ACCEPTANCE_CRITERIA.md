@@ -5,6 +5,7 @@ This is the product checklist for Survey Builder. Use it when reviewing or chang
 ## Researcher access
 
 - Researchers sign in with their own account. There is no public researcher registration.
+- A signed-in researcher can change their own password from Account. The next sign-in uses the new password.
 - Super-admin can open every survey and the Admin page.
 - A collaborator assigned to a survey has full access to that survey: edit, publish, responses, export, and instrument PDF.
 - Removing a collaborator ends their access immediately, including an already signed-in session.
@@ -27,11 +28,14 @@ This is the product checklist for Survey Builder. Use it when reviewing or chang
 - Admin and collaborators use Staff test on the real survey page. Staff tests are stored but excluded from Pilot and Live panels, stats, and export.
 - Published surveys offer Staff test for researcher checks. The public participant link is for the live study.
 - After publish, the same browser is asked not to submit twice.
+- If a live or pilot submit was saved but the browser missed the success reply, a retry shows the thank-you page.
 - Optional live controls: open/close dates and an access password. The password is checked on the server. It is not sent to the participant page.
+- After publish, saved open and close dates stay editable. Changing the close date and saving updates the live survey.
 
 ## Participant run
 
 - Start survey stays inactive until consent is checked.
+- On the live welcome page, approximate time and any saved open/close dates sit below the introduction, with space between the introduction, the time line, and the date line. Pilot welcome does not show those dates. The close date stays open through that day. A later saved close date is the date shown.
 - Participants answer one section at a time. Back and Next sit under the current section. The page does not scroll into empty space below those buttons.
 - Section progress is shown. A second progress bar is not added.
 - Required questions must be answered. A required file upload needs at least one uploaded file.
@@ -40,6 +44,7 @@ This is the product checklist for Survey Builder. Use it when reviewing or chang
 - Progress is saved for up to 90 days. A returning participant can continue. A password gate does not discard that saved progress.
 - Preview does not save progress or responses. Preview uploads require a signed-in researcher with access to the survey.
 - Draft and closed surveys do not expose the questionnaire to participants.
+- Before the open date or after the close date, the participant page uses a readable date, for example `20 March 2026`.
 
 ## Responses and data requests
 
