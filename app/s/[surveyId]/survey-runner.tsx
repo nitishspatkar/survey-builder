@@ -1002,9 +1002,10 @@ export function SurveyRunner({
     }
     return true;
   };
-  const answeredCount = visibleQuestions.filter((question) =>
+  const answeredCount = survey.questions.filter((question) =>
     hasAnswerValue(answers[question.id]),
   ).length;
+  const overallQuestionTotal = survey.questions.length;
 
   // Furthest question the participant has reached (ids only — never answers).
   const progressQuestionId: string | null = (() => {
@@ -1049,10 +1050,17 @@ export function SurveyRunner({
       : activeMode === "single" && step === "review"
         ? Math.max(0, visibleQuestions.length - 1)
         : 0;
-  const sectionQuestionTotal = pathCurrentSection?.questions.length ?? 0;
+  const fullSectionGroups = useMemo(
+    () => groupQuestionsBySection(survey.questions, survey.sections, survey.layout),
+    [survey.questions, survey.sections, survey.layout],
+  );
+  const currentSectionKey = pathCurrentSection?.key ?? currentSection?.key;
+  const authoredCurrentSection =
+    fullSectionGroups.find((group) => group.key === currentSectionKey) ?? pathCurrentSection;
+  const sectionQuestionTotal = authoredCurrentSection?.questions.length ?? 0;
   const sectionReveal = resolveSectionRevealMode(
-    pathCurrentSection && !pathCurrentSection.key.startsWith("q:")
-      ? survey.sections?.find((item) => item.id === pathCurrentSection.key)
+    currentSectionKey && !currentSectionKey.startsWith("q:")
+      ? survey.sections?.find((item) => item.id === currentSectionKey)
       : undefined,
     survey.settings,
   );
@@ -1060,10 +1068,11 @@ export function SurveyRunner({
     1,
     Math.min(currentSection?.questions.length ?? 1, Math.max(sectionQuestionTotal, 1)),
   );
+  const sectionTotal = Math.max(fullSectionGroups.length, pathSectionGroups.length, 1);
   const progressPct =
-    visibleQuestions.length === 0
+    overallQuestionTotal === 0
       ? 0
-      : Math.round((answeredCount / visibleQuestions.length) * 100);
+      : Math.round((answeredCount / overallQuestionTotal) * 100);
 
   const sectionTitleFor = (question: SurveyQuestion): string | undefined => {
     let sectionId = question.sectionId;
@@ -1395,18 +1404,18 @@ export function SurveyRunner({
                       <div className="truncate font-medium text-gitter-ink">
                         {step === "review"
                           ? "Ready to submit"
-                          : `Section ${sectionIndex + 1} of ${Math.max(pathSectionGroups.length, 1)}${
+                          : `Section ${sectionIndex + 1} of ${sectionTotal}${
                               currentSection?.title ? ` · ${currentSection.title}` : ""
                             }`}
                       </div>
                       <div className="mt-0.5">
                         {step === "review"
-                          ? `${answeredCount} of ${visibleQuestions.length} questions answered`
+                          ? `${answeredCount} of ${overallQuestionTotal} questions answered`
                           : sectionReveal === "progressive"
-                            ? `Question ${sectionQuestionIndex} of ${Math.max(sectionQuestionTotal, 1)} in this section · ${answeredCount} of ${visibleQuestions.length} answered`
+                            ? `Question ${sectionQuestionIndex} of ${Math.max(sectionQuestionTotal, 1)} in this section · ${answeredCount} of ${overallQuestionTotal} answered`
                             : `${Math.max(sectionQuestionTotal, 1)} question${
                                 sectionQuestionTotal === 1 ? "" : "s"
-                              } in this section · ${answeredCount} of ${visibleQuestions.length} answered`}
+                              } in this section · ${answeredCount} of ${overallQuestionTotal} answered`}
                       </div>
                     </div>
                     <span className="shrink-0 font-medium text-gitter-ink">{progressPct}%</span>
