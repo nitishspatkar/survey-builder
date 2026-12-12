@@ -198,6 +198,8 @@ export function EditCanvas({
   const outlineResizeRef = useRef<{ startX: number; startWidth: number } | null>(
     null,
   );
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const pendingScrollQuestionIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     setOutlineWidth(readStoredOutlineWidth());
@@ -315,6 +317,30 @@ export function EditCanvas({
       break;
     }
   }, [openQuestionId, layout]);
+
+  useEffect(() => {
+    const questionId = pendingScrollQuestionIdRef.current;
+    if (!questionId || openQuestionId !== questionId) {
+      return;
+    }
+    if (!scrollCanvasToQuestion(questionId)) {
+      return;
+    }
+    pendingScrollQuestionIdRef.current = null;
+  }, [openQuestionId, collapsedSectionIds, layout]);
+
+  const scrollCanvasToQuestion = (questionId: string) => {
+    const canvas = canvasRef.current;
+    const node = document.getElementById(`editor-question-${questionId}`);
+    if (!canvas || !node) {
+      return false;
+    }
+    const canvasRect = canvas.getBoundingClientRect();
+    const nodeRect = node.getBoundingClientRect();
+    const nextTop = canvas.scrollTop + (nodeRect.top - canvasRect.top) - 16;
+    canvas.scrollTo({ top: Math.max(0, nextTop), behavior: "smooth" });
+    return true;
+  };
 
   const toggleSectionCollapsed = (sectionId: string) => {
     setCollapsedSectionIds((prev) => {
@@ -607,7 +633,18 @@ export function EditCanvas({
               <button
                 key={`outline-q-${item.id}`}
                 type="button"
-                onClick={() => onOpenQuestionIdChange(item.id)}
+                onClick={() => {
+                  pendingScrollQuestionIdRef.current = item.id;
+                  onOpenQuestionIdChange(item.id);
+                  window.requestAnimationFrame(() => {
+                    if (pendingScrollQuestionIdRef.current !== item.id) {
+                      return;
+                    }
+                    if (scrollCanvasToQuestion(item.id)) {
+                      pendingScrollQuestionIdRef.current = null;
+                    }
+                  });
+                }}
                 className={`flex items-baseline gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13.5px] text-gitter-ink-soft hover:bg-[#f1f5f9] ${
                   openQuestionId === item.id ? "bg-[#f1f5f9]" : "bg-transparent"
                 }`}
@@ -656,6 +693,7 @@ export function EditCanvas({
       </aside>
 
       <div
+        ref={canvasRef}
         className={`flex-1 overflow-auto bg-gitter-canvas px-8 py-10 pb-40 ${
           outlineResizing ? "select-none" : ""
         }`}
@@ -933,7 +971,11 @@ export function EditCanvas({
             }
 
             return (
-              <div key={`question-${item.id}`} className="flex flex-col gap-2">
+              <div
+                key={`question-${item.id}`}
+                id={`editor-question-${item.id}`}
+                className="flex flex-col gap-2"
+              >
                 <div
                   onDragOver={(event) => dragOverItem(event, index)}
                   onDrop={(event) => dropOnItem(event, index)}
