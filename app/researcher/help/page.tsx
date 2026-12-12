@@ -207,7 +207,7 @@ export default async function ResearcherHelpPage() {
               Analysis uses completed answers only.
             </li>
             <li>
-              Export CSV/XLSX from Responses. Choose pilot, live, or both, and exclude
+              Each panel has its own Export button for that run’s CSV or Excel file. Exclude
               individual responses from export if needed.
             </li>
             <li>
@@ -218,7 +218,7 @@ export default async function ResearcherHelpPage() {
           <GuideFigure
             src="/guide/guide-responses.png"
             alt="Responses page with completion and abandonment summary"
-            caption="Responses: completion / abandonment summary, device mix, and the submissions table. Use Export in the header."
+            caption="Responses: Pilot and Live panels, each with its own stats, submissions, and Export."
           />
         </section>
 

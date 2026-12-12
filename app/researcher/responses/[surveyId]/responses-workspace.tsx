@@ -17,8 +17,6 @@ type ResponsesWorkspaceProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
   abandonment: { live: AbandonmentStats; pilot: AbandonmentStats };
-  /** Pilot starts via the open public link (not a personalized invite). */
-  uninvitedPilotStarts?: number;
   initialSelectedId?: string | null;
 };
 
@@ -161,7 +159,6 @@ function RunPanel({
   kind,
   stats,
   responses,
-  uninvitedPilotStarts = 0,
   selectedId,
   onSelect,
 }: {
@@ -169,7 +166,6 @@ function RunPanel({
   kind: RunKind;
   stats: AbandonmentStats;
   responses: SurveyResponseRecord[];
-  uninvitedPilotStarts?: number;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }) {
@@ -197,7 +193,7 @@ function RunPanel({
               : "Published participants · abandoned = no activity for 30 min · no partial answers stored"}
           </p>
         </div>
-        <div className="flex gap-8">
+        <div className="flex flex-wrap items-start gap-8">
           <div>
             <div className="text-[26px] font-semibold tracking-[-0.02em]">{responses.length}</div>
             <div className="text-[13px] text-gitter-muted">Submitted</div>
@@ -206,6 +202,7 @@ function RunPanel({
             <div className="text-[26px] font-semibold tracking-[-0.02em]">{included}</div>
             <div className="text-[13px] text-gitter-muted">Included in export</div>
           </div>
+          <ExportDialog survey={survey} responses={responses} run={kind} />
         </div>
       </div>
 
@@ -246,13 +243,6 @@ function RunPanel({
         </p>
       ) : null}
 
-      {isPilot && uninvitedPilotStarts > 0 ? (
-        <p className="mb-0 mt-3 text-[12.5px] text-gitter-muted">
-          {uninvitedPilotStarts} open-link pilot start
-          {uninvitedPilotStarts === 1 ? "" : "s"} not counted (admin/self-test via public link).
-        </p>
-      ) : null}
-
       <div className="mt-5">
         <ResponseTable
           survey={survey}
@@ -270,7 +260,6 @@ export function ResponsesWorkspace({
   survey,
   responses,
   abandonment,
-  uninvitedPilotStarts = 0,
   initialSelectedId = null,
 }: ResponsesWorkspaceProps) {
   const router = useRouter();
@@ -371,7 +360,6 @@ export function ResponsesWorkspace({
           Edit
         </Link>
         <ResearcherHelpLink className="rounded-[9px] px-3.5 py-2 text-sm text-gitter-muted-2 no-underline hover:bg-[#eef2f7]" />
-        <ExportDialog survey={survey} responses={responses} />
       </header>
 
       <main className="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-8 py-14">
@@ -392,7 +380,6 @@ export function ResponsesWorkspace({
             kind={kind}
             stats={kind === "pilot" ? abandonment.pilot : abandonment.live}
             responses={kind === "pilot" ? pilotResponses : liveResponses}
-            uninvitedPilotStarts={uninvitedPilotStarts}
             selectedId={selectedId}
             onSelect={setSelectedId}
           />

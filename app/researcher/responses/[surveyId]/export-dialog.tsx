@@ -12,17 +12,22 @@ import type { SurveyResponseRecord } from "@/lib/survey/responses";
 type ExportDialogProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
+  run: "pilot" | "live";
 };
 
-export function ExportDialog({ survey, responses }: ExportDialogProps) {
+export function ExportDialog({ survey, responses, run }: ExportDialogProps) {
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<ExportOptions>({ ...DEFAULT_EXPORT_OPTIONS });
+  const [options, setOptions] = useState<ExportOptions>({
+    ...DEFAULT_EXPORT_OPTIONS,
+    run,
+  });
 
   const preview = useMemo(
-    () => buildExportTable(survey, responses, options),
-    [survey, responses, options],
+    () => buildExportTable(survey, responses, { ...options, run }),
+    [survey, responses, options, run],
   );
   const excludedCount = responses.filter((response) => response.excluded).length;
+  const runLabel = run === "pilot" ? "pilot" : "live";
 
   const download = () => {
     const params = new URLSearchParams({
@@ -31,7 +36,7 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
       values: options.values,
       labelRow: options.labelRow ? "yes" : "no",
       includeExcluded: options.includeExcluded ? "yes" : "no",
-      run: options.run,
+      run,
     });
     const anchor = document.createElement("a");
     anchor.href = `/researcher/responses/${survey.id}/export?${params.toString()}`;
@@ -62,7 +67,9 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
           />
           <div className="relative flex max-h-[90vh] w-full max-w-[820px] flex-col gap-5 overflow-auto rounded-2xl bg-white p-7 shadow-[0_20px_60px_rgba(15,23,42,0.25)]">
             <div>
-              <h2 className="m-0 text-xl font-semibold tracking-[-0.02em]">Export responses</h2>
+              <h2 className="m-0 text-xl font-semibold tracking-[-0.02em]">
+                Export {runLabel} responses
+              </h2>
               <p className="mt-1.5 text-sm text-gitter-muted">
                 {preview.rows.length} rows × {preview.columns.length} columns.
                 {excludedCount > 0
@@ -105,15 +112,6 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
                     choices: [
                       [true, "Include"],
                       [false, "Omit"],
-                    ] as const,
-                  },
-                  {
-                    key: "run" as const,
-                    title: "Run",
-                    choices: [
-                      ["all", "Pilot and live"],
-                      ["pilot", "Pilot only"],
-                      ["live", "Live only"],
                     ] as const,
                   },
                 ] as const

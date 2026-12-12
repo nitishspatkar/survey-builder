@@ -29,9 +29,6 @@ export default async function SurveyResponsesPage({
   const attempts = listSurveyAttempts(surveyId);
   const questionOrder = survey.questions.map((question) => question.id);
   const now = Date.now();
-  const uninvitedPilotStarts = attempts.filter(
-    (attempt) => attempt.pilot && !attempt.pilotInviteId,
-  ).length;
   const abandonment = {
     live: computeAbandonmentStats(attempts, {
       pilot: false,
@@ -52,7 +49,6 @@ export default async function SurveyResponsesPage({
       survey={survey}
       responses={responses}
       abandonment={abandonment}
-      uninvitedPilotStarts={uninvitedPilotStarts}
       initialSelectedId={query.response ?? null}
     />
   );
