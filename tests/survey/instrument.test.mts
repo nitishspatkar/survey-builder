@@ -27,11 +27,26 @@ test("instrument document includes saved questions, branching, and privacy text"
     },
     new Date("2026-12-12T08:00:00.000Z"),
   );
-  const text = document.blocks.map((block) => ("text" in block ? block.text : "")).join("\n");
+  const text = document.blocks
+    .map((block) => {
+      if ("text" in block) {
+        return block.text;
+      }
+      if (block.kind === "likert") {
+        return `${block.min}-${block.max} ${block.minLabel ?? ""} ${block.maxLabel ?? ""}`;
+      }
+      if (block.kind === "matrix") {
+        return [...block.rows, ...block.columns].join(" ");
+      }
+      return "";
+    })
+    .join("\n");
   assert.match(document.filename, /instrument\.pdf$/);
   assert.equal(instrumentFilename(DEMO_SURVEY), "research-methods-pilot-survey-instrument.pdf");
   assert.match(text, /Research Methods Pilot Survey/);
-  assert.match(text, /2026-12-12/);
+  assert.equal(text.includes("Gitter Survey Builder"), false);
+  assert.equal(text.includes("earlier uploaded document"), false);
+  assert.equal(text.includes("Participants choose one option"), false);
   assert.match(text, /q1_role/);
   assert.match(text, /What best describes your role/);
   assert.match(text, /Required/);
@@ -40,6 +55,35 @@ test("instrument document includes saved questions, branching, and privacy text"
   assert.match(text, /Saved researcher privacy text/);
   assert.match(text, /Ada Lovelace · ada@example.org/);
   assert.match(text, /Drafts are kept for up to 90 days/);
+  assert.equal(
+    document.blocks.some(
+      (block) => block.kind === "choice" && block.marker === "circle" && block.text === "Student",
+    ),
+    true,
+  );
+  assert.equal(
+    document.blocks.some(
+      (block) =>
+        block.kind === "choice" && block.marker === "square" && block.text === "Google Forms",
+    ),
+    true,
+  );
+  assert.equal(
+    document.blocks.some((block) => block.kind === "likert" && block.min === 1 && block.max === 5),
+    true,
+  );
+  assert.equal(
+    document.blocks.some(
+      (block) => block.kind === "matrix" && block.rows.includes("Preview mode"),
+    ),
+    true,
+  );
+  assert.equal(
+    document.blocks.some(
+      (block) => block.kind === "note" && block.text.includes("go to q4_confidence"),
+    ),
+    true,
+  );
 });
 
 test("instrument PDF starts with a PDF header", async () => {

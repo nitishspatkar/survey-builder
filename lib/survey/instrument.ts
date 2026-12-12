@@ -14,8 +14,20 @@ import { gdprNoticeParagraphs, withSurveySettings } from "./settings";
 export type InstrumentBlock =
   | { kind: "heading"; text: string }
   | { kind: "subheading"; text: string }
-  | { kind: "meta"; text: string }
+  | { kind: "label"; text: string }
   | { kind: "paragraph"; text: string }
+  | { kind: "note"; text: string }
+  | { kind: "choice"; marker: "circle" | "square"; text: string; writeIn?: boolean }
+  | {
+      kind: "likert";
+      min: number;
+      max: number;
+      minLabel?: string;
+      maxLabel?: string;
+    }
+  | { kind: "matrix"; rows: string[]; columns: string[]; multiple: boolean }
+  | { kind: "rank"; index: number; text: string }
+  | { kind: "answer"; lines: number }
   | { kind: "bullet"; text: string }
   | { kind: "spacer" };
 
@@ -71,19 +83,6 @@ export function instrumentFilename(survey: Pick<SurveyRecord, "id" | "title">): 
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
   return `${slug || survey.id}-instrument.pdf`;
-}
-
-function statusLabel(status: SurveyRecord["status"]): string {
-  if (status === "open") {
-    return "Published";
-  }
-  if (status === "pilot") {
-    return "Pilot";
-  }
-  if (status === "closed") {
-    return "Closed";
-  }
-  return "Draft";
 }
 
 function destinationLabel(
@@ -150,19 +149,27 @@ function branchingLines(
   return lines;
 }
 
-function questionDetails(question: SurveyQuestion): string[] {
-  const details: string[] = [];
+function pushQuestionAnswers(blocks: InstrumentBlock[], question: SurveyQuestion): void {
   if (question.type === "single_choice") {
-    details.push(
-      question.display === "toggle" ? "Shown as a Yes/No toggle." : "Participants choose one option.",
-    );
+    if (question.display === "toggle") {
+      blocks.push({ kind: "note", text: "Shown as a Yes/No toggle." });
+    }
     for (const option of question.options) {
-      details.push(option);
+      blocks.push({
+        kind: "choice",
+        marker: "circle",
+        text: plainInstrumentText(option) || option,
+      });
     }
     if (question.allowOther) {
-      details.push("Other (please specify)");
+      blocks.push({
+        kind: "choice",
+        marker: "circle",
+        text: "Other (please specify)",
+        writeIn: true,
+      });
     }
-    return details;
+    return;
   }
   if (question.type === "multiple_choice") {
     const limits: string[] = [];
@@ -172,66 +179,88 @@ function questionDetails(question: SurveyQuestion): string[] {
     if (question.maxSelections) {
       limits.push(`at most ${question.maxSelections}`);
     }
-    details.push(
-      limits.length > 0
-        ? `Participants may select ${limits.join(" and ")}.`
-        : "Participants may select more than one option.",
-    );
+    if (limits.length > 0) {
+      blocks.push({
+        kind: "note",
+        text: `Select ${limits.join(" and ")}.`,
+      });
+    }
     for (const option of question.options) {
-      details.push(option);
+      blocks.push({
+        kind: "choice",
+        marker: "square",
+        text: plainInstrumentText(option) || option,
+      });
     }
     if (question.allowOther) {
-      details.push("Other (please specify)");
+      blocks.push({
+        kind: "choice",
+        marker: "square",
+        text: "Other (please specify)",
+        writeIn: true,
+      });
     }
-    return details;
+    return;
   }
   if (question.type === "likert") {
-    const labels = [question.minLabel, question.maxLabel].filter(Boolean).join(" → ");
-    details.push(
-      `Scale ${question.scaleMin} to ${question.scaleMax}${labels ? ` (${labels})` : ""}.`,
-    );
-    return details;
+    blocks.push({
+      kind: "likert",
+      min: question.scaleMin,
+      max: question.scaleMax,
+      minLabel: question.minLabel,
+      maxLabel: question.maxLabel,
+    });
+    return;
   }
   if (question.type === "numeric") {
     if (question.min !== undefined || question.max !== undefined) {
-      details.push(
-        `Allowed range: ${question.min ?? "no minimum"} to ${question.max ?? "no maximum"}.`,
-      );
+      blocks.push({
+        kind: "note",
+        text: `Allowed range: ${question.min ?? "no minimum"} to ${question.max ?? "no maximum"}.`,
+      });
     }
-    return details;
+    blocks.push({ kind: "answer", lines: 1 });
+    return;
   }
   if (question.type === "short_text" || question.type === "long_text") {
     if (question.type === "short_text" && question.textFormat === "email") {
-      details.push("Email address.");
+      blocks.push({ kind: "note", text: "Email address." });
     }
     if (question.minLength !== undefined || question.maxLength !== undefined) {
-      details.push(
-        `Length: ${question.minLength ?? 0} to ${question.maxLength ?? "no maximum"} characters.`,
-      );
+      blocks.push({
+        kind: "note",
+        text: `Length: ${question.minLength ?? 0} to ${question.maxLength ?? "no maximum"} characters.`,
+      });
     }
-    return details;
+    blocks.push({ kind: "answer", lines: question.type === "long_text" ? 3 : 1 });
+    return;
   }
   if (question.type === "ranking") {
-    details.push("Participants rank these items:");
-    details.push(...question.options);
-    return details;
+    question.options.forEach((option, index) => {
+      blocks.push({
+        kind: "rank",
+        index: index + 1,
+        text: plainInstrumentText(option) || option,
+      });
+    });
+    return;
   }
   if (question.type === "matrix") {
-    details.push(
-      question.selectionMode === "multiple"
-        ? "Participants may select more than one column in each row."
-        : "Participants choose one column in each row.",
-    );
-    details.push(`Rows: ${question.rows.join("; ")}`);
-    details.push(`Columns: ${question.columns.join("; ")}`);
-    return details;
+    blocks.push({
+      kind: "matrix",
+      rows: question.rows.map((row) => plainInstrumentText(row) || row),
+      columns: question.columns.map((column) => plainInstrumentText(column) || column),
+      multiple: question.selectionMode === "multiple",
+    });
+    return;
   }
   if (question.type === "file_upload") {
-    details.push(
-      `Participants may upload up to ${question.maxFiles} file${question.maxFiles === 1 ? "" : "s"}.`,
-    );
+    blocks.push({
+      kind: "note",
+      text: `Participants may upload up to ${question.maxFiles} file${question.maxFiles === 1 ? "" : "s"}.`,
+    });
+    blocks.push({ kind: "answer", lines: 2 });
   }
-  return details;
 }
 
 function pushParagraphs(blocks: InstrumentBlock[], text: string): void {
@@ -245,7 +274,7 @@ function pushParagraphs(blocks: InstrumentBlock[], text: string): void {
 
 export function buildInstrumentDocument(
   survey: SurveyRecord,
-  generatedAt = new Date(),
+  _generatedAt = new Date(),
 ): InstrumentDocument {
   const normalized = withSurveySettings(survey);
   const structure = reconcileSurveyStructure(normalized);
@@ -255,14 +284,6 @@ export function buildInstrumentDocument(
   const blocks: InstrumentBlock[] = [];
 
   blocks.push({ kind: "heading", text: plainInstrumentText(normalized.title) || normalized.id });
-  blocks.push({
-    kind: "meta",
-    text: `Survey instrument as saved on Gitter Survey Builder · ${statusLabel(normalized.status)} · ${generatedAt.toISOString().slice(0, 10)}`,
-  });
-  blocks.push({
-    kind: "meta",
-    text: "This file is generated from the current saved survey, not from an earlier uploaded document.",
-  });
 
   if (plainInstrumentText(normalized.description)) {
     blocks.push({ kind: "subheading", text: "Introduction" });
@@ -316,17 +337,15 @@ export function buildInstrumentDocument(
       text: `${question.id}. ${plainInstrumentText(question.prompt) || "Untitled question"}`,
     });
     blocks.push({
-      kind: "meta",
+      kind: "label",
       text: `${TYPE_LABELS[question.type]} · ${question.required ? "Required" : "Optional"}`,
     });
     if (question.description) {
       pushParagraphs(blocks, question.description);
     }
-    for (const detail of questionDetails(question)) {
-      blocks.push({ kind: "bullet", text: plainInstrumentText(detail) || detail });
-    }
+    pushQuestionAnswers(blocks, question);
     for (const line of branchingLines(branching.get(question.id), questions, sections)) {
-      blocks.push({ kind: "bullet", text: line });
+      blocks.push({ kind: "note", text: line });
     }
     blocks.push({ kind: "spacer" });
   }
