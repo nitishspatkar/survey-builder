@@ -170,43 +170,54 @@ function QuestionField({
     <fieldset
       id={`question-${question.id}`}
       data-question-id={question.id}
-      className={`m-0 flex min-w-0 flex-col gap-4 p-0 ${
+      className={`m-0 flex min-w-0 flex-col p-0 ${
         error
-          ? "rounded-[16px] border border-[#f0c6c2] bg-[#fff8f7] px-4 py-4 sm:px-5"
+          ? "overflow-hidden rounded-[16px] border border-[#f0c6c2] bg-[#fff8f7]"
           : showSectionChrome
-            ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd] px-5 py-5 sm:px-6"
+            ? "rounded-[16px] border border-[#d9e4f5] bg-[#f7f9fd]"
             : "border-0"
       }`}
     >
-      <legend className="mb-4 w-full p-0">
-        <div className="flex flex-col gap-2">
-          {error ? (
-            <div
-              role="alert"
-              className="rounded-[10px] bg-gitter-danger-soft px-3 py-2 text-[14px] font-medium text-gitter-danger"
-            >
-              {error}
-            </div>
-          ) : null}
-          {sectionTitle ? (
-            <div className="inline-flex w-fit items-center rounded-md bg-[#e8effc] px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
-              {sectionTitle}
-            </div>
-          ) : null}
-          <div className="text-[22px] font-semibold tracking-[-0.015em] leading-snug text-gitter-ink">
-            <span className="mr-2 font-medium text-[#94a3b8]">{indexLabel}</span>
-            {question.prompt}
-            {question.required ? (
-              <span className="ml-1 text-[#c0352b]" title="Required">
-                *
-              </span>
-            ) : null}
+      <legend className="sr-only">
+        {indexLabel}. {question.prompt}
+        {question.required ? " (required)" : ""}
+      </legend>
+      {error ? (
+        <div
+          role="alert"
+          className="border-b border-[#f0c6c2] bg-gitter-danger-soft px-4 py-2.5 text-[14px] font-medium text-gitter-danger sm:px-5"
+        >
+          {error}
+        </div>
+      ) : null}
+      <div
+        className={`flex min-w-0 flex-col gap-4 ${
+          error
+            ? "px-4 py-4 sm:px-5"
+            : showSectionChrome
+              ? "px-5 py-5 sm:px-6"
+              : ""
+        }`}
+      >
+      <div className="flex flex-col gap-2">
+        {sectionTitle ? (
+          <div className="inline-flex w-fit items-center rounded-md bg-[#e8effc] px-2.5 py-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+            {sectionTitle}
           </div>
-          {question.description ? (
-            <div className="text-[15px] leading-6 text-gitter-muted">{question.description}</div>
+        ) : null}
+        <div className="text-[22px] font-semibold tracking-[-0.015em] leading-snug text-gitter-ink">
+          <span className="mr-2 font-medium text-[#94a3b8]">{indexLabel}</span>
+          {question.prompt}
+          {question.required ? (
+            <span className="ml-1 text-[#c0352b]" title="Required">
+              *
+            </span>
           ) : null}
         </div>
-      </legend>
+        {question.description ? (
+          <div className="text-[15px] leading-6 text-gitter-muted">{question.description}</div>
+        ) : null}
+      </div>
 
       {question.type === "single_choice" && isToggleSingleChoice(question) ? (
         (() => {
@@ -643,7 +654,7 @@ function QuestionField({
           </table>
         </div>
       ) : null}
-
+      </div>
     </fieldset>
   );
 }
@@ -703,8 +714,8 @@ export function SurveyRunner({
   const draftHydratedRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [rankingConfirmed, setRankingConfirmed] = useState<Record<string, boolean>>({});
-  const [draftRestored, setDraftRestored] = useState(false);
   const [surveyUpdatedNotice, setSurveyUpdatedNotice] = useState(false);
+  const [welcomeBackOpen, setWelcomeBackOpen] = useState(false);
   const [focusQuestionId, setFocusQuestionId] = useState<string | null>(null);
   const questionIds = useMemo(
     () => survey.questions.map((question) => question.id),
@@ -755,7 +766,7 @@ export function SurveyRunner({
     if (draft.step === "questions" || draft.step === "review") {
       setStep(draft.step);
     }
-    setDraftRestored(true);
+    setWelcomeBackOpen(true);
     if (options?.structureChanged) {
       setSurveyUpdatedNotice(true);
     }
@@ -1402,7 +1413,7 @@ export function SurveyRunner({
         setSubmitMessage(payload.message ?? "Submission failed.");
       } else {
         clearSurveyClientDraft(survey.id);
-        setDraftRestored(false);
+        setWelcomeBackOpen(false);
         setStep("done");
       }
     } catch {
@@ -1463,7 +1474,7 @@ export function SurveyRunner({
               setAgreed(false);
               setRankingConfirmed({});
               setStartedAt(null);
-              setDraftRestored(false);
+              setWelcomeBackOpen(false);
               setStep(needsPassword && !preview ? "gate" : "welcome");
               setCurrentId(null);
               setHistory([]);
@@ -1537,13 +1548,6 @@ export function SurveyRunner({
               </div>
             ) : null}
             <div className="mx-auto flex min-h-full max-w-[660px] flex-col px-6 py-10 sm:px-10">
-              {draftRestored && (step === "questions" || step === "review") ? (
-                <div className="mb-4 rounded-[12px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3 text-[13.5px] leading-5 text-gitter-blue-hover">
-                  {surveyUpdatedNotice
-                    ? "Welcome back. The survey was updated since your last visit; your previous answers were restored where possible."
-                    : "Welcome back — your previous answers were restored. You can continue where you left off."}
-                </div>
-              ) : null}
               {step === "gate" ? (
                 <div className="my-auto flex flex-col gap-[18px]">
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
@@ -1954,6 +1958,42 @@ export function SurveyRunner({
           </div>
         </div>
       </div>
+      {welcomeBackOpen && (step === "questions" || step === "review") ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+          <button
+            type="button"
+            aria-label="Dismiss welcome back"
+            className="absolute inset-0 bg-[rgba(11,18,32,0.4)]"
+            onClick={() => setWelcomeBackOpen(false)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="welcome-back-title"
+            className="relative z-[1] w-full max-w-[420px] rounded-[16px] bg-white p-6 shadow-[0_20px_60px_rgba(15,23,42,0.25)]"
+          >
+            <h2
+              id="welcome-back-title"
+              className="m-0 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink"
+            >
+              Welcome back
+            </h2>
+            <p className="mt-2 mb-0 text-[15px] leading-6 text-gitter-muted-2">
+              {surveyUpdatedNotice
+                ? "The survey was updated since your last visit. Your previous answers were restored where possible."
+                : "Your previous answers were restored. You can continue where you left off."}
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={() => setWelcomeBackOpen(false)}
+              className="mt-5 h-11 w-full rounded-[10px] bg-gitter-blue text-[15px] font-medium text-white hover:bg-gitter-blue-hover"
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
