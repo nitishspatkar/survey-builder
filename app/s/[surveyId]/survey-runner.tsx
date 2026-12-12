@@ -1612,7 +1612,11 @@ export function SurveyRunner({
                 </div>
               </div>
             ) : null}
-            <div className="mx-auto flex min-h-full max-w-[660px] flex-col px-6 py-10 sm:px-10">
+            <div
+              className={`mx-auto flex max-w-[660px] flex-col px-6 py-10 sm:px-10 ${
+                step === "questions" ? "" : "min-h-full"
+              }`}
+            >
               {step === "gate" ? (
                 <div className="my-auto flex flex-col gap-[18px]">
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
@@ -1760,7 +1764,7 @@ export function SurveyRunner({
               ) : null}
 
               {step === "questions" ? (
-                <div className="flex flex-1 flex-col gap-8">
+                <div className="flex flex-col gap-8">
                   {submitMessage ? (
                     <div
                       role="alert"
