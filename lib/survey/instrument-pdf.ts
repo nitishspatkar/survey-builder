@@ -14,6 +14,7 @@ function pdfText(value: string): string {
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, "-")
+    .replace(/[•●▪◦]/g, "-")
     .replace(/[→⟶➔]/g, " to ")
     .replace(/[←⟵]/g, " from ")
     .replace(/\u00a0/g, " ")
