@@ -132,9 +132,10 @@ export default async function ResearcherHelpPage() {
               piloting.
             </li>
             <li>
-              <b>Settings</b> — branding, consent, the editable GDPR notice, additional
-              privacy notes, contact persons, and spam protection. Participants take the
-              survey one section at a time. Restore default puts the standard GDPR text back.
+              <b>Settings</b> — branding, approximate time required, consent, the editable
+              GDPR notice, additional privacy notes, contact persons, and spam protection.
+              Participants take the survey one section at a time. Restore default puts the
+              standard GDPR text back.
             </li>
             <li>
               Click <b>Save</b> often. Published surveys lock structure until you close them;

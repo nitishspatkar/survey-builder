@@ -2703,6 +2703,25 @@ export function SurveyBuilder({
                 </p>
               </div>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Approximate time required
+                <span className="font-normal text-[13px] leading-5 text-gitter-muted">
+                  Shown as its own line on the welcome page. Leave blank to hide it.
+                </span>
+                <input
+                  type="text"
+                  value={settings.estimatedDuration}
+                  onChange={(event) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      estimatedDuration: event.target.value,
+                    }))
+                  }
+                  placeholder="e.g. Approximately 15 minutes"
+                  maxLength={120}
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm outline-none focus:border-gitter-blue"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Consent text
                 <textarea
                   value={settings.consent}

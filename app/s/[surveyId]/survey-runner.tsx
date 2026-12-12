@@ -1680,6 +1680,12 @@ export function SurveyRunner({
                       value={survey.description}
                       className="text-[17px] leading-[1.65] text-gitter-muted-2 [&_:where(p+p,p+ul,p+ol,ul+p,ol+p)]:mt-3"
                     />
+                    {survey.settings.estimatedDuration ? (
+                      <p className="m-0 text-[16px] leading-6 text-gitter-ink">
+                        <span className="font-medium">Time required:</span>{" "}
+                        {survey.settings.estimatedDuration}
+                      </p>
+                    ) : null}
                   </div>
                   {staffTest ? (
                     <div className="rounded-[14px] border border-[#d7e3ff] bg-[#f3f7ff] px-4 py-3.5 text-[14.5px] leading-6 text-gitter-blue-hover">

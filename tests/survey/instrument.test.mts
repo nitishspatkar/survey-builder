@@ -22,6 +22,7 @@ test("instrument document includes saved questions, branching, and privacy text"
       settings: {
         ...DEMO_SURVEY.settings!,
         privacy: "Saved researcher privacy text.",
+        estimatedDuration: "Approximately 15 minutes",
         contacts: [{ name: "Ada Lovelace", email: "ada@example.org" }],
       },
     },
@@ -31,6 +32,9 @@ test("instrument document includes saved questions, branching, and privacy text"
     .map((block) => {
       if ("text" in block) {
         return block.text;
+      }
+      if (block.kind === "logic") {
+        return block.lines.join("\n");
       }
       if (block.kind === "likert") {
         return `${block.min}-${block.max} ${block.minLabel ?? ""} ${block.maxLabel ?? ""}`;
@@ -54,6 +58,7 @@ test("instrument document includes saved questions, branching, and privacy text"
   assert.match(text, /If q1_role is “Student”, go to q4_confidence/);
   assert.match(text, /Saved researcher privacy text/);
   assert.match(text, /Ada Lovelace · ada@example.org/);
+  assert.match(text, /Time required: Approximately 15 minutes/);
   assert.match(text, /Drafts are kept for up to 90 days/);
   assert.equal(
     document.blocks.some(
@@ -80,7 +85,36 @@ test("instrument document includes saved questions, branching, and privacy text"
   );
   assert.equal(
     document.blocks.some(
-      (block) => block.kind === "note" && block.text.includes("go to q4_confidence"),
+      (block) =>
+        block.kind === "logic" &&
+        block.lines.some((line) => line.includes("go to q4_confidence")),
+    ),
+    true,
+  );
+});
+
+test("instrument document marks section introductions separately", () => {
+  const document = buildInstrumentDocument({
+    ...DEMO_SURVEY,
+    sections: [
+      {
+        id: "start",
+        title: "Start",
+        description: "Read this before answering.",
+      },
+    ],
+    layout: [
+      { type: "section", id: "start" },
+      ...DEMO_SURVEY.questions.map((question) => ({
+        type: "question" as const,
+        id: question.id,
+      })),
+    ],
+  });
+  assert.equal(
+    document.blocks.some(
+      (block) =>
+        block.kind === "sectionIntro" && block.text === "Read this before answering.",
     ),
     true,
   );

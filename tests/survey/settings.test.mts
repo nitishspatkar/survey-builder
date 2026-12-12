@@ -25,6 +25,16 @@ test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
   assert.equal(settings.progressiveWithinSection, true);
   assert.equal(settings.gdprNotice, DEFAULT_GDPR_NOTICE);
   assert.deepEqual(settings.contacts, []);
+  assert.equal(settings.estimatedDuration, "");
+});
+
+test("normalizeSurveySettings keeps an approximate duration and trims blank text", () => {
+  assert.equal(
+    normalizeSurveySettings({ estimatedDuration: "  Approximately 15 minutes  " })
+      .estimatedDuration,
+    "Approximately 15 minutes",
+  );
+  assert.equal(normalizeSurveySettings({ estimatedDuration: "   " }).estimatedDuration, "");
 });
 
 test("normalizeSurveySettings keeps a saved GDPR notice and restores blank text", () => {

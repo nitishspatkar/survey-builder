@@ -39,6 +39,8 @@ export function gdprNoticeParagraphs(notice: string): string[] {
 export const SURVEY_CONTACTS_MAX = 8;
 
 export type SurveySettings = {
+  /** Approximate time shown on the welcome page, for example “Approximately 15 minutes”. */
+  estimatedDuration: string;
   consent: string;
   /** Participant GDPR notice. Starts as the default text and can be edited per survey. */
   gdprNotice: string;
@@ -59,6 +61,7 @@ export type SurveySettings = {
 };
 
 export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
+  estimatedDuration: "",
   consent:
     "Participation is voluntary and you may stop at any time. Your answers will be used for research only.",
   gdprNotice: DEFAULT_GDPR_NOTICE,
@@ -171,8 +174,13 @@ export function normalizeSurveySettings(
   // For now participants only take surveys one section at a time.
   void supportedModes;
   const defaultMode: PresentationMode = "section";
+  const estimatedDuration =
+    typeof (settings?.estimatedDuration ?? merged.estimatedDuration) === "string"
+      ? (settings?.estimatedDuration ?? merged.estimatedDuration).trim().slice(0, 120)
+      : "";
   return {
     ...merged,
+    estimatedDuration,
     defaultMode,
     gdprNotice: normalizeGdprNotice(settings?.gdprNotice ?? merged.gdprNotice),
     branding: normalizeSurveyBranding(settings?.branding ?? merged.branding),

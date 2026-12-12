@@ -11,6 +11,8 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN_X * 2;
 const INK = rgb(0.1, 0.13, 0.18);
 const MUTED = rgb(0.35, 0.4, 0.48);
 const LINE = rgb(0.72, 0.76, 0.82);
+const FIELD = rgb(0.97, 0.98, 0.99);
+const LOGIC_BG = rgb(0.95, 0.96, 0.98);
 
 function pdfText(value: string): string {
   return value
@@ -74,6 +76,7 @@ type Writer = {
   y: number;
   regular: PDFFont;
   bold: PDFFont;
+  italic: PDFFont;
 };
 
 function addPage(writer: Writer): void {
@@ -152,15 +155,73 @@ function drawChoice(
     gap: 1,
   });
   if (writeIn) {
-    ensureSpace(writer, 14);
-    writer.page.drawLine({
-      start: { x: MARGIN_X + 20, y: writer.y - 4 },
-      end: { x: MARGIN_X + CONTENT_WIDTH, y: writer.y - 4 },
-      thickness: 0.7,
-      color: LINE,
-    });
-    writer.y -= 14;
+    drawInputField(writer, 22, MARGIN_X + 20);
   }
+}
+
+function drawInputField(writer: Writer, height: number, x = MARGIN_X): void {
+  ensureSpace(writer, height + 6);
+  const width = CONTENT_WIDTH - (x - MARGIN_X);
+  writer.page.drawRectangle({
+    x,
+    y: writer.y - height,
+    width,
+    height,
+    color: FIELD,
+    borderColor: LINE,
+    borderWidth: 0.8,
+  });
+  writer.y -= height + 6;
+}
+
+function drawSectionIntro(writer: Writer, text: string): void {
+  const lines = wrapText(text, writer.italic, 10.5, CONTENT_WIDTH - 16);
+  const height = lines.length * 13.5 + 10;
+  ensureSpace(writer, height);
+  writer.page.drawRectangle({
+    x: MARGIN_X,
+    y: writer.y - height + 4,
+    width: 3,
+    height: height - 6,
+    color: rgb(0.55, 0.64, 0.82),
+  });
+  drawLines(writer, lines, {
+    font: writer.italic,
+    size: 10.5,
+    color: MUTED,
+    indent: 12,
+    gap: 6,
+  });
+}
+
+function drawLogic(writer: Writer, lines: string[]): void {
+  const wrapped = lines.flatMap((line) => wrapText(line, writer.regular, 9.5, CONTENT_WIDTH - 24));
+  const height = 18 + wrapped.length * 12.5 + 8;
+  ensureSpace(writer, height);
+  writer.page.drawRectangle({
+    x: MARGIN_X,
+    y: writer.y - height,
+    width: CONTENT_WIDTH,
+    height,
+    color: LOGIC_BG,
+    borderColor: LINE,
+    borderWidth: 0.6,
+  });
+  writer.page.drawText("Skip logic", {
+    x: MARGIN_X + 10,
+    y: writer.y - 13,
+    size: 9,
+    font: writer.bold,
+    color: MUTED,
+  });
+  writer.y -= 18;
+  drawLines(writer, wrapped, {
+    font: writer.regular,
+    size: 9.5,
+    color: INK,
+    indent: 10,
+    gap: 8,
+  });
 }
 
 function drawLikert(
@@ -348,6 +409,10 @@ function drawBlock(writer: Writer, block: InstrumentBlock): void {
     });
     return;
   }
+  if (block.kind === "sectionIntro") {
+    drawSectionIntro(writer, block.text);
+    return;
+  }
   if (block.kind === "note") {
     drawLines(writer, wrapText(block.text, writer.regular, 10, CONTENT_WIDTH), {
       font: writer.regular,
@@ -355,6 +420,10 @@ function drawBlock(writer: Writer, block: InstrumentBlock): void {
       color: MUTED,
       gap: 3,
     });
+    return;
+  }
+  if (block.kind === "logic") {
+    drawLogic(writer, block.lines);
     return;
   }
   if (block.kind === "choice") {
@@ -389,17 +458,7 @@ function drawBlock(writer: Writer, block: InstrumentBlock): void {
     return;
   }
   if (block.kind === "answer") {
-    for (let index = 0; index < block.lines; index += 1) {
-      ensureSpace(writer, 16);
-      writer.page.drawLine({
-        start: { x: MARGIN_X, y: writer.y - 10 },
-        end: { x: MARGIN_X + CONTENT_WIDTH, y: writer.y - 10 },
-        thickness: 0.7,
-        color: LINE,
-      });
-      writer.y -= 16;
-    }
-    writer.y -= 2;
+    drawInputField(writer, block.lines > 1 ? 54 : 22);
     return;
   }
   if (block.kind === "bullet") {
@@ -431,6 +490,9 @@ function keepTogetherHeight(blocks: InstrumentBlock[], index: number): number {
   if (next?.kind === "label") {
     height += 22;
   }
+  if (next?.kind === "sectionIntro") {
+    height += 36;
+  }
   const after = next?.kind === "label" ? blocks[index + 2] : next;
   if (after?.kind === "likert") {
     height += 52;
@@ -453,12 +515,14 @@ export async function buildInstrumentPdf(
   pdf.setSubject("Survey instrument");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const italic = await pdf.embedFont(StandardFonts.HelveticaOblique);
   const writer: Writer = {
     pdf,
     page: pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]),
     y: PAGE_HEIGHT - MARGIN_TOP,
     regular,
     bold,
+    italic,
   };
 
   document.blocks.forEach((block, index) => {

@@ -16,7 +16,9 @@ export type InstrumentBlock =
   | { kind: "subheading"; text: string }
   | { kind: "label"; text: string }
   | { kind: "paragraph"; text: string }
+  | { kind: "sectionIntro"; text: string }
   | { kind: "note"; text: string }
+  | { kind: "logic"; lines: string[] }
   | { kind: "choice"; marker: "circle" | "square"; text: string; writeIn?: boolean }
   | {
       kind: "likert";
@@ -263,11 +265,15 @@ function pushQuestionAnswers(blocks: InstrumentBlock[], question: SurveyQuestion
   }
 }
 
-function pushParagraphs(blocks: InstrumentBlock[], text: string): void {
+function pushParagraphs(
+  blocks: InstrumentBlock[],
+  text: string,
+  kind: "paragraph" | "sectionIntro" = "paragraph",
+): void {
   for (const paragraph of plainInstrumentText(text).split(/\n{2,}/)) {
     const trimmed = paragraph.trim();
     if (trimmed) {
-      blocks.push({ kind: "paragraph", text: trimmed });
+      blocks.push({ kind, text: trimmed });
     }
   }
 }
@@ -288,6 +294,12 @@ export function buildInstrumentDocument(
   if (plainInstrumentText(normalized.description)) {
     blocks.push({ kind: "subheading", text: "Introduction" });
     pushParagraphs(blocks, normalized.description);
+  }
+  if (normalized.settings.estimatedDuration) {
+    blocks.push({
+      kind: "label",
+      text: `Time required: ${normalized.settings.estimatedDuration}`,
+    });
   }
 
   blocks.push({ kind: "subheading", text: "Welcome and consent" });
@@ -319,7 +331,7 @@ export function buildInstrumentDocument(
         text: plainInstrumentText(section?.title) || item.id,
       });
       if (section?.description) {
-        pushParagraphs(blocks, section.description);
+        pushParagraphs(blocks, section.description, "sectionIntro");
       }
       continue;
     }
@@ -344,8 +356,9 @@ export function buildInstrumentDocument(
       pushParagraphs(blocks, question.description);
     }
     pushQuestionAnswers(blocks, question);
-    for (const line of branchingLines(branching.get(question.id), questions, sections)) {
-      blocks.push({ kind: "note", text: line });
+    const logic = branchingLines(branching.get(question.id), questions, sections);
+    if (logic.length > 0) {
+      blocks.push({ kind: "logic", lines: logic });
     }
     blocks.push({ kind: "spacer" });
   }
