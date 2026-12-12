@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateSurveyAccess,
+  isSurveyContactEmail,
   normalizeSurveyContacts,
   normalizeSurveySettings,
+  surveyContactIssues,
   withSurveySettings,
 } from "../../lib/survey/settings";
 import { duplicateSurveyRecord, createSurveyRecord } from "../../lib/survey/create-survey";
@@ -38,6 +40,13 @@ test("normalizeSurveySettings keeps saved privacy notes and complete contacts", 
   assert.deepEqual(
     normalizeSurveyContacts([{ name: "  ", email: "bad" }]),
     [],
+  );
+  assert.equal(isSurveyContactEmail("nitish.patkar@fhnw.ch"), true);
+  assert.equal(isSurveyContactEmail("not-an-email"), false);
+  assert.equal(isSurveyContactEmail("name@example"), false);
+  assert.equal(
+    surveyContactIssues([{ name: "Ada", email: "ada@example" }])[0]?.message,
+    "Enter a valid email address, for example name@example.org.",
   );
 });
 

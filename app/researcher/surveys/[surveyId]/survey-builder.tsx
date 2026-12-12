@@ -38,6 +38,7 @@ import {
   SURVEY_CONTACTS_MAX,
   evaluateSurveyAccess,
   normalizeSurveySettings,
+  surveyContactIssues,
   type SurveySettings,
 } from "@/lib/survey/settings";
 import {
@@ -1390,6 +1391,7 @@ export function SurveyBuilder({
     editorSeed.questions[0]?.id ?? null,
   );
   const [saving, setSaving] = useState(false);
+  const [contactSaveAttempted, setContactSaveAttempted] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [issues, setIssues] = useState<SaveIssue[]>([]);
   const [issuesExpanded, setIssuesExpanded] = useState(false);
@@ -1734,6 +1736,14 @@ export function SurveyBuilder({
       return;
     }
 
+    const contactIssues = surveyContactIssues(settings.contacts);
+    if (contactIssues.length > 0) {
+      setContactSaveAttempted(true);
+      setTab("set");
+      setMessage(contactIssues[0]!.message);
+      return;
+    }
+
     setSaving(true);
     setMessage(null);
     setIssues([]);
@@ -1774,6 +1784,7 @@ export function SurveyBuilder({
         setMessage(payload.message ?? "Save failed.");
         setIssues(payload.issues ?? []);
       } else {
+        setContactSaveAttempted(false);
         setMessage("Survey saved.");
         setIssues(payload.issues ?? []);
         if (payload.survey) {
@@ -2749,12 +2760,23 @@ export function SurveyBuilder({
                 </p>
               ) : null}
               <ul className="m-0 flex list-none flex-col gap-3 p-0">
-                {settings.contacts.map((contact, index) => (
+                {settings.contacts.map((contact, index) => {
+                  const nameIssue = contactSaveAttempted
+                    ? surveyContactIssues(settings.contacts).find(
+                        (issue) => issue.index === index && issue.field === "name",
+                      )
+                    : undefined;
+                  const emailIssue = contactSaveAttempted
+                    ? surveyContactIssues(settings.contacts).find(
+                        (issue) => issue.index === index && issue.field === "email",
+                      )
+                    : undefined;
+                  return (
                   <li
                     key={`contact-${index}`}
-                    className="grid gap-3 rounded-[12px] border border-[#e8edf4] bg-[#f8fafc] p-3 sm:grid-cols-[1fr_1fr_auto]"
+                    className="flex flex-col gap-3 rounded-[12px] border border-[#e8edf4] bg-[#f8fafc] p-3 sm:flex-row sm:items-start"
                   >
-                    <label className="flex flex-col gap-1 text-[13px] font-medium">
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] font-medium">
                       Name
                       <input
                         type="text"
@@ -2769,10 +2791,17 @@ export function SurveyBuilder({
                             ),
                           }))
                         }
-                        className="rounded-[10px] border border-gitter-line-strong bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue"
+                        className={`rounded-[10px] border bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue ${
+                          nameIssue ? "border-[#c0352b]" : "border-gitter-line-strong"
+                        }`}
                       />
+                      {nameIssue ? (
+                        <span className="font-normal text-[12.5px] text-[#c0352b]">
+                          {nameIssue.message}
+                        </span>
+                      ) : null}
                     </label>
-                    <label className="flex flex-col gap-1 text-[13px] font-medium">
+                    <label className="flex min-w-0 flex-1 flex-col gap-1 text-[13px] font-medium">
                       Email
                       <input
                         type="email"
@@ -2787,8 +2816,15 @@ export function SurveyBuilder({
                             ),
                           }))
                         }
-                        className="rounded-[10px] border border-gitter-line-strong bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue"
+                        className={`rounded-[10px] border bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue ${
+                          emailIssue ? "border-[#c0352b]" : "border-gitter-line-strong"
+                        }`}
                       />
+                      {emailIssue ? (
+                        <span className="font-normal text-[12.5px] text-[#c0352b]">
+                          {emailIssue.message}
+                        </span>
+                      ) : null}
                     </label>
                     <button
                       type="button"
@@ -2798,27 +2834,41 @@ export function SurveyBuilder({
                           contacts: prev.contacts.filter((_, itemIndex) => itemIndex !== index),
                         }))
                       }
-                      className="h-10 self-end rounded-[10px] px-3 text-[13px] text-[#b4281f] hover:bg-white"
+                      className="h-10 shrink-0 rounded-[10px] px-3 text-[13px] text-[#b4281f] hover:bg-white sm:mt-6"
                     >
                       Remove
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
-              {settings.contacts.length < SURVEY_CONTACTS_MAX ? (
+              <div className="flex flex-wrap items-center gap-3">
+                {settings.contacts.length < SURVEY_CONTACTS_MAX ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        contacts: [...prev.contacts, { name: "", email: "" }],
+                      }))
+                    }
+                    className="inline-flex h-10 w-fit items-center rounded-[10px] border border-dashed border-[#9fb4e8] bg-gitter-blue-soft/40 px-3.5 text-[13.5px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+                  >
+                    + Add contact person
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() =>
-                    setSettings((prev) => ({
-                      ...prev,
-                      contacts: [...prev.contacts, { name: "", email: "" }],
-                    }))
-                  }
-                  className="inline-flex h-10 w-fit items-center rounded-[10px] border border-dashed border-[#9fb4e8] bg-gitter-blue-soft/40 px-3.5 text-[13.5px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+                  onClick={() => void saveSurvey()}
+                  disabled={saving}
+                  className="inline-flex h-10 items-center rounded-[10px] bg-gitter-blue px-4 text-[13.5px] font-medium text-white hover:bg-gitter-blue-hover disabled:opacity-60"
                 >
-                  + Add contact person
+                  {saving ? "Saving..." : "Save contacts"}
                 </button>
-              ) : null}
+                <span className="text-[13px] text-gitter-muted">
+                  Save to keep these names and emails on the welcome page.
+                </span>
+              </div>
             </div>
 
             <div className="rounded-[14px] border border-gitter-line bg-white px-6 py-2">

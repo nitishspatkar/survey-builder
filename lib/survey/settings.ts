@@ -61,7 +61,57 @@ export type SurveyRecordWithSettings = SurveyRecord & {
   settings: SurveySettings;
 };
 
-const CONTACT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CONTACT_EMAIL_RE =
+  /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+
+export function isSurveyContactEmail(email: string): boolean {
+  return CONTACT_EMAIL_RE.test(email.trim());
+}
+
+export type SurveyContactIssue = {
+  index: number;
+  field: "name" | "email";
+  message: string;
+};
+
+export function surveyContactIssues(
+  contacts: Array<Partial<SurveyContact> | null> | null | undefined,
+): SurveyContactIssue[] {
+  if (!Array.isArray(contacts)) {
+    return [];
+  }
+  const issues: SurveyContactIssue[] = [];
+  const seen = new Map<string, number>();
+  contacts.forEach((contact, index) => {
+    const name = typeof contact?.name === "string" ? contact.name.trim() : "";
+    const email = typeof contact?.email === "string" ? contact.email.trim() : "";
+    if (!name) {
+      issues.push({ index, field: "name", message: "Enter a contact name." });
+    }
+    if (!email) {
+      issues.push({ index, field: "email", message: "Enter an email address." });
+    } else if (!isSurveyContactEmail(email)) {
+      issues.push({
+        index,
+        field: "email",
+        message: "Enter a valid email address, for example name@example.org.",
+      });
+    } else {
+      const key = email.toLowerCase();
+      const previous = seen.get(key);
+      if (previous !== undefined) {
+        issues.push({
+          index,
+          field: "email",
+          message: "Each contact needs a different email address.",
+        });
+      } else {
+        seen.set(key, index);
+      }
+    }
+  });
+  return issues;
+}
 
 export function normalizeSurveyContacts(
   contacts?: Array<Partial<SurveyContact> | null> | null,
@@ -78,7 +128,7 @@ export function normalizeSurveyContacts(
     const name = typeof contact.name === "string" ? contact.name.trim().slice(0, 120) : "";
     const email =
       typeof contact.email === "string" ? contact.email.trim().toLowerCase().slice(0, 160) : "";
-    if (!name || !CONTACT_EMAIL_RE.test(email) || seen.has(email)) {
+    if (!name || !isSurveyContactEmail(email) || seen.has(email)) {
       continue;
     }
     seen.add(email);
