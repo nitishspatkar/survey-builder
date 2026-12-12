@@ -22,23 +22,158 @@ type ResponsesWorkspaceProps = {
   initialSelectedId?: string | null;
 };
 
+type RunKind = "pilot" | "live";
+
 function formatPercent(rate: number | null): string {
   return rate == null ? "—" : `${Math.round(rate * 100)}%`;
 }
 
-function AbandonmentPanel({
+function formatAnswer(value: unknown): string | null {
+  if (value == null || value === "") {
+    return null;
+  }
+  if (isFileUploadAnswer(value)) {
+    return value.files.map((file) => file.originalName).join("\n");
+  }
+  if (Array.isArray(value)) {
+    return value.map(String).join("\n");
+  }
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, item]) => `${key}: ${String(item)}`)
+      .join("\n");
+  }
+  return String(value);
+}
+
+function RunStats({
+  stats,
+}: {
+  stats: AbandonmentStats;
+}) {
+  return (
+    <div className="flex flex-wrap gap-x-9 gap-y-4">
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.started}</div>
+        <div className="text-[13px] text-gitter-muted">Started</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.completed}</div>
+        <div className="text-[13px] text-gitter-muted">Completed</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.abandoned}</div>
+        <div className="text-[13px] text-gitter-muted">Abandoned</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.inProgress}</div>
+        <div className="text-[13px] text-gitter-muted">In progress</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">
+          {formatPercent(stats.completionRate)}
+        </div>
+        <div className="text-[13px] text-gitter-muted">Completion rate</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">
+          {formatPercent(stats.abandonmentRate)}
+        </div>
+        <div className="text-[13px] text-gitter-muted">Abandonment rate</div>
+      </div>
+      <div>
+        <div className="text-[26px] font-semibold tracking-[-0.02em]">
+          {stats.mobile}/{stats.desktop}
+        </div>
+        <div className="text-[13px] text-gitter-muted">
+          Mobile / desktop
+          {stats.unknownDevice > 0 ? ` · ${stats.unknownDevice} unknown` : ""}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ResponseTable({
   survey,
-  liveStats,
-  pilotStats,
-  uninvitedPilotStarts = 0,
+  responses,
+  selectedId,
+  emptyLabel,
+  onSelect,
 }: {
   survey: SurveyRecord;
-  liveStats: AbandonmentStats;
-  pilotStats: AbandonmentStats;
-  uninvitedPilotStarts?: number;
+  responses: SurveyResponseRecord[];
+  selectedId: string | null;
+  emptyLabel: string;
+  onSelect: (id: string) => void;
 }) {
-  const showPilotPrimary = survey.status === "pilot" || survey.status === "draft";
-  const stats = showPilotPrimary ? pilotStats : liveStats;
+  return (
+    <div className="overflow-hidden rounded-[12px] border border-gitter-line">
+      <div className="grid grid-cols-[90px_1fr_100px_100px_110px_100px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-5 py-3 text-[12.5px] font-medium text-gitter-muted">
+        <span>ID</span>
+        <span>Submitted</span>
+        <span>Duration</span>
+        <span>Answered</span>
+        <span>Device</span>
+        <span>Status</span>
+      </div>
+      {responses.length === 0 ? (
+        <div className="px-5 py-8 text-sm text-gitter-muted">{emptyLabel}</div>
+      ) : (
+        responses.map((response) => {
+          const answered = computeVisibleQuestionIds(survey, response.answers).filter(
+            (id) => response.answers[id] != null && response.answers[id] !== "",
+          ).length;
+          const active = response.id === selectedId;
+          return (
+            <button
+              key={response.id}
+              type="button"
+              onClick={() => onSelect(response.id)}
+              className={`grid w-full grid-cols-[90px_1fr_100px_100px_110px_100px] gap-3 border-t border-gitter-line-soft px-5 py-4 text-left text-sm text-gitter-ink hover:bg-[#f4f7fc] ${
+                active ? "bg-[#eef3ff]" : "bg-white"
+              }`}
+            >
+              <span className="font-mono text-xs text-gitter-blue">
+                {response.id.slice(0, 8)}
+              </span>
+              <span>{new Date(response.submittedAt).toLocaleString()}</span>
+              <span>{formatDurationMinutes(response.durationMs)}</span>
+              <span>
+                {answered}/{survey.questions.length}
+              </span>
+              <span className="capitalize text-gitter-muted">
+                {response.device ?? "—"}
+              </span>
+              <span className={response.excluded ? "text-gitter-warn" : "text-gitter-ok"}>
+                {response.excluded ? "Excluded" : "Included"}
+              </span>
+            </button>
+          );
+        })
+      )}
+    </div>
+  );
+}
+
+function RunPanel({
+  survey,
+  kind,
+  stats,
+  responses,
+  uninvitedPilotStarts = 0,
+  selectedId,
+  onSelect,
+}: {
+  survey: SurveyRecord;
+  kind: RunKind;
+  stats: AbandonmentStats;
+  responses: SurveyResponseRecord[];
+  uninvitedPilotStarts?: number;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  const included = responses.filter((response) => !response.excluded).length;
   const promptFor = (questionId: string | null) => {
     if (questionId == null) {
       return "Left before answering anything";
@@ -47,56 +182,35 @@ function AbandonmentPanel({
     return question ? `${question.id} · ${question.prompt}` : questionId;
   };
   const maxDrop = Math.max(1, ...stats.dropOff.map((entry) => entry.count));
+  const isPilot = kind === "pilot";
 
   return (
-    <section className="mb-6 rounded-[14px] border border-gitter-line bg-white px-6 py-5">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="m-0 text-[17px] font-semibold">Completion &amp; abandonment</h2>
-        <span className="text-[12.5px] text-gitter-muted">
-          {showPilotPrimary
-            ? "Invited pilot testers only · abandoned = no activity for 30 min"
-            : "Live participants only · abandoned = no activity for 30 min · no partial answers stored"}
-        </span>
-      </div>
-      <div className="flex flex-wrap gap-x-9 gap-y-4">
+    <section className="rounded-[14px] border border-gitter-line bg-white px-6 py-5">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.started}</div>
-          <div className="text-[13px] text-gitter-muted">Started</div>
+          <h2 className="m-0 text-[17px] font-semibold">
+            {isPilot ? "Pilot" : "Live survey"}
+          </h2>
+          <p className="mt-1 mb-0 text-[12.5px] text-gitter-muted">
+            {isPilot
+              ? "Invited pilot testers only · abandoned = no activity for 30 min"
+              : "Published participants · abandoned = no activity for 30 min · no partial answers stored"}
+          </p>
         </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.completed}</div>
-          <div className="text-[13px] text-gitter-muted">Completed</div>
-        </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.abandoned}</div>
-          <div className="text-[13px] text-gitter-muted">Abandoned</div>
-        </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">{stats.inProgress}</div>
-          <div className="text-[13px] text-gitter-muted">In progress</div>
-        </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">
-            {formatPercent(stats.completionRate)}
+        <div className="flex gap-8">
+          <div>
+            <div className="text-[26px] font-semibold tracking-[-0.02em]">{responses.length}</div>
+            <div className="text-[13px] text-gitter-muted">Submitted</div>
           </div>
-          <div className="text-[13px] text-gitter-muted">Completion rate</div>
-        </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">
-            {formatPercent(stats.abandonmentRate)}
-          </div>
-          <div className="text-[13px] text-gitter-muted">Abandonment rate</div>
-        </div>
-        <div>
-          <div className="text-[26px] font-semibold tracking-[-0.02em]">
-            {stats.mobile}/{stats.desktop}
-          </div>
-          <div className="text-[13px] text-gitter-muted">
-            Mobile / desktop
-            {stats.unknownDevice > 0 ? ` · ${stats.unknownDevice} unknown` : ""}
+          <div>
+            <div className="text-[26px] font-semibold tracking-[-0.02em]">{included}</div>
+            <div className="text-[13px] text-gitter-muted">Included in export</div>
           </div>
         </div>
       </div>
+
+      <RunStats stats={stats} />
+
       {stats.dropOff.length > 0 ? (
         <div className="mt-5 border-t border-gitter-line-soft pt-4">
           <div className="mb-2 text-[13px] font-medium text-gitter-muted">
@@ -123,54 +237,33 @@ function AbandonmentPanel({
           </ul>
         </div>
       ) : null}
+
       {stats.started === 0 ? (
         <p className="mb-0 mt-4 text-[13px] text-gitter-muted">
-          {showPilotPrimary
+          {isPilot
             ? "Add pilot testers on the Publish tab and share their personalized links. Preview and the open public link do not count here."
-            : "Starts are tracked from when this feature went live; earlier submissions are not counted here."}
+            : "Live starts appear after the survey is published. Earlier submissions from before start tracking are not counted here."}
         </p>
       ) : null}
-      <div className="mt-4 space-y-1.5 text-[12.5px] text-gitter-muted">
-        {showPilotPrimary ? (
-          liveStats.started > 0 ? (
-            <p className="m-0">
-              Live (after publish): {liveStats.started} started · {liveStats.completed} completed ·{" "}
-              {liveStats.abandoned} abandoned ({formatPercent(liveStats.abandonmentRate)})
-            </p>
-          ) : null
-        ) : pilotStats.started > 0 ? (
-          <p className="m-0">
-            Invited pilot: {pilotStats.started} started · {pilotStats.completed} completed ·{" "}
-            {pilotStats.abandoned} abandoned ({formatPercent(pilotStats.abandonmentRate)})
-          </p>
-        ) : null}
-        {uninvitedPilotStarts > 0 ? (
-          <p className="m-0">
-            {uninvitedPilotStarts} open-link pilot start
-            {uninvitedPilotStarts === 1 ? "" : "s"} not counted (admin/self-test via public link).
-          </p>
-        ) : null}
+
+      {isPilot && uninvitedPilotStarts > 0 ? (
+        <p className="mb-0 mt-3 text-[12.5px] text-gitter-muted">
+          {uninvitedPilotStarts} open-link pilot start
+          {uninvitedPilotStarts === 1 ? "" : "s"} not counted (admin/self-test via public link).
+        </p>
+      ) : null}
+
+      <div className="mt-5">
+        <ResponseTable
+          survey={survey}
+          responses={responses}
+          selectedId={selectedId}
+          emptyLabel={isPilot ? "No pilot responses yet." : "No live responses yet."}
+          onSelect={onSelect}
+        />
       </div>
     </section>
   );
-}
-
-function formatAnswer(value: unknown): string | null {
-  if (value == null || value === "") {
-    return null;
-  }
-  if (isFileUploadAnswer(value)) {
-    return value.files.map((file) => file.originalName).join("\n");
-  }
-  if (Array.isArray(value)) {
-    return value.map(String).join("\n");
-  }
-  if (typeof value === "object") {
-    return Object.entries(value as Record<string, unknown>)
-      .map(([key, item]) => `${key}: ${String(item)}`)
-      .join("\n");
-  }
-  return String(value);
 }
 
 export function ResponsesWorkspace({
@@ -189,11 +282,13 @@ export function ResponsesWorkspace({
     () => responses.find((response) => response.id === selectedId) ?? null,
     [responses, selectedId],
   );
-  const included = responses.filter((response) => !response.excluded).length;
   const tone = statusTone(survey.status);
   const visible = selected
     ? new Set(computeVisibleQuestionIds(survey, selected.answers))
     : new Set<string>();
+  const pilotResponses = responses.filter((response) => response.pilot);
+  const liveResponses = responses.filter((response) => !response.pilot);
+  const liveFirst = survey.status === "open" || survey.status === "closed";
 
   const toggleExcluded = async () => {
     if (!selected) {
@@ -251,6 +346,10 @@ export function ResponsesWorkspace({
     }
   };
 
+  const panels = liveFirst
+    ? (["live", "pilot"] as const)
+    : (["pilot", "live"] as const);
+
   return (
     <div className="min-h-screen bg-gitter-canvas">
       <header className="flex h-[58px] items-center gap-4 border-b border-gitter-line bg-white px-5">
@@ -275,82 +374,29 @@ export function ResponsesWorkspace({
         <ExportDialog survey={survey} responses={responses} />
       </header>
 
-      <main className="mx-auto w-full max-w-[1040px] px-8 py-14">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
-          <div>
-            <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Responses</h1>
-            <p className="mt-1.5 text-[14.5px] text-gitter-muted">
-              {statusLabel(survey.status)}
-              {survey.settings?.openDate ? ` · opened ${survey.settings.openDate}` : ""}
-            </p>
-          </div>
-          <div className="flex gap-9">
-            <div>
-              <div className="text-[30px] font-semibold tracking-[-0.02em]">
-                {responses.length}
-              </div>
-              <div className="text-[13px] text-gitter-muted">Submitted</div>
-            </div>
-            <div>
-              <div className="text-[30px] font-semibold tracking-[-0.02em]">{included}</div>
-              <div className="text-[13px] text-gitter-muted">Included in export</div>
-            </div>
-          </div>
+      <main className="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-8 py-14">
+        <div>
+          <h1 className="m-0 text-[32px] font-semibold tracking-[-0.025em]">Responses</h1>
+          <p className="mt-1.5 text-[14.5px] text-gitter-muted">
+            {statusLabel(survey.status)}
+            {survey.settings?.openDate ? ` · opened ${survey.settings.openDate}` : ""}
+            {" · "}
+            Pilot and live runs are counted separately.
+          </p>
         </div>
 
-        <AbandonmentPanel
-          survey={survey}
-          liveStats={abandonment.live}
-          pilotStats={abandonment.pilot}
-          uninvitedPilotStarts={uninvitedPilotStarts}
-        />
-
-        <section className="overflow-hidden rounded-[14px] border border-gitter-line bg-white">
-          <div className="grid grid-cols-[90px_1fr_100px_100px_90px_100px] gap-3 border-b border-gitter-line bg-[#f9fafc] px-6 py-3 text-[12.5px] font-medium text-gitter-muted">
-            <span>ID</span>
-            <span>Submitted</span>
-            <span>Duration</span>
-            <span>Answered</span>
-            <span>Run</span>
-            <span>Status</span>
-          </div>
-          {responses.length === 0 ? (
-            <div className="px-6 py-10 text-sm text-gitter-muted">No responses yet.</div>
-          ) : (
-            responses.map((response) => {
-              const answered = computeVisibleQuestionIds(survey, response.answers).filter(
-                (id) => response.answers[id] != null && response.answers[id] !== "",
-              ).length;
-              const active = response.id === selectedId;
-              return (
-                <button
-                  key={response.id}
-                  type="button"
-                  onClick={() => setSelectedId(response.id)}
-                  className={`grid w-full grid-cols-[90px_1fr_100px_100px_90px_100px] gap-3 border-t border-gitter-line-soft px-6 py-4 text-left text-sm text-gitter-ink hover:bg-[#f4f7fc] ${
-                    active ? "bg-[#eef3ff]" : "bg-white"
-                  }`}
-                >
-                  <span className="font-mono text-xs text-gitter-blue">
-                    {response.id.slice(0, 8)}
-                  </span>
-                  <span>{new Date(response.submittedAt).toLocaleString()}</span>
-                  <span>{formatDurationMinutes(response.durationMs)}</span>
-                  <span>
-                    {answered}/{survey.questions.length}
-                  </span>
-                  <span className={response.pilot ? "text-gitter-blue-hover" : "text-gitter-muted"}>
-                    {response.pilot ? "Pilot" : "Live"}
-                    {response.device ? ` · ${response.device}` : ""}
-                  </span>
-                  <span className={response.excluded ? "text-gitter-warn" : "text-gitter-ok"}>
-                    {response.excluded ? "Excluded" : "Included"}
-                  </span>
-                </button>
-              );
-            })
-          )}
-        </section>
+        {panels.map((kind) => (
+          <RunPanel
+            key={kind}
+            survey={survey}
+            kind={kind}
+            stats={kind === "pilot" ? abandonment.pilot : abandonment.live}
+            responses={kind === "pilot" ? pilotResponses : liveResponses}
+            uninvitedPilotStarts={uninvitedPilotStarts}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
+        ))}
       </main>
 
       {selected ? (
@@ -369,7 +415,7 @@ export function ResponsesWorkspace({
                   Submitted {new Date(selected.submittedAt).toLocaleString()}
                   {" · "}
                   {formatDurationMinutes(selected.durationMs)}
-                  {selected.pilot ? " · Pilot response" : ""}
+                  {selected.pilot ? " · Pilot response" : " · Live response"}
                 </div>
               </div>
               <button

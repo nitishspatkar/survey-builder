@@ -31,6 +31,7 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
       values: options.values,
       labelRow: options.labelRow ? "yes" : "no",
       includeExcluded: options.includeExcluded ? "yes" : "no",
+      run: options.run,
     });
     const anchor = document.createElement("a");
     anchor.href = `/researcher/responses/${survey.id}/export?${params.toString()}`;
@@ -104,6 +105,15 @@ export function ExportDialog({ survey, responses }: ExportDialogProps) {
                     choices: [
                       [true, "Include"],
                       [false, "Omit"],
+                    ] as const,
+                  },
+                  {
+                    key: "run" as const,
+                    title: "Run",
+                    choices: [
+                      ["all", "Pilot and live"],
+                      ["pilot", "Pilot only"],
+                      ["live", "Live only"],
                     ] as const,
                   },
                 ] as const

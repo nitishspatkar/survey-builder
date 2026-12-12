@@ -14,6 +14,7 @@ function readExportOptions(url: URL): Partial<ExportOptions> {
   const values = url.searchParams.get("values");
   const labelRow = url.searchParams.get("labelRow");
   const includeExcluded = url.searchParams.get("includeExcluded");
+  const run = url.searchParams.get("run");
 
   return {
     format: format === "xlsx" ? "xlsx" : "csv",
@@ -21,6 +22,7 @@ function readExportOptions(url: URL): Partial<ExportOptions> {
     values: values === "codes" ? "codes" : "labels",
     labelRow: labelRow !== "no",
     includeExcluded: includeExcluded === "yes",
+    run: run === "pilot" || run === "live" ? run : "all",
   };
 }
 

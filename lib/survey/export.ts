@@ -10,6 +10,7 @@ export type ExportOptions = {
   values: "labels" | "codes";
   labelRow: boolean;
   includeExcluded: boolean;
+  run: "all" | "pilot" | "live";
 };
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
@@ -18,6 +19,7 @@ export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   values: "labels",
   labelRow: true,
   includeExcluded: false,
+  run: "all",
 };
 
 type ExportColumn = {
@@ -267,9 +269,18 @@ export function buildExportTable(
   options: Partial<ExportOptions> = {},
 ): { columns: ExportColumn[]; rows: string[][] } {
   const resolved = { ...DEFAULT_EXPORT_OPTIONS, ...options };
-  const filtered = resolved.includeExcluded
-    ? responses
-    : responses.filter((response) => !response.excluded);
+  const filtered = responses.filter((response) => {
+    if (!resolved.includeExcluded && response.excluded) {
+      return false;
+    }
+    if (resolved.run === "pilot") {
+      return response.pilot;
+    }
+    if (resolved.run === "live") {
+      return !response.pilot;
+    }
+    return true;
+  });
   const columns = buildColumns(survey, resolved);
   const rows = filtered.map((response) =>
     columns.map((column) => column.get(response)),

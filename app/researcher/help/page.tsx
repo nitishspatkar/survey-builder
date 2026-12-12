@@ -199,15 +199,16 @@ export default async function ResearcherHelpPage() {
           <h2 className="m-0 text-[20px] font-semibold">Responses and abandonment</h2>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-[14.5px] leading-6 text-gitter-ink-soft">
             <li>
-              Open <b>Responses</b> for submitted answers, duration, pilot vs live, and device
-              (mobile / desktop).
+              Open <b>Responses</b> for submitted answers, duration, and device (mobile /
+              desktop). Pilot and live runs each have their own panel and stats.
             </li>
             <li>
-              <b>Completion &amp; abandonment</b> shows who started, completed, or left, plus
-              where people stopped. Analysis uses completed answers only.
+              Each panel shows who started, completed, or left, plus where people stopped.
+              Analysis uses completed answers only.
             </li>
             <li>
-              Export CSV/XLSX from Responses. Exclude individual responses from export if needed.
+              Export CSV/XLSX from Responses. Choose pilot, live, or both, and exclude
+              individual responses from export if needed.
             </li>
             <li>
               Completed responses and in-progress drafts are stored on the server so deploys and

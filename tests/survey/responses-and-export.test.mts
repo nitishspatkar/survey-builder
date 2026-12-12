@@ -66,6 +66,33 @@ test("CSV export includes stable metadata and question columns", async () => {
   assert.ok(csv.includes("What best describes your role?"));
 });
 
+test("CSV export can filter to pilot or live runs", async () => {
+  process.env.RESPONSE_STORAGE_PROVIDER = "memory";
+  resetResponseStorageProviderCache();
+  resetSurveyCatalogStoreForTests();
+
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+  const live = await createSurveyResponse({
+    surveyId: "demo-survey",
+    mode: "all",
+    answers: { q1_role: "Researcher" },
+  });
+  const pilot = await createSurveyResponse({
+    surveyId: "demo-survey",
+    mode: "all",
+    pilot: true,
+    answers: { q1_role: "Student" },
+  });
+  const responses = await listSurveyResponses("demo-survey");
+  const liveCsv = buildCsvExport(survey, responses, { run: "live" });
+  const pilotCsv = buildCsvExport(survey, responses, { run: "pilot" });
+  assert.ok(liveCsv.includes(live.id));
+  assert.equal(liveCsv.includes(pilot.id), false);
+  assert.ok(pilotCsv.includes(pilot.id));
+  assert.equal(pilotCsv.includes(live.id), false);
+});
+
 test("XLSX export buffer produces readable workbook", async () => {
   process.env.RESPONSE_STORAGE_PROVIDER = "memory";
   resetResponseStorageProviderCache();
