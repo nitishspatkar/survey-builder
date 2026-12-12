@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_GDPR_NOTICE,
   evaluateSurveyAccess,
+  gdprNoticeParagraphs,
   isSurveyContactEmail,
   normalizeSurveyContacts,
   normalizeSurveySettings,
@@ -21,7 +23,20 @@ test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
   assert.equal(settings.defaultMode, "section");
   assert.equal(settings.showProgress, true);
   assert.equal(settings.progressiveWithinSection, true);
+  assert.equal(settings.gdprNotice, DEFAULT_GDPR_NOTICE);
   assert.deepEqual(settings.contacts, []);
+});
+
+test("normalizeSurveySettings keeps a saved GDPR notice and restores blank text", () => {
+  const custom = normalizeSurveySettings({
+    gdprNotice: "Custom controller notice.\n\nCustom retention notice.",
+  });
+  assert.equal(custom.gdprNotice, "Custom controller notice.\n\nCustom retention notice.");
+  assert.deepEqual(gdprNoticeParagraphs(custom.gdprNotice), [
+    "Custom controller notice.",
+    "Custom retention notice.",
+  ]);
+  assert.equal(normalizeSurveySettings({ gdprNotice: "   " }).gdprNotice, DEFAULT_GDPR_NOTICE);
 });
 
 test("normalizeSurveySettings keeps saved privacy notes and complete contacts", () => {
@@ -138,6 +153,7 @@ test("validateSurveyDraft persists settings on save payload", () => {
     layout: [{ type: "question", id: "q1" }],
     settings: {
       consent: "Updated consent",
+      gdprNotice: "Saved GDPR notice for this study.",
       accessPassword: "secret",
       openDate: "2026-11-01",
       defaultMode: "single",
@@ -145,6 +161,7 @@ test("validateSurveyDraft persists settings on save payload", () => {
   });
   assert.equal(result.ok, true);
   assert.equal(result.survey?.settings?.consent, "Updated consent");
+  assert.equal(result.survey?.settings?.gdprNotice, "Saved GDPR notice for this study.");
   assert.equal(result.survey?.settings?.accessPassword, "secret");
   assert.equal(result.survey?.settings?.defaultMode, "section");
 });

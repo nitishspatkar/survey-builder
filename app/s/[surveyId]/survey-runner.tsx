@@ -15,7 +15,7 @@ import {
 } from "@/lib/survey/catalog";
 import { computeVisibleQuestionIds, validateSurveyAnswers } from "@/lib/survey/runtime";
 import {
-  DEFAULT_GDPR_NOTICE_PARAGRAPHS,
+  gdprNoticeParagraphs,
   withSurveySettings,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
@@ -1726,7 +1726,7 @@ export function SurveyRunner({
                         How your data is handled
                       </summary>
                       <div className="mt-2 space-y-2 leading-6">
-                        {DEFAULT_GDPR_NOTICE_PARAGRAPHS.map((paragraph) => (
+                        {gdprNoticeParagraphs(survey.settings.gdprNotice).map((paragraph) => (
                           <p key={paragraph} className="m-0">
                             {paragraph}
                           </p>

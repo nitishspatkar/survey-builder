@@ -34,7 +34,7 @@ import {
 } from "@/lib/survey/public-link";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
 import {
-  DEFAULT_GDPR_NOTICE_PARAGRAPHS,
+  DEFAULT_GDPR_NOTICE,
   SURVEY_CONTACTS_MAX,
   evaluateSurveyAccess,
   normalizeSurveySettings,
@@ -2460,8 +2460,8 @@ export function SurveyBuilder({
             <div>
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Survey settings</h2>
               <p className="mt-1.5 text-[14.5px] text-gitter-muted">
-                Put participant-facing information in the matching block. The default GDPR
-                notice stays the same for every survey.
+                Put participant-facing information in the matching block. The GDPR notice
+                starts with the default text and can be edited for this survey.
               </p>
             </div>
 
@@ -2713,22 +2713,34 @@ export function SurveyBuilder({
               <div>
                 <div className="text-[15px] font-semibold">Data protection</div>
                 <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
-                  Participants see the default GDPR notice. Study-specific notes can be added
-                  below it.
+                  Participants see this notice under How your data is handled. Keep retention
+                  and access wording accurate if you edit it. Study-specific notes can be
+                  added below.
                 </p>
               </div>
-              <div className="rounded-[12px] border border-[#e4e9f2] bg-[#f8fafc] px-4 py-3.5">
-                <div className="text-[13px] font-medium text-gitter-muted-2">
-                  Default GDPR notice · always shown · not editable
-                </div>
-                <div className="mt-2 space-y-2 text-[13.5px] leading-6 text-gitter-ink-soft">
-                  {DEFAULT_GDPR_NOTICE_PARAGRAPHS.map((paragraph) => (
-                    <p key={paragraph} className="m-0">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-              </div>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                GDPR notice
+                <span className="font-normal text-[13px] leading-5 text-gitter-muted">
+                  Default text is filled in. Edit it for this survey, or restore the default.
+                </span>
+                <textarea
+                  value={settings.gdprNotice}
+                  onChange={(event) =>
+                    setSettings((prev) => ({ ...prev, gdprNotice: event.target.value }))
+                  }
+                  rows={8}
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setSettings((prev) => ({ ...prev, gdprNotice: DEFAULT_GDPR_NOTICE }))
+                }
+                className="self-start rounded-[10px] border border-[#dbe1ea] bg-white px-4 py-2 text-sm hover:bg-[#f1f5f9]"
+              >
+                Restore default
+              </button>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Additional privacy notes
                 <span className="font-normal text-[13px] leading-5 text-gitter-muted">

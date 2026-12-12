@@ -12,18 +12,37 @@ export type SurveyContact = {
   email: string;
 };
 
-/** Built-in participant notice. Shown on every survey and not edited per study. */
+/** Built-in participant notice. New surveys start with this text, and researchers can edit it. */
 export const DEFAULT_GDPR_NOTICE_PARAGRAPHS = [
   "The research team responsible for this survey is the data controller. Contact the research team named on this page for privacy questions.",
   "We store your answers, in-progress drafts, and basic technical records such as start time and device type. Pilot invite emails are stored with those tester links. We do not store IP addresses with your answers. This browser keeps a local progress record, and after a live submit it remembers that this browser already submitted.",
   "Drafts are kept for up to 90 days. Submitted responses are kept until the research team deletes them or the survey. You may ask for access, correction, or deletion where your response can be identified, and you may complain to your data protection authority.",
 ] as const;
 
+export const DEFAULT_GDPR_NOTICE = DEFAULT_GDPR_NOTICE_PARAGRAPHS.join("\n\n");
+
+export function normalizeGdprNotice(value: unknown): string {
+  if (typeof value !== "string") {
+    return DEFAULT_GDPR_NOTICE;
+  }
+  const trimmed = value.trim();
+  return trimmed || DEFAULT_GDPR_NOTICE;
+}
+
+export function gdprNoticeParagraphs(notice: string): string[] {
+  return notice
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+}
+
 export const SURVEY_CONTACTS_MAX = 8;
 
 export type SurveySettings = {
   consent: string;
-  /** Optional study-specific privacy notes. The default GDPR notice is always shown separately. */
+  /** Participant GDPR notice. Starts as the default text and can be edited per survey. */
+  gdprNotice: string;
+  /** Optional study-specific privacy notes. Shown after the GDPR notice. */
   privacy: string;
   contacts: SurveyContact[];
   anonymous: boolean;
@@ -42,6 +61,7 @@ export type SurveySettings = {
 export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   consent:
     "Participation is voluntary and you may stop at any time. Your answers will be used for research only.",
+  gdprNotice: DEFAULT_GDPR_NOTICE,
   privacy:
     "The research team uses your answers for this study. Results are reported in aggregate. You can ask the research team to access or delete your response where it can be identified.",
   contacts: [],
@@ -154,6 +174,7 @@ export function normalizeSurveySettings(
   return {
     ...merged,
     defaultMode,
+    gdprNotice: normalizeGdprNotice(settings?.gdprNotice ?? merged.gdprNotice),
     branding: normalizeSurveyBranding(settings?.branding ?? merged.branding),
     contacts: normalizeSurveyContacts(settings?.contacts ?? merged.contacts),
   };
