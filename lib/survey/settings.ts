@@ -7,9 +7,25 @@ import {
 
 export type { SurveyBranding, SurveyBrandLogo } from "./branding";
 
+export type SurveyContact = {
+  name: string;
+  email: string;
+};
+
+/** Built-in participant notice. Shown on every survey and not edited per study. */
+export const DEFAULT_GDPR_NOTICE_PARAGRAPHS = [
+  "The research team responsible for this survey is the data controller. Contact the research team named on this page for privacy questions.",
+  "We store your answers, in-progress drafts, and basic technical records such as start time and device type. Pilot invite emails are stored with those tester links. We do not store IP addresses with your answers. This browser keeps a local progress record, and after a live submit it remembers that this browser already submitted.",
+  "Drafts are kept for up to 30 days. Submitted responses are kept until the research team deletes them or the survey. You may ask for access, correction, or deletion where your response can be identified, and you may complain to your data protection authority.",
+] as const;
+
+export const SURVEY_CONTACTS_MAX = 8;
+
 export type SurveySettings = {
   consent: string;
+  /** Optional study-specific privacy notes. The default GDPR notice is always shown separately. */
   privacy: string;
+  contacts: SurveyContact[];
   anonymous: boolean;
   showProgress: boolean;
   spamProtection: boolean;
@@ -28,6 +44,7 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
     "Participation is voluntary and you may stop at any time. Your answers will be used for research only.",
   privacy:
     "The research team uses your answers for this study. Results are reported in aggregate. You can ask the research team to access or delete your response where it can be identified.",
+  contacts: [],
   anonymous: true,
   showProgress: true,
   spamProtection: true,
@@ -44,6 +61,35 @@ export type SurveyRecordWithSettings = SurveyRecord & {
   settings: SurveySettings;
 };
 
+const CONTACT_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function normalizeSurveyContacts(
+  contacts?: Array<Partial<SurveyContact> | null> | null,
+): SurveyContact[] {
+  if (!Array.isArray(contacts)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const normalized: SurveyContact[] = [];
+  for (const contact of contacts) {
+    if (!contact || typeof contact !== "object") {
+      continue;
+    }
+    const name = typeof contact.name === "string" ? contact.name.trim().slice(0, 120) : "";
+    const email =
+      typeof contact.email === "string" ? contact.email.trim().toLowerCase().slice(0, 160) : "";
+    if (!name || !CONTACT_EMAIL_RE.test(email) || seen.has(email)) {
+      continue;
+    }
+    seen.add(email);
+    normalized.push({ name, email });
+    if (normalized.length >= SURVEY_CONTACTS_MAX) {
+      break;
+    }
+  }
+  return normalized;
+}
+
 export function normalizeSurveySettings(
   settings?: Partial<SurveySettings> | null,
   supportedModes: PresentationMode[] = ["all", "single", "section"],
@@ -59,6 +105,7 @@ export function normalizeSurveySettings(
     ...merged,
     defaultMode,
     branding: normalizeSurveyBranding(settings?.branding ?? merged.branding),
+    contacts: normalizeSurveyContacts(settings?.contacts ?? merged.contacts),
   };
 }
 

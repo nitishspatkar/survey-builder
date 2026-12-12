@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   evaluateSurveyAccess,
+  normalizeSurveyContacts,
   normalizeSurveySettings,
   withSurveySettings,
 } from "../../lib/survey/settings";
@@ -18,6 +19,26 @@ test("normalizeSurveySettings fills defaults and clamps defaultMode", () => {
   assert.equal(settings.defaultMode, "section");
   assert.equal(settings.showProgress, true);
   assert.equal(settings.progressiveWithinSection, true);
+  assert.deepEqual(settings.contacts, []);
+});
+
+test("normalizeSurveySettings keeps saved privacy notes and complete contacts", () => {
+  const settings = normalizeSurveySettings({
+    privacy: "Saved researcher privacy text.",
+    contacts: [
+      { name: "Ada Lovelace", email: "Ada@Example.org" },
+      { name: "Incomplete", email: "" },
+      { name: "Ada Again", email: "ada@example.org" },
+    ],
+  });
+  assert.equal(settings.privacy, "Saved researcher privacy text.");
+  assert.deepEqual(settings.contacts, [
+    { name: "Ada Lovelace", email: "ada@example.org" },
+  ]);
+  assert.deepEqual(
+    normalizeSurveyContacts([{ name: "  ", email: "bad" }]),
+    [],
+  );
 });
 
 test("evaluateSurveyAccess blocks draft, closed, dates, and limits", () => {

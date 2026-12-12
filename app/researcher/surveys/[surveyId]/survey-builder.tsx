@@ -34,6 +34,8 @@ import {
 } from "@/lib/survey/public-link";
 import { computeVisibleQuestionIds } from "@/lib/survey/runtime";
 import {
+  DEFAULT_GDPR_NOTICE_PARAGRAPHS,
+  SURVEY_CONTACTS_MAX,
   evaluateSurveyAccess,
   normalizeSurveySettings,
   type SurveySettings,
@@ -2447,7 +2449,8 @@ export function SurveyBuilder({
             <div>
               <h2 className="m-0 text-[22px] font-semibold tracking-[-0.02em]">Survey settings</h2>
               <p className="mt-1.5 text-[14.5px] text-gitter-muted">
-                How participants see and complete the survey.
+                Put participant-facing information in the matching block. The default GDPR
+                notice stays the same for every survey.
               </p>
             </div>
 
@@ -2676,6 +2679,12 @@ export function SurveyBuilder({
             </div>
 
             <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">
+              <div>
+                <div className="text-[15px] font-semibold">Welcome and consent</div>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                  Shown on the welcome page above the Start survey button.
+                </p>
+              </div>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
                 Consent text
                 <textarea
@@ -2687,8 +2696,34 @@ export function SurveyBuilder({
                   className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
                 />
               </label>
+            </div>
+
+            <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">
+              <div>
+                <div className="text-[15px] font-semibold">Data protection</div>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                  Participants see the default GDPR notice. Study-specific notes can be added
+                  below it.
+                </p>
+              </div>
+              <div className="rounded-[12px] border border-[#e4e9f2] bg-[#f8fafc] px-4 py-3.5">
+                <div className="text-[13px] font-medium text-gitter-muted-2">
+                  Default GDPR notice · always shown · not editable
+                </div>
+                <div className="mt-2 space-y-2 text-[13.5px] leading-6 text-gitter-ink-soft">
+                  {DEFAULT_GDPR_NOTICE_PARAGRAPHS.map((paragraph) => (
+                    <p key={paragraph} className="m-0">
+                      {paragraph}
+                    </p>
+                  ))}
+                </div>
+              </div>
               <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Privacy information
+                Additional privacy notes
+                <span className="font-normal text-[13px] leading-5 text-gitter-muted">
+                  Optional study-specific details. Leave the saved text as it is unless the
+                  study needs extra information.
+                </span>
                 <textarea
                   value={settings.privacy}
                   onChange={(event) =>
@@ -2700,7 +2735,99 @@ export function SurveyBuilder({
               </label>
             </div>
 
+            <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">
+              <div>
+                <div className="text-[15px] font-semibold">Contact persons</div>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                  Names and email addresses shown on the welcome page if participants need to
+                  reach the research team.
+                </p>
+              </div>
+              {settings.contacts.length === 0 ? (
+                <p className="m-0 rounded-[10px] border border-[#f3d7a1] bg-[#fff8eb] px-3 py-2.5 text-[13.5px] leading-5 text-[#8a5a00]">
+                  Add at least one contact person so participants know who to approach.
+                </p>
+              ) : null}
+              <ul className="m-0 flex list-none flex-col gap-3 p-0">
+                {settings.contacts.map((contact, index) => (
+                  <li
+                    key={`contact-${index}`}
+                    className="grid gap-3 rounded-[12px] border border-[#e8edf4] bg-[#f8fafc] p-3 sm:grid-cols-[1fr_1fr_auto]"
+                  >
+                    <label className="flex flex-col gap-1 text-[13px] font-medium">
+                      Name
+                      <input
+                        type="text"
+                        value={contact.name}
+                        onChange={(event) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            contacts: prev.contacts.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? { ...item, name: event.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                        className="rounded-[10px] border border-gitter-line-strong bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[13px] font-medium">
+                      Email
+                      <input
+                        type="email"
+                        value={contact.email}
+                        onChange={(event) =>
+                          setSettings((prev) => ({
+                            ...prev,
+                            contacts: prev.contacts.map((item, itemIndex) =>
+                              itemIndex === index
+                                ? { ...item, email: event.target.value }
+                                : item,
+                            ),
+                          }))
+                        }
+                        className="rounded-[10px] border border-gitter-line-strong bg-white px-3 py-2 text-sm outline-none focus:border-gitter-blue"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings((prev) => ({
+                          ...prev,
+                          contacts: prev.contacts.filter((_, itemIndex) => itemIndex !== index),
+                        }))
+                      }
+                      className="h-10 self-end rounded-[10px] px-3 text-[13px] text-[#b4281f] hover:bg-white"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {settings.contacts.length < SURVEY_CONTACTS_MAX ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      contacts: [...prev.contacts, { name: "", email: "" }],
+                    }))
+                  }
+                  className="inline-flex h-10 w-fit items-center rounded-[10px] border border-dashed border-[#9fb4e8] bg-gitter-blue-soft/40 px-3.5 text-[13.5px] font-medium text-gitter-blue-hover hover:bg-gitter-blue-soft"
+                >
+                  + Add contact person
+                </button>
+              ) : null}
+            </div>
+
             <div className="rounded-[14px] border border-gitter-line bg-white px-6 py-2">
+              <div className="border-b border-[#eef1f6] py-4">
+                <div className="text-[15px] font-semibold">Participant experience</div>
+                <p className="mt-1 mb-0 text-[13.5px] leading-5 text-gitter-muted">
+                  Progress, anonymity, and spam protection for this survey.
+                </p>
+              </div>
               {(
                 [
                   {

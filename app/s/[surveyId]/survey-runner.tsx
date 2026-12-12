@@ -15,6 +15,7 @@ import {
 } from "@/lib/survey/catalog";
 import { computeVisibleQuestionIds, validateSurveyAnswers } from "@/lib/survey/runtime";
 import {
+  DEFAULT_GDPR_NOTICE_PARAGRAPHS,
   withSurveySettings,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
@@ -1686,6 +1687,27 @@ export function SurveyRunner({
                       counted in Pilot or Live results.
                     </div>
                   ) : null}
+                  {survey.settings.contacts.length > 0 ? (
+                    <div className="rounded-[14px] border border-[#e4e9f2] bg-white px-4 py-3.5">
+                      <div className="text-[14.5px] font-medium text-gitter-ink">
+                        Contact the research team
+                      </div>
+                      <ul className="mt-2 mb-0 flex list-none flex-col gap-1.5 p-0 text-[14.5px] leading-6 text-gitter-ink-soft">
+                        {survey.settings.contacts.map((contact) => (
+                          <li key={contact.email}>
+                            {contact.name}
+                            {" · "}
+                            <a
+                              href={`mailto:${contact.email}`}
+                              className="text-gitter-blue underline"
+                            >
+                              {contact.email}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                   <div className="flex flex-col gap-3.5 rounded-[14px] bg-[#f3f6fb] p-5">
                     <div className="text-[14.5px] leading-6 text-gitter-ink-soft">
                       {survey.settings.consent}
@@ -1704,24 +1726,11 @@ export function SurveyRunner({
                         How your data is handled
                       </summary>
                       <div className="mt-2 space-y-2 leading-6">
-                        <p className="m-0">
-                          The research team responsible for this survey is the data controller.
-                          Use the contact named in the study information above for privacy
-                          questions.
-                        </p>
-                        <p className="m-0">
-                          We store your answers, in-progress drafts, and basic technical
-                          records such as start time and device type. Pilot invite emails are
-                          stored with those tester links. We do not store IP addresses with
-                          your answers. This browser keeps a local progress record, and after a
-                          live submit it remembers that this browser already submitted.
-                        </p>
-                        <p className="m-0">
-                          Drafts are kept for up to 30 days. Submitted responses are kept until
-                          the research team deletes them or the survey. You may ask for access,
-                          correction, or deletion where your response can be identified, and you
-                          may complain to your data protection authority.
-                        </p>
+                        {DEFAULT_GDPR_NOTICE_PARAGRAPHS.map((paragraph) => (
+                          <p key={paragraph} className="m-0">
+                            {paragraph}
+                          </p>
+                        ))}
                         {survey.settings.privacy ? (
                           <p className="m-0">{survey.settings.privacy}</p>
                         ) : null}
