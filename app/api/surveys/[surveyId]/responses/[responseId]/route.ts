@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { hasSurveyAccess } from "@/lib/auth/authorization";
+import { deleteResponseUploads } from "@/lib/survey/response-files";
 import {
   deleteSurveyResponse,
   getSurveyResponseById,
@@ -58,6 +59,7 @@ export async function DELETE(
     return NextResponse.json({ ok: false, message: "Response not found." }, { status: 404 });
   }
 
+  deleteResponseUploads(surveyId, existing);
   await deleteSurveyResponse(surveyId, responseId);
   return NextResponse.json({ ok: true });
 }

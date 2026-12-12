@@ -101,6 +101,29 @@ test("CSV export can filter to pilot or live runs", async () => {
   assert.equal(pilotCsv.includes(staff.id), false);
 });
 
+test("CSV export can download one identified response", async () => {
+  process.env.RESPONSE_STORAGE_PROVIDER = "memory";
+  resetResponseStorageProviderCache();
+  resetSurveyCatalogStoreForTests();
+
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+  const first = await createSurveyResponse({
+    surveyId: "demo-survey",
+    mode: "all",
+    answers: { q1_role: "Researcher" },
+  });
+  const second = await createSurveyResponse({
+    surveyId: "demo-survey",
+    mode: "all",
+    answers: { q1_role: "Student" },
+  });
+  const responses = await listSurveyResponses("demo-survey");
+  const csv = buildCsvExport(survey, responses, { responseId: first.id });
+  assert.ok(csv.includes(first.id));
+  assert.equal(csv.includes(second.id), false);
+});
+
 test("XLSX export buffer produces readable workbook", async () => {
   process.env.RESPONSE_STORAGE_PROVIDER = "memory";
   resetResponseStorageProviderCache();

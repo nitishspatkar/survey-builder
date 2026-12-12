@@ -152,3 +152,7 @@ export function deleteSurveyUpload(surveyId: string, fileId: string): void {
   rmSync(/*turbopackIgnore: true*/ binaryPath, { force: true });
   rmSync(/*turbopackIgnore: true*/ metaPath(surveyId, fileId), { force: true });
 }
+
+export function deleteSurveyUploads(surveyId: string): void {
+  rmSync(/*turbopackIgnore: true*/ surveyDir(surveyId), { recursive: true, force: true });
+}

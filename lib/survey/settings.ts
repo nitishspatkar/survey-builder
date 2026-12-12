@@ -16,7 +16,7 @@ export type SurveyContact = {
 export const DEFAULT_GDPR_NOTICE_PARAGRAPHS = [
   "The research team responsible for this survey is the data controller. Contact the research team named on this page for privacy questions.",
   "We store your answers, in-progress drafts, and basic technical records such as start time and device type. Pilot invite emails are stored with those tester links. We do not store IP addresses with your answers. This browser keeps a local progress record, and after a live submit it remembers that this browser already submitted.",
-  "Drafts are kept for up to 30 days. Submitted responses are kept until the research team deletes them or the survey. You may ask for access, correction, or deletion where your response can be identified, and you may complain to your data protection authority.",
+  "Drafts are kept for up to 90 days. Submitted responses are kept until the research team deletes them or the survey. You may ask for access, correction, or deletion where your response can be identified, and you may complain to your data protection authority.",
 ] as const;
 
 export const SURVEY_CONTACTS_MAX = 8;

@@ -15,14 +15,16 @@ function readExportOptions(url: URL): Partial<ExportOptions> {
   const labelRow = url.searchParams.get("labelRow");
   const includeExcluded = url.searchParams.get("includeExcluded");
   const run = url.searchParams.get("run");
+  const responseId = url.searchParams.get("responseId")?.trim();
 
   return {
     format: format === "xlsx" ? "xlsx" : "csv",
     multiChoice: multi === "one" ? "one" : "cols",
     values: values === "codes" ? "codes" : "labels",
     labelRow: labelRow !== "no",
-    includeExcluded: includeExcluded === "yes",
+    includeExcluded: includeExcluded === "yes" || Boolean(responseId),
     run: run === "pilot" || run === "live" ? run : "all",
+    responseId: responseId || undefined,
   };
 }
 
@@ -46,22 +48,28 @@ export async function GET(
 
   if (options.format === "xlsx") {
     const buffer = buildXlsxExportBuffer(survey, responses, options);
+    const filename = options.responseId
+      ? `${surveyId}-response-${options.responseId}.xlsx`
+      : `${surveyId}-responses.xlsx`;
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "content-type":
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "content-disposition": `attachment; filename="${surveyId}-responses.xlsx"`,
+        "content-disposition": `attachment; filename="${filename}"`,
       },
     });
   }
 
   const csv = buildCsvExport(survey, responses, options);
+  const filename = options.responseId
+    ? `${surveyId}-response-${options.responseId}.csv`
+    : `${surveyId}-responses.csv`;
   return new NextResponse(csv, {
     status: 200,
     headers: {
       "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="${surveyId}-responses.csv"`,
+      "content-disposition": `attachment; filename="${filename}"`,
     },
   });
 }

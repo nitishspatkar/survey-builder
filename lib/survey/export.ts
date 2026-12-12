@@ -11,6 +11,8 @@ export type ExportOptions = {
   labelRow: boolean;
   includeExcluded: boolean;
   run: "all" | "pilot" | "live";
+  /** When set, export only this response, including excluded or staff-test rows. */
+  responseId?: string;
 };
 
 export const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
@@ -270,6 +272,9 @@ export function buildExportTable(
 ): { columns: ExportColumn[]; rows: string[][] } {
   const resolved = { ...DEFAULT_EXPORT_OPTIONS, ...options };
   const filtered = responses.filter((response) => {
+    if (resolved.responseId) {
+      return response.id === resolved.responseId;
+    }
     if (!resolved.includeExcluded && response.excluded) {
       return false;
     }

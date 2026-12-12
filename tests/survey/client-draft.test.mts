@@ -45,7 +45,7 @@ test("client draft round-trips in localStorage when available", () => {
     startedAt: "2026-03-11T10:00:00.000Z",
     attemptId: "att-1",
     device: "mobile",
-    updatedAt: "2026-03-11T10:05:00.000Z",
+    updatedAt: new Date().toISOString(),
   });
   // Structure changed: q2 removed — draft still restores with reconciled answers.
   const restored = readSurveyClientDraft("draft-test", ["q1"]);
@@ -53,4 +53,29 @@ test("client draft round-trips in localStorage when available", () => {
   assert.equal(restored?.draft.answers.q2, undefined);
   assert.equal(restored?.structureChanged, true);
   clearSurveyClientDraft("draft-test");
+});
+
+test("client draft older than 90 days is dropped", () => {
+  if (typeof globalThis.localStorage === "undefined") {
+    return;
+  }
+  clearSurveyClientDraft("draft-expired");
+  writeSurveyClientDraft({
+    version: 1,
+    surveyId: "draft-expired",
+    structureKey: "q1",
+    mode: "section",
+    step: "questions",
+    answers: { q1: "yes" },
+    rankingConfirmed: {},
+    currentId: null,
+    history: [],
+    sectionIndex: 0,
+    sectionHistory: [],
+    startedAt: "2026-01-01T10:00:00.000Z",
+    attemptId: "att-old",
+    device: "desktop",
+    updatedAt: "2026-01-01T10:05:00.000Z",
+  });
+  assert.equal(readSurveyClientDraft("draft-expired", ["q1"]), null);
 });

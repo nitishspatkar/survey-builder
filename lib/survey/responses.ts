@@ -67,3 +67,10 @@ export async function deleteSurveyResponse(
 ): Promise<boolean> {
   return getResponseStorageProvider().delete(surveyId, responseId);
 }
+
+export async function deleteSurveyResponses(surveyId: string): Promise<void> {
+  const responses = await listSurveyResponses(surveyId);
+  for (const response of responses) {
+    await deleteSurveyResponse(surveyId, response.id);
+  }
+}

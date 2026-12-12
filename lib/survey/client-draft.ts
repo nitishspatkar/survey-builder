@@ -1,6 +1,7 @@
 import type { PresentationMode } from "./catalog";
 import type { AnswerValue } from "./branching";
 import { reconcileDraftAnswers } from "./draft-reconcile";
+import { isDraftExpired } from "./draft-retention";
 
 /**
  * Local progress cache (localStorage). Server drafts are the durable source of
@@ -117,6 +118,10 @@ export function readSurveyClientDraft(
     }
     const parsed = JSON.parse(raw) as SurveyClientDraft;
     if (!parsed || parsed.version !== 1 || parsed.surveyId !== surveyId) {
+      return null;
+    }
+    if (isDraftExpired(parsed.updatedAt)) {
+      clearSurveyClientDraft(surveyId);
       return null;
     }
     const currentKey = structureKeyForQuestions(questionIds);

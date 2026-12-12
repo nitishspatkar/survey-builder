@@ -3,6 +3,7 @@ import path from "node:path";
 import type { AnswerValue } from "./branching";
 import type { PresentationMode } from "./catalog";
 import type { ClientDeviceClass } from "./client-draft";
+import { DRAFT_TTL_MS, isDraftExpired } from "./draft-retention";
 
 export { reconcileDraftAnswers } from "./draft-reconcile";
 
@@ -11,7 +12,7 @@ export { reconcileDraftAnswers } from "./draft-reconcile";
  * Kept out of exports/analysis until the participant submits.
  */
 
-export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export { DRAFT_TTL_MS } from "./draft-retention";
 
 export type SurveyProgressDraft = {
   version: 1;
@@ -91,15 +92,19 @@ function getStore(): DraftStore {
             ? ((parsed as { drafts: unknown[] }).drafts as unknown[])
             : [];
         const now = Date.now();
+        let droppedExpired = false;
         for (const item of drafts) {
           if (!isDraft(item)) {
             continue;
           }
-          const updated = Date.parse(item.updatedAt);
-          if (Number.isFinite(updated) && now - updated > DRAFT_TTL_MS) {
+          if (isDraftExpired(item.updatedAt, now)) {
+            droppedExpired = true;
             continue;
           }
           globalState[STORE_KEY].set(draftKey(item.surveyId, item.attemptId), item);
+        }
+        if (droppedExpired) {
+          persistSoon();
         }
       } catch {
         // Missing/corrupt: empty.
@@ -182,8 +187,7 @@ export function getSurveyDraft(
   if (!draft) {
     return null;
   }
-  const updated = Date.parse(draft.updatedAt);
-  if (Number.isFinite(updated) && Date.now() - updated > DRAFT_TTL_MS) {
+  if (isDraftExpired(draft.updatedAt)) {
     getStore().delete(draftKey(surveyId, attemptId));
     persistSoon();
     return null;

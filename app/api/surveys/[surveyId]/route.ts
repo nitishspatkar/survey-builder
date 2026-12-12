@@ -3,6 +3,9 @@ import { hasSurveyAccess } from "@/lib/auth/authorization";
 import { deleteSurveyAttempts } from "@/lib/survey/attempts";
 import { deleteSurveyDraftsForSurvey } from "@/lib/survey/drafts";
 import { deletePilotInvitesForSurvey } from "@/lib/survey/pilot-invites";
+import { deleteResponseUploads } from "@/lib/survey/response-files";
+import { deleteSurveyResponses, listSurveyResponses } from "@/lib/survey/responses";
+import { deleteSurveyUploads } from "@/lib/survey/uploads/storage";
 import {
   deleteSurveyRecord,
   getSurveyRecordById,
@@ -145,10 +148,16 @@ export async function DELETE(
     return NextResponse.json({ ok: false, message: "Survey not found." }, { status: 404 });
   }
 
+  const responses = await listSurveyResponses(surveyId);
+  for (const response of responses) {
+    deleteResponseUploads(surveyId, response);
+  }
+  await deleteSurveyResponses(surveyId);
   deleteSurveyRecord(surveyId);
   deleteSurveyAttempts(surveyId);
   deleteSurveyDraftsForSurvey(surveyId);
   deletePilotInvitesForSurvey(surveyId);
+  deleteSurveyUploads(surveyId);
   return NextResponse.json({ ok: true });
 }
 

@@ -16,9 +16,32 @@ import { ExportDialog } from "./export-dialog";
 type ResponsesWorkspaceProps = {
   survey: SurveyRecord;
   responses: SurveyResponseRecord[];
+  responseIdentities?: Record<string, { inviteEmail?: string }>;
   abandonment: { live: AbandonmentStats; pilot: AbandonmentStats };
   initialSelectedId?: string | null;
 };
+
+function responseMatchesQuery(
+  response: SurveyResponseRecord,
+  query: string,
+  inviteEmail?: string,
+): boolean {
+  const needle = query.trim().toLowerCase();
+  if (!needle) {
+    return true;
+  }
+  if (response.id.toLowerCase().includes(needle)) {
+    return true;
+  }
+  if (inviteEmail?.toLowerCase().includes(needle)) {
+    return true;
+  }
+  return Object.values(response.answers).some((value) =>
+    String(formatAnswer(value) ?? "")
+      .toLowerCase()
+      .includes(needle),
+  );
+}
 
 type RunKind = "pilot" | "live";
 
@@ -259,11 +282,13 @@ function RunPanel({
 export function ResponsesWorkspace({
   survey,
   responses,
+  responseIdentities = {},
   abandonment,
   initialSelectedId = null,
 }: ResponsesWorkspaceProps) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const [lookup, setLookup] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -276,8 +301,14 @@ export function ResponsesWorkspace({
     ? new Set(computeVisibleQuestionIds(survey, selected.answers))
     : new Set<string>();
   const studyResponses = responses.filter((response) => !response.staffTest);
-  const pilotResponses = studyResponses.filter((response) => response.pilot);
-  const liveResponses = studyResponses.filter((response) => !response.pilot);
+  const matchesLookup = (response: SurveyResponseRecord) =>
+    responseMatchesQuery(response, lookup, responseIdentities[response.id]?.inviteEmail);
+  const pilotResponses = studyResponses
+    .filter((response) => response.pilot)
+    .filter(matchesLookup);
+  const liveResponses = studyResponses
+    .filter((response) => !response.pilot)
+    .filter(matchesLookup);
   const liveFirst = survey.status === "open" || survey.status === "closed";
 
   const toggleExcluded = async () => {
@@ -374,6 +405,21 @@ export function ResponsesWorkspace({
           </p>
         </div>
 
+        <label className="flex flex-col gap-1.5 text-sm font-medium">
+          Find one response
+          <input
+            type="search"
+            value={lookup}
+            onChange={(event) => setLookup(event.target.value)}
+            placeholder="Email, response ID, or an answer such as a contact address"
+            className="h-11 rounded-[10px] border border-gitter-line-strong bg-white px-3 text-[15px] outline-none focus:border-gitter-blue"
+          />
+          <span className="font-normal text-[13px] leading-5 text-gitter-muted">
+            Use this when one person asks for their data. Open the matching response to
+            review, download, or delete it.
+          </span>
+        </label>
+
         {panels.map((kind) => (
           <RunPanel
             key={kind}
@@ -404,6 +450,9 @@ export function ResponsesWorkspace({
                   {" · "}
                   {formatDurationMinutes(selected.durationMs)}
                   {selected.pilot ? " · Pilot response" : " · Live response"}
+                  {responseIdentities[selected.id]?.inviteEmail
+                    ? ` · ${responseIdentities[selected.id]?.inviteEmail}`
+                    : ""}
                 </div>
               </div>
               <button
@@ -475,6 +524,12 @@ export function ResponsesWorkspace({
               })}
             </div>
             <div className="flex flex-wrap items-center gap-2.5 border-t border-[#eef1f6] px-7 py-4">
+              <a
+                href={`/researcher/responses/${survey.id}/export?format=csv&responseId=${encodeURIComponent(selected.id)}`}
+                className="inline-flex h-10 items-center rounded-[10px] border border-[#dbe1ea] bg-white px-4 text-sm no-underline hover:bg-[#f1f5f9]"
+              >
+                Download this response
+              </a>
               <button
                 type="button"
                 disabled={busy}

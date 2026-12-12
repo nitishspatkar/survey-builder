@@ -212,8 +212,12 @@ export default async function ResearcherHelpPage() {
               individual responses from export if needed.
             </li>
             <li>
-              Completed responses and in-progress drafts are stored on the server so deploys and
-              revisits do not wipe progress.
+              Use Find one response with an email, response ID, or answer. Open that row to
+              download or delete that person’s data.
+            </li>
+            <li>
+              Completed responses stay until you delete them or the survey. Unfinished drafts
+              are kept for up to 90 days.
             </li>
           </ul>
           <GuideFigure

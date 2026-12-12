@@ -174,6 +174,14 @@ function toPublic(
   };
 }
 
+export function listPilotInviteResponseLinks(
+  surveyId: string,
+): Array<{ responseId: string; email: string }> {
+  return (getStore().get(surveyId) ?? [])
+    .filter((invite) => Boolean(invite.responseId))
+    .map((invite) => ({ responseId: invite.responseId!, email: invite.email }));
+}
+
 export function listPilotInvites(
   surveyId: string,
   options?: { includeRevoked?: boolean; publicSlug?: string },

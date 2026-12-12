@@ -56,6 +56,28 @@ test("drafts save, load, and delete by attempt", () => {
   assert.equal(getSurveyDraft("s1", "a1"), null);
 });
 
+test("drafts older than 90 days are not restored", () => {
+  process.env.SURVEY_DRAFTS_PERSIST = "0";
+  resetDraftsForTests();
+  saveSurveyDraft({
+    surveyId: "s1",
+    attemptId: "a-old",
+    structureKey: "q1",
+    mode: "section",
+    step: "questions",
+    answers: { q1: "old" },
+    rankingConfirmed: {},
+    currentId: "q1",
+    history: [],
+    sectionIndex: 0,
+    sectionHistory: [],
+    startedAt: "2026-01-01T10:00:00.000Z",
+    updatedAt: "2026-01-01T10:05:00.000Z",
+    device: "desktop",
+  });
+  assert.equal(getSurveyDraft("s1", "a-old"), null);
+});
+
 test("configured provider recognizes file", () => {
   process.env.RESPONSE_STORAGE_PROVIDER = "file";
   resetResponseStorageProviderCache();
