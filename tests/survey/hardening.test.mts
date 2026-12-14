@@ -107,6 +107,7 @@ test("partial survey save keeps privacy text, GDPR notice, and required flags", 
       ...withSurveySettings(DEMO_SURVEY).settings,
       privacy: "Saved researcher privacy text.",
       gdprNotice: "Custom GDPR paragraph.",
+      screenOutMessage: "Saved screen-out text.",
     },
     questions: DEMO_SURVEY.questions.map((question, index) =>
       index === 0 ? { ...question, required: true } : question,
@@ -132,6 +133,7 @@ test("partial survey save keeps privacy text, GDPR notice, and required flags", 
   assert.equal(result.ok, true);
   assert.equal(result.survey?.settings?.privacy, "Saved researcher privacy text.");
   assert.equal(result.survey?.settings?.gdprNotice, "Custom GDPR paragraph.");
+  assert.equal(result.survey?.settings?.screenOutMessage, "Saved screen-out text.");
   assert.equal(result.survey?.settings?.consent, "Updated consent");
   assert.equal(result.survey?.questions[0]?.required, true);
 });

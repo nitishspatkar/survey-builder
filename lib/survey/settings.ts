@@ -58,6 +58,8 @@ export type SurveySettings = {
   accessPassword: string;
   defaultMode: PresentationMode;
   branding: SurveyBranding;
+  /** Optional participant text when branching ends the survey early. Blank uses the default. */
+  screenOutMessage: string;
 };
 
 export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
@@ -78,7 +80,16 @@ export const DEFAULT_SURVEY_SETTINGS: SurveySettings = {
   accessPassword: "",
   defaultMode: "section",
   branding: DEFAULT_SURVEY_BRANDING,
+  screenOutMessage: "",
 };
+
+export const DEFAULT_SCREEN_OUT_MESSAGE =
+  "Your answers mean you cannot continue with this survey. You can go back and change them, or submit and finish.";
+
+export function screenOutMessageDisplay(value: string): string {
+  const trimmed = value.trim();
+  return trimmed || DEFAULT_SCREEN_OUT_MESSAGE;
+}
 
 export type SurveyRecordWithSettings = SurveyRecord & {
   settings: SurveySettings;
@@ -178,9 +189,14 @@ export function normalizeSurveySettings(
     typeof (settings?.estimatedDuration ?? merged.estimatedDuration) === "string"
       ? (settings?.estimatedDuration ?? merged.estimatedDuration).trim().slice(0, 120)
       : "";
+  const screenOutMessage =
+    typeof (settings?.screenOutMessage ?? merged.screenOutMessage) === "string"
+      ? (settings?.screenOutMessage ?? merged.screenOutMessage).trim().slice(0, 600)
+      : "";
   return {
     ...merged,
     estimatedDuration,
+    screenOutMessage,
     defaultMode,
     gdprNotice: normalizeGdprNotice(settings?.gdprNotice ?? merged.gdprNotice),
     branding: normalizeSurveyBranding(settings?.branding ?? merged.branding),

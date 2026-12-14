@@ -4,7 +4,11 @@ import {
   getSurveyRecordById,
   resetSurveyCatalogStoreForTests,
 } from "../../lib/survey/catalog-store";
-import { computeVisibleQuestionIds, validateSurveyAnswers } from "../../lib/survey/runtime";
+import {
+  computeVisibleQuestionIds,
+  surveyEndedByBranching,
+  validateSurveyAnswers,
+} from "../../lib/survey/runtime";
 
 test("computeVisibleQuestionIds follows branching paths", () => {
   resetSurveyCatalogStoreForTests();
@@ -181,4 +185,27 @@ test("validateSurveyAnswers supports likert ranking and matrix answers", () => {
   );
   assert.equal(badLikert.ok, false);
   assert.ok(badLikert.errors.q4_confidence);
+});
+
+test("surveyEndedByBranching is true only when logic ends before the last question", () => {
+  resetSurveyCatalogStoreForTests();
+  const survey = getSurveyRecordById("demo-survey");
+  assert.ok(survey);
+
+  assert.equal(surveyEndedByBranching(survey, { q1_role: "Student" }), false);
+  assert.equal(
+    surveyEndedByBranching(survey, {
+      q1_role: "Student",
+      q4_confidence: 1,
+    }),
+    true,
+  );
+  assert.equal(
+    surveyEndedByBranching(survey, {
+      q1_role: "Student",
+      q4_confidence: 4,
+      q5_feedback: "Useful",
+    }),
+    false,
+  );
 });

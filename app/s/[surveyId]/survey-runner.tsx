@@ -13,9 +13,14 @@ import {
   type SurveyRecord,
   toBranchingSurveyDefinition,
 } from "@/lib/survey/catalog";
-import { computeVisibleQuestionIds, validateSurveyAnswers } from "@/lib/survey/runtime";
+import {
+  computeVisibleQuestionIds,
+  surveyEndedByBranching,
+  validateSurveyAnswers,
+} from "@/lib/survey/runtime";
 import {
   gdprNoticeParagraphs,
+  screenOutMessageDisplay,
   withSurveySettings,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
@@ -54,6 +59,7 @@ import {
   PilotNoticeDialog,
   QuestionsScreen,
   ReviewScreen,
+  ScreenOutDialog,
   WelcomeBackDialog,
   WelcomeScreen,
 } from "./runner-screens";
@@ -133,6 +139,7 @@ export function SurveyRunner({
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [sectionIndex, setSectionIndex] = useState(0);
   const [sectionHistory, setSectionHistory] = useState<number[]>([]);
+  const [screenOutConfirmOpen, setScreenOutConfirmOpen] = useState(false);
   const [device, setDevice] = useState<ClientDeviceClass>("desktop");
   const [clientDevice, setClientDevice] = useState<ClientDeviceClass>("desktop");
   void mode;
@@ -707,6 +714,7 @@ export function SurveyRunner({
   };
 
   const handleAnswerChange = (questionId: string, value: AnswerValue) => {
+    setScreenOutConfirmOpen(false);
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
     const question = survey.questions.find((item) => item.id === questionId);
     if (question?.type === "ranking") {
@@ -720,6 +728,7 @@ export function SurveyRunner({
   };
 
   const handleOtherChange = (questionId: string, value: string) => {
+    setScreenOutConfirmOpen(false);
     setAnswers((prev) => ({ ...prev, [`${questionId}__other`]: value }));
     setErrors((prev) => {
       const next = { ...prev };
@@ -862,6 +871,10 @@ export function SurveyRunner({
       return;
     }
     if (sectionIndex >= pathSectionGroups.length - 1) {
+      if (surveyEndedByBranching(survey, answers)) {
+        setScreenOutConfirmOpen(true);
+        return;
+      }
       setStep("review");
       return;
     }
@@ -875,10 +888,15 @@ export function SurveyRunner({
         return;
       }
     }
+    if (surveyEndedByBranching(survey, answers)) {
+      setScreenOutConfirmOpen(true);
+      return;
+    }
     setStep("review");
   };
 
   const handlePrevious = () => {
+    setScreenOutConfirmOpen(false);
     if (activeMode === "single" && history.length > 0) {
       const previous = history[history.length - 1];
       setHistory((prev) => prev.slice(0, -1));
@@ -1086,7 +1104,9 @@ export function SurveyRunner({
                     <div className="min-w-0">
                       <div className="truncate font-medium text-gitter-ink">
                         {step === "review"
-                          ? "Ready to submit"
+                          ? surveyEndedByBranching(survey, answers)
+                            ? "Ready to finish"
+                            : "Ready to submit"
                           : `Section ${sectionIndex + 1} of ${sectionTotal}${
                               currentSection?.title ? ` · ${currentSection.title}` : ""
                             }`}
@@ -1185,6 +1205,7 @@ export function SurveyRunner({
                   goToReview={goToReview}
                   sectionIndex={sectionIndex}
                   pathSectionGroups={pathSectionGroups}
+                  endsEarly={surveyEndedByBranching(survey, answers)}
                 />
               ) : null}
 
@@ -1196,6 +1217,8 @@ export function SurveyRunner({
                   setStep={setStep}
                   submitting={submitting}
                   submitSurvey={submitSurvey}
+                  endsEarly={surveyEndedByBranching(survey, answers)}
+                  screenOutMessage={survey.settings.screenOutMessage}
                 />
               ) : null}
 
@@ -1206,8 +1229,19 @@ export function SurveyRunner({
           </div>
         </div>
       </div>
+      {screenOutConfirmOpen && step === "questions" ? (
+        <ScreenOutDialog
+          message={screenOutMessageDisplay(survey.settings.screenOutMessage)}
+          onBack={() => setScreenOutConfirmOpen(false)}
+          onContinue={() => {
+            setScreenOutConfirmOpen(false);
+            setStep("review");
+          }}
+        />
+      ) : null}
       {pilotNoticeOpen &&
       !welcomeBackOpen &&
+      !screenOutConfirmOpen &&
       !preview &&
       survey.status === "pilot" &&
       (step === "questions" || step === "review") ? (
@@ -1216,7 +1250,7 @@ export function SurveyRunner({
           setPilotNoticeSeen={setPilotNoticeSeen}
         />
       ) : null}
-      {welcomeBackOpen && (step === "questions" || step === "review") ? (
+      {welcomeBackOpen && !screenOutConfirmOpen && (step === "questions" || step === "review") ? (
         <WelcomeBackDialog
           surveyUpdatedNotice={surveyUpdatedNotice}
           setWelcomeBackOpen={setWelcomeBackOpen}

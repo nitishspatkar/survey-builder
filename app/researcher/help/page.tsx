@@ -186,6 +186,8 @@ export default async function ResearcherHelpPage() {
               live welcome page shows approximate time and those dates below the introduction.
               The close date stays open through that day, and you can change it later and save.
               The password is checked on the server and is not shown on the participant page.
+              If branching ends the survey early, you can add a screen-out message in Settings.
+              Leave it blank to use the default text.
             </li>
             <li>
               <b>Copy link</b> is for participants. It is not the same as inviting a collaborator.
@@ -262,6 +264,11 @@ export default async function ResearcherHelpPage() {
             <li>
               If you change the survey while someone has a draft, matching answers are restored
               where possible.
+            </li>
+            <li>
+              When branching ends the survey before the last question, the section button
+              becomes Finish. They see a confirmation, can go back and change answers, then
+              submit and finish. The response is still saved.
             </li>
             <li>
               Use <b>Staff test</b> for a real saved run. <b>Preview</b> is only a quick look

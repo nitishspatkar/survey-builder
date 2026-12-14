@@ -300,6 +300,26 @@ export function SettingsPanel({
                   className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
                 />
               </label>
+              <label className="flex flex-col gap-1.5 text-sm font-medium">
+                Screen-out message
+                <span className="font-normal text-[13px] leading-5 text-gitter-muted">
+                  Shown when branching ends the survey before the last question. Leave blank
+                  to use the default text. Participants can still go back and change answers.
+                </span>
+                <textarea
+                  value={settings.screenOutMessage}
+                  onChange={(event) =>
+                    setSettings((prev) => ({
+                      ...prev,
+                      screenOutMessage: event.target.value,
+                    }))
+                  }
+                  placeholder="Your answers mean you cannot continue with this survey. You can go back and change them, or submit and finish."
+                  rows={3}
+                  maxLength={600}
+                  className="rounded-[10px] border border-gitter-line-strong px-3 py-2.5 text-sm leading-6 outline-none focus:border-gitter-blue"
+                />
+              </label>
             </div>
 
             <div className="flex flex-col gap-[18px] rounded-[14px] border border-gitter-line bg-white p-6">

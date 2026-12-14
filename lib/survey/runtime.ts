@@ -243,6 +243,28 @@ export function computeVisibleQuestionIds(
   return ids;
 }
 
+/**
+ * True when current answers send the participant to the end before the last
+ * survey question. Completing the final question is a normal finish.
+ */
+export function surveyEndedByBranching(
+  survey: SurveyRecord,
+  answers: SurveyAnswers,
+): boolean {
+  const visibleIds = computeVisibleQuestionIds(survey, answers);
+  const lastVisibleId = visibleIds[visibleIds.length - 1];
+  const lastQuestionId = survey.questions[survey.questions.length - 1]?.id;
+  if (!lastVisibleId || !lastQuestionId || lastVisibleId === lastQuestionId) {
+    return false;
+  }
+  const next = resolveNextQuestion(
+    toBranchingSurveyDefinition(survey),
+    lastVisibleId,
+    answers,
+  );
+  return next.endSurvey || !next.nextQuestionId;
+}
+
 function otherTextKey(questionId: string): string {
   return `${questionId}__other`;
 }

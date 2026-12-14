@@ -37,6 +37,7 @@ This is the product checklist for Survey Builder. Use it when reviewing or chang
 - Start survey stays inactive until consent is checked.
 - On the live welcome page, approximate time and any saved open/close dates sit below the introduction, with space between the introduction, the time line, and the date line. Pilot welcome does not show those dates. The close date stays open through that day. A later saved close date is the date shown.
 - Participants answer one section at a time. Back and Next sit under the current section. The page does not scroll into empty space below those buttons.
+- When branching ends the survey before the last question, the last section button is Finish. A confirmation appears before review. Participants can go back and change answers. Submit still saves the response. Completing the last question keeps the normal Ready to submit path. An optional screen-out message in Settings replaces the default confirmation text.
 - Section progress is shown. A second progress bar is not added.
 - Required questions must be answered. A required file upload needs at least one uploaded file.
 - An email question is required only when the survey logic shows it, including when interest options were selected.

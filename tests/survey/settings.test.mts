@@ -9,6 +9,8 @@ import {
   isSurveyContactEmail,
   normalizeSurveyContacts,
   normalizeSurveySettings,
+  screenOutMessageDisplay,
+  DEFAULT_SCREEN_OUT_MESSAGE,
   surveyContactIssues,
   withSurveySettings,
 } from "../../lib/survey/settings";
@@ -37,6 +39,21 @@ test("normalizeSurveySettings keeps an approximate duration and trims blank text
     "Approximately 15 minutes",
   );
   assert.equal(normalizeSurveySettings({ estimatedDuration: "   " }).estimatedDuration, "");
+});
+
+test("normalizeSurveySettings keeps an optional screen-out message", () => {
+  assert.equal(normalizeSurveySettings({}).screenOutMessage, "");
+  assert.equal(
+    normalizeSurveySettings({
+      screenOutMessage: "  You do not meet the study criteria.  ",
+    }).screenOutMessage,
+    "You do not meet the study criteria.",
+  );
+  assert.equal(screenOutMessageDisplay(""), DEFAULT_SCREEN_OUT_MESSAGE);
+  assert.equal(
+    screenOutMessageDisplay("You do not meet the study criteria."),
+    "You do not meet the study criteria.",
+  );
 });
 
 test("normalizeSurveySettings keeps a saved GDPR notice and restores blank text", () => {

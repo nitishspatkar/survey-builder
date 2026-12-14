@@ -10,6 +10,7 @@ import type { PresentationMode, SurveyQuestion } from "@/lib/survey/catalog";
 import { validateSurveyAnswers } from "@/lib/survey/runtime";
 import {
   gdprNoticeParagraphs,
+  screenOutMessageDisplay,
   welcomeScheduleDisplay,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
@@ -277,6 +278,7 @@ export function QuestionsScreen({
   goToReview,
   sectionIndex,
   pathSectionGroups,
+  endsEarly,
 }: {
   submitMessage: string | null;
   honeypot: string;
@@ -311,6 +313,7 @@ export function QuestionsScreen({
   goToReview: () => void;
   sectionIndex: number;
   pathSectionGroups: SectionGroup[];
+  endsEarly: boolean;
 }) {
   return (
                 <div className="flex flex-col gap-8">
@@ -537,7 +540,7 @@ export function QuestionsScreen({
                             }
                             setHistory((prev) => (currentId ? [...prev, currentId] : prev));
                             setCurrentId(null);
-                            setStep("review");
+                            goToReview();
                             return;
                           }
                           handleNextSingle();
@@ -560,12 +563,16 @@ export function QuestionsScreen({
                               answers,
                             );
                             return peek.endSurvey || !peek.nextQuestionId
-                              ? "Ready to submit"
+                              ? endsEarly
+                                ? "Finish"
+                                : "Ready to submit"
                               : "Next";
                           })()
                         : activeMode === "section"
                           ? sectionIndex >= pathSectionGroups.length - 1
-                            ? "Ready to submit"
+                            ? endsEarly
+                              ? "Finish"
+                              : "Ready to submit"
                             : "Next section"
                           : "Ready to submit"}
                     </button>
@@ -581,6 +588,8 @@ export function ReviewScreen({
   setStep,
   submitting,
   submitSurvey,
+  endsEarly,
+  screenOutMessage,
 }: {
   answeredCount: number;
   visibleQuestions: SurveyQuestion[];
@@ -588,15 +597,18 @@ export function ReviewScreen({
   setStep: Dispatch<SetStateAction<Step>>;
   submitting: boolean;
   submitSurvey: () => Promise<void> | void;
+  endsEarly: boolean;
+  screenOutMessage: string;
 }) {
   return (
                 <div className="my-auto flex flex-col gap-5">
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
-                    Ready to submit
+                    {endsEarly ? "Ready to finish" : "Ready to submit"}
                   </h1>
                   <p className="m-0 text-[16.5px] leading-[1.65] text-gitter-muted-2">
-                    You answered {answeredCount} of {visibleQuestions.length} questions. You can go
-                    back to change any answer before submitting.
+                    {endsEarly
+                      ? screenOutMessageDisplay(screenOutMessage)
+                      : `You answered ${answeredCount} of ${visibleQuestions.length} questions. You can go back to change any answer before submitting.`}
                   </p>
                   {submitMessage ? (
                     <div className="rounded-xl bg-gitter-danger-soft px-4 py-3 text-sm text-gitter-danger">
@@ -617,7 +629,11 @@ export function ReviewScreen({
                       onClick={() => void submitSurvey()}
                       className="h-[52px] rounded-xl bg-gitter-blue px-[30px] text-base font-medium text-white disabled:opacity-60"
                     >
-                      {submitting ? "Submitting..." : "Submit responses"}
+                      {submitting
+                        ? "Submitting..."
+                        : endsEarly
+                          ? "Submit and finish"
+                          : "Submit responses"}
                     </button>
                   </div>
                 </div>
@@ -696,6 +712,58 @@ export function PilotNoticeDialog({
             >
               Continue
             </button>
+          </div>
+        </div>
+  );
+}
+
+export function ScreenOutDialog({
+  message,
+  onBack,
+  onContinue,
+}: {
+  message: string;
+  onBack: () => void;
+  onContinue: () => void;
+}) {
+  return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+          <button
+            type="button"
+            aria-label="Go back to the survey"
+            className="absolute inset-0 bg-[rgba(11,18,32,0.4)]"
+            onClick={onBack}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="screen-out-title"
+            className="relative z-[1] w-full max-w-[420px] rounded-[16px] bg-white p-6 shadow-[0_20px_60px_rgba(15,23-42,0.25)]"
+          >
+            <h2
+              id="screen-out-title"
+              className="m-0 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink"
+            >
+              Finish survey?
+            </h2>
+            <p className="mt-2 mb-0 text-[15px] leading-6 text-gitter-muted-2">{message}</p>
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={onBack}
+                className="h-11 flex-1 rounded-[10px] border border-[#dbe1ea] bg-white text-[15px] font-medium text-gitter-ink hover:bg-[#f1f5f9]"
+              >
+                Go back
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={onContinue}
+                className="h-11 flex-1 rounded-[10px] bg-gitter-blue text-[15px] font-medium text-white hover:bg-gitter-blue-hover"
+              >
+                Continue
+              </button>
+            </div>
           </div>
         </div>
   );

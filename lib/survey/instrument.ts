@@ -304,6 +304,10 @@ export function buildInstrumentDocument(
 
   blocks.push({ kind: "subheading", text: "Welcome and consent" });
   pushParagraphs(blocks, normalized.settings.consent);
+  if (normalized.settings.screenOutMessage) {
+    blocks.push({ kind: "subheading", text: "Screen-out message" });
+    pushParagraphs(blocks, normalized.settings.screenOutMessage);
+  }
   blocks.push({ kind: "subheading", text: "Data protection" });
   for (const paragraph of gdprNoticeParagraphs(normalized.settings.gdprNotice)) {
     pushParagraphs(blocks, paragraph);
