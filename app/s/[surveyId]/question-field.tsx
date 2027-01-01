@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AnswerValue } from "@/lib/survey/branching";
 import type { SurveyQuestion } from "@/lib/survey/catalog";
 import {
@@ -13,6 +13,132 @@ import {
   isToggleSingleChoice,
   resolveToggleOptions,
 } from "@/lib/survey/toggle-choice";
+
+function matrixGridStyle(columnCount: number, wide: boolean): CSSProperties {
+  const cols = Math.max(columnCount, 1);
+  return {
+    display: "grid",
+    gridTemplateColumns: wide
+      ? `minmax(7.5rem, 1.35fr) repeat(${cols}, minmax(0, 1fr))`
+      : `repeat(${cols}, minmax(0, 1fr))`,
+  };
+}
+
+function MatrixQuestionField({
+  question,
+  value,
+  onChange,
+}: {
+  question: Extract<SurveyQuestion, { type: "matrix" }>;
+  value: AnswerValue;
+  onChange: (value: AnswerValue) => void;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  const matrixValue =
+    typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, string | string[]>)
+      : {};
+  const multiple = question.selectionMode === "multiple";
+  const firstColumn = question.columns[0] ?? "";
+  const lastColumn = question.columns[question.columns.length - 1] ?? "";
+  const gridStyle = matrixGridStyle(question.columns.length, wide);
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node) {
+      return;
+    }
+    const update = () => setWide(node.clientWidth >= 500);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={rootRef}
+      className="min-w-0 overflow-hidden rounded-xl border-[1.5px] border-[#e2e8f0] bg-white"
+    >
+      {wide ? (
+        <div className="border-b border-gitter-line-soft" style={gridStyle}>
+          <div />
+          {question.columns.map((column) => (
+            <div
+              key={column}
+              className="px-1 py-3 text-center text-[12px] font-medium leading-tight break-words text-gitter-muted"
+            >
+              {column}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="flex justify-between gap-3 border-b border-gitter-line-soft px-3 py-3 text-[12px] leading-snug text-gitter-muted">
+          <span className="min-w-0 max-w-[46%] break-words">{firstColumn}</span>
+          <span className="min-w-0 max-w-[46%] break-words text-right">{lastColumn}</span>
+        </div>
+      )}
+      {question.rows.map((row, rowIndex) => {
+        const selectedColumns = multiple
+          ? Array.isArray(matrixValue[row])
+            ? (matrixValue[row] as string[])
+            : typeof matrixValue[row] === "string"
+              ? [matrixValue[row] as string]
+              : []
+          : [];
+        return (
+          <div
+            key={row}
+            className={rowIndex % 2 === 0 ? "bg-white" : "bg-[#fbfcfe]"}
+          >
+            {wide ? null : (
+              <div className="px-3 pt-3 text-[15px] font-medium leading-snug text-gitter-ink">
+                {row}
+              </div>
+            )}
+            <div className="items-center" style={gridStyle}>
+              {wide ? (
+                <div className="px-3 py-2.5 text-[15px] leading-snug text-gitter-ink">
+                  {row}
+                </div>
+              ) : null}
+              {question.columns.map((column) => {
+                const selected = multiple
+                  ? selectedColumns.includes(column)
+                  : matrixValue[row] === column;
+                return (
+                  <label
+                    key={column}
+                    className="flex min-h-11 cursor-pointer items-center justify-center px-0.5 py-2"
+                  >
+                    <input
+                      type={multiple ? "checkbox" : "radio"}
+                      name={`${question.id}:${row}`}
+                      checked={selected}
+                      aria-label={`${row}: ${column}`}
+                      onChange={() => {
+                        if (!multiple) {
+                          onChange({ ...matrixValue, [row]: column });
+                          return;
+                        }
+                        const next = selected
+                          ? selectedColumns.filter((item) => item !== column)
+                          : [...selectedColumns, column];
+                        onChange({ ...matrixValue, [row]: next });
+                      }}
+                      className="m-0 h-5 w-5 accent-gitter-blue"
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 export function QuestionField({
   question,
@@ -507,55 +633,7 @@ export function QuestionField({
       ) : null}
 
       {question.type === "matrix" ? (
-        <div className="overflow-x-auto rounded-xl border-[1.5px] border-[#e2e8f0] bg-white">
-          <table className="min-w-full border-collapse text-sm">
-            <thead>
-              <tr>
-                <th className="px-4 py-3 text-left font-medium text-gitter-muted" />
-                {question.columns.map((column) => (
-                  <th
-                    key={column}
-                    className="px-2 py-3 text-center text-[13px] font-medium text-gitter-muted"
-                  >
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {question.rows.map((row, rowIndex) => {
-                const matrixValue =
-                  typeof value === "object" && value !== null && !Array.isArray(value)
-                    ? (value as Record<string, string | string[]>)
-                    : {};
-                return (
-                  <tr
-                    key={row}
-                    className={rowIndex % 2 === 0 ? "bg-white" : "bg-[#fbfcfe]"}
-                  >
-                    <td className="border-t border-gitter-line-soft px-4 py-2 text-[15px]">
-                      {row}
-                    </td>
-                    {question.columns.map((column) => (
-                      <td
-                        key={column}
-                        className="border-t border-gitter-line-soft px-2 py-2 text-center"
-                      >
-                        <input
-                          type="radio"
-                          name={`${question.id}:${row}`}
-                          checked={matrixValue[row] === column}
-                          onChange={() => onChange({ ...matrixValue, [row]: column })}
-                          className="m-0 h-5 w-5 accent-gitter-blue"
-                        />
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <MatrixQuestionField question={question} value={value} onChange={onChange} />
       ) : null}
       </div>
     </fieldset>

@@ -1099,7 +1099,13 @@ export function SurveyRunner({
           >
             {survey.settings.showProgress && (step === "questions" || step === "review") ? (
               <div className="sticky top-0 z-20 border-b border-gitter-line bg-white/95 px-6 py-3 backdrop-blur sm:px-10">
-                <div className="mx-auto flex w-full max-w-[660px] flex-col gap-2">
+                <div
+                  className={`mx-auto flex w-full flex-col gap-2 ${
+                    currentSection?.questions.some((question) => question.type === "matrix")
+                      ? "max-w-[880px]"
+                      : "max-w-[660px]"
+                  }`}
+                >
                   <div className="flex items-start justify-between gap-3 text-[13px] text-gitter-muted">
                     <div className="min-w-0">
                       <div className="truncate font-medium text-gitter-ink">
@@ -1133,9 +1139,12 @@ export function SurveyRunner({
               </div>
             ) : null}
             <div
-              className={`mx-auto flex max-w-[660px] flex-col px-6 py-10 sm:px-10 ${
-                step === "questions" ? "" : "min-h-full"
-              }`}
+              className={`mx-auto flex flex-col px-6 py-10 sm:px-10 ${
+                step === "questions" &&
+                currentSection?.questions.some((question) => question.type === "matrix")
+                  ? "max-w-[880px]"
+                  : "max-w-[660px]"
+              } ${step === "questions" ? "" : "min-h-full"}`}
             >
               {step === "gate" ? (
                 <PasswordGateScreen

@@ -271,6 +271,10 @@ export default async function ResearcherHelpPage() {
               submit and finish. The response is still saved.
             </li>
             <li>
+              Matrix questions keep a left-to-right scale. Option names appear once above
+              the choices, and participants do not need to scroll sideways.
+            </li>
+            <li>
               Use <b>Staff test</b> for a real saved run. <b>Preview</b> is only a quick look
               and does not save progress. Download the instrument PDF when you need the
               current saved questionnaire as supplementary material.
