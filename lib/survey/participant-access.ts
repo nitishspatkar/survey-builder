@@ -23,6 +23,30 @@ export type ParticipantAccess = {
   run: ParticipantRunKind;
 };
 
+export function isClosedSurveyNotice(
+  reason: ParticipantAccessReason,
+): reason is "closed" | "after_close" {
+  return reason === "closed" || reason === "after_close";
+}
+
+/** Participant copy when a distributed link is no longer collecting responses. */
+export function closedSurveyThankYouMessage(
+  reason: ParticipantAccessReason,
+  accessMessage: string,
+): string | null {
+  if (reason === "closed") {
+    return "Thank you for your interest. This survey has been closed.";
+  }
+  if (reason === "after_close") {
+    const detail = accessMessage.trim() || "This survey has been closed.";
+    return `Thank you for your interest. ${detail}`;
+  }
+  return null;
+}
+
+export const CLOSED_SURVEY_PARTICIPATE_PROMPT =
+  "If you would like to participate, please email the research team.";
+
 export function evaluateParticipantAccess(input: {
   status: SurveyStatus;
   settings: SurveySettings;

@@ -1161,6 +1161,7 @@ export function SurveyRunner({
               {step === "closed" ? (
                 <ClosedScreen
                   survey={survey}
+                  branding={branding}
                   staffTest={staffTest}
                   browserAlreadySubmitted={browserAlreadySubmitted}
                   access={access}

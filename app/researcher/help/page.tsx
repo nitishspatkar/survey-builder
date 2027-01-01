@@ -174,7 +174,9 @@ export default async function ResearcherHelpPage() {
             </li>
             <li>
               <b>Promote to published</b> when ready for live collection. <b>End pilot</b> /
-              <b> Close survey</b> stops new responses.
+              <b> Close survey</b> stops new responses. People who still open the shared link
+              see a thank-you that the survey has been closed, plus the contact emails saved
+              in Settings if they would still like to take part.
             </li>
             <li>
               <b>Public link</b> is for the live study and can be shared widely. During pilot it

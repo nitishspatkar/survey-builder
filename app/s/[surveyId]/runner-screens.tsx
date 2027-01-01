@@ -14,7 +14,12 @@ import {
   welcomeScheduleDisplay,
   type SurveyRecordWithSettings,
 } from "@/lib/survey/settings";
-import type { ParticipantAccess } from "@/lib/survey/participant-access";
+import {
+  CLOSED_SURVEY_PARTICIPATE_PROMPT,
+  closedSurveyThankYouMessage,
+  isClosedSurveyNotice,
+  type ParticipantAccess,
+} from "@/lib/survey/participant-access";
 import { MarkdownContent } from "@/components/markdown/markdown-content";
 import {
   PoweredByGitter,
@@ -91,22 +96,72 @@ export function PasswordGateScreen({
 
 export function ClosedScreen({
   survey,
+  branding,
   staffTest,
   browserAlreadySubmitted,
   access,
 }: {
   survey: SurveyRecordWithSettings;
+  branding: Branding;
   staffTest: boolean;
   browserAlreadySubmitted: boolean;
   access: ParticipantAccess;
 }) {
+  const alreadySubmitted =
+    !staffTest && survey.status === "open" && browserAlreadySubmitted;
+  const thankYouMessage = alreadySubmitted
+    ? null
+    : closedSurveyThankYouMessage(access.reason, access.message);
+  const showClosedThankYou = Boolean(thankYouMessage) && isClosedSurveyNotice(access.reason);
+  const contacts = survey.settings.contacts.filter(
+    (contact) => contact.name.trim() && contact.email.trim(),
+  );
+
+  if (showClosedThankYou && thankYouMessage) {
+    return (
+                <div className="my-auto flex flex-col gap-4">
+                  <SurveyLogoRow surveyId={survey.id} branding={branding} />
+                  <h1 className="m-0 text-[30px] font-semibold tracking-[-0.02em]">Thank you</h1>
+                  <p className="m-0 text-[17px] font-medium leading-6 text-gitter-ink">
+                    {survey.title}
+                  </p>
+                  <p className="m-0 text-[17px] leading-[1.65] text-gitter-muted-2">
+                    {thankYouMessage}
+                  </p>
+                  {contacts.length > 0 ? (
+                    <div className="rounded-[14px] border border-[#e4e9f2] bg-white px-4 py-3.5">
+                      <p className="m-0 text-[15px] leading-6 text-gitter-ink">
+                        {CLOSED_SURVEY_PARTICIPATE_PROMPT}
+                      </p>
+                      <ul className="mt-2 mb-0 flex list-none flex-col gap-1.5 p-0 text-[14.5px] leading-6 text-gitter-ink-soft">
+                        {contacts.map((contact) => (
+                          <li key={contact.email}>
+                            {contact.name}
+                            {" · "}
+                            <a
+                              href={`mailto:${contact.email}`}
+                              className="text-gitter-blue underline"
+                            >
+                              {contact.email}
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+                  <p className="m-0 text-sm text-gitter-muted">You can close this page.</p>
+                  <PoweredByGitter />
+                </div>
+    );
+  }
+
   return (
                 <div className="my-auto flex flex-col gap-3.5">
                   <h1 className="m-0 text-[28px] font-semibold tracking-[-0.02em]">
                     {survey.title}
                   </h1>
                   <p className="m-0 text-base leading-6 text-gitter-muted-2">
-                    {!staffTest && survey.status === "open" && browserAlreadySubmitted
+                    {alreadySubmitted
                       ? "You have already submitted this survey on this browser."
                       : access.message}
                   </p>

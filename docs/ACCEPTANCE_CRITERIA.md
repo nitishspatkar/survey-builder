@@ -46,7 +46,8 @@ This is the product checklist for Survey Builder. Use it when reviewing or chang
 - Progress is saved for up to 90 days. A returning participant can continue. A password gate does not discard that saved progress.
 - Preview does not save progress or responses. Preview uploads require a signed-in researcher with access to the survey.
 - Draft and closed surveys do not expose the questionnaire to participants.
-- Before the open date or after the close date, the participant page uses a readable date, for example `20 March 2026`.
+- A closed public link thanks the visitor, says the survey has been closed, and shows saved contact emails so someone can still ask to participate.
+- Before the open date or after the close date, the participant page uses a readable date, for example `20 March 2026`. After the close date, that page also thanks the visitor and shows saved contact emails.
 
 ## Responses and data requests
 

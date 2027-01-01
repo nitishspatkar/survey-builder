@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateParticipantAccess } from "../../lib/survey/participant-access";
+import {
+  closedSurveyThankYouMessage,
+  evaluateParticipantAccess,
+  isClosedSurveyNotice,
+} from "../../lib/survey/participant-access";
 import { normalizeSurveySettings } from "../../lib/survey/settings";
 import { safeNextPath } from "../../lib/auth/next-path";
 
@@ -63,6 +67,33 @@ test("completed invite cannot start again", () => {
     },
   });
   assert.equal(access.reason, "invite_completed");
+});
+
+test("closed and after-close links thank visitors and explain that collection ended", () => {
+  const closed = evaluateParticipantAccess({
+    status: "closed",
+    settings,
+    liveResponseCount: 0,
+  });
+  assert.equal(closed.reason, "closed");
+  assert.equal(isClosedSurveyNotice(closed.reason), true);
+  assert.equal(
+    closedSurveyThankYouMessage(closed.reason, closed.message),
+    "Thank you for your interest. This survey has been closed.",
+  );
+
+  const afterClose = evaluateParticipantAccess({
+    status: "open",
+    settings,
+    liveResponseCount: 0,
+    today: "2026-12-25",
+  });
+  assert.equal(afterClose.reason, "after_close");
+  assert.equal(
+    closedSurveyThankYouMessage(afterClose.reason, afterClose.message),
+    "Thank you for your interest. This survey closed on 20 December 2026.",
+  );
+  assert.equal(closedSurveyThankYouMessage("draft", "still a draft"), null);
 });
 
 test("live public link respects dates and already-submitted browsers", () => {

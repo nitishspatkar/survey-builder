@@ -561,7 +561,7 @@ export function SurveyBuilder({
           ? "Invite testers with personalized links. Admin and collaborator tests use the staff test link. The public link stays closed until publish."
           : publishAccess.message || "This pilot is not accepting responses right now."
         : status === "closed"
-          ? "The public link shows a “survey closed” message. Existing responses are kept."
+          ? "The public link thanks visitors, says the survey is closed, and shows saved contact emails. Existing responses are kept."
           : publishLive
             ? `Open until ${settings.closeDate || "closed manually"}${
                 settings.responseLimit
