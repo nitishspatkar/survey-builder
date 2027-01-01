@@ -352,7 +352,7 @@ export function QuestionsScreen({
                             <div className="border-b border-[#d7e3f4] pb-3">
                               {group.title ? (
                                 <>
-                                  <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                                  <div className="text-[12px] font-semibold tracking-[0.05em] text-gitter-blue">
                                     Section
                                   </div>
                                   <h2 className="m-0 mt-1 text-[20px] font-semibold tracking-[-0.02em] text-gitter-ink">
@@ -417,7 +417,7 @@ export function QuestionsScreen({
                         <div className="border-b border-[#d7e3f4] pb-3">
                           {currentSection.title ? (
                             <>
-                              <div className="text-[12px] font-semibold uppercase tracking-[0.05em] text-gitter-blue">
+                              <div className="text-[12px] font-semibold tracking-[0.05em] text-gitter-blue">
                                 Section
                               </div>
                               <h2 className="m-0 mt-1 text-[22px] font-semibold tracking-[-0.02em] text-gitter-ink">
